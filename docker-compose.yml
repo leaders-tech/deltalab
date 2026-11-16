@@ -1,0 +1,10 @@
+# One public static web service for tlfpaas.
+services:
+  web:
+    build:
+      context: .
+    expose:
+      - "8080"
+    labels:
+      tlfpaas.route: "web"
+    restart: unless-stopped
