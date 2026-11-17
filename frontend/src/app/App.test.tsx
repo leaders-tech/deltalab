@@ -1,0 +1,92 @@
+/*
+This file tests the main app router and route guards.
+Edit this file when top-level routes or auth redirects change.
+Copy a test pattern here when you add another route or route guard.
+*/
+
+import "@testing-library/jest-dom/vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("../pages/ProjectsPage", () => ({
+  ProjectsPage: () => <h2>Projects list</h2>,
+}));
+
+vi.mock("../pages/LabPage", () => ({
+  LabPage: () => <h2>Lab</h2>,
+}));
+
+vi.mock("../pages/AdminPage", () => ({
+  AdminPage: () => <h2>Admin page</h2>,
+}));
+
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { App } from "./App";
+import { AuthContext } from "./auth";
+import type { User } from "../shared/types";
+
+const userValue: User = {
+  id: 2,
+  username: "danis",
+  is_admin: false,
+  created_at: "2026-03-06T10:00:00+00:00",
+  updated_at: "2026-03-06T10:00:00+00:00",
+};
+
+function renderApp(path: string, user: User | null, logout = vi.fn()) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <AuthContext.Provider value={{ user, loading: false, login: vi.fn(), register: vi.fn(), logout }}>
+        <App />
+      </AuthContext.Provider>
+    </MemoryRouter>,
+  );
+}
+
+describe("App routes", () => {
+  it("shows the project list to a logged-in user", () => {
+    renderApp("/projects", userValue);
+    expect(screen.getByRole("heading", { name: "Projects list" })).toBeInTheDocument();
+    expect(screen.getByText("danis")).toBeInTheDocument();
+  });
+
+  it("opens the lab full screen, without the shared header", async () => {
+    renderApp("/projects/7", userValue);
+    expect(await screen.findByRole("heading", { name: "Lab" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Выйти" })).not.toBeInTheDocument();
+  });
+
+  it("sends anonymous visitors to login", () => {
+    renderApp("/projects/7", null);
+    expect(screen.getByRole("heading", { name: "Вход" })).toBeInTheDocument();
+  });
+
+  it("shows sign-up for anonymous visitors", () => {
+    renderApp("/register", null);
+    expect(screen.getByRole("heading", { name: "Регистрация" })).toBeInTheDocument();
+  });
+
+  it("redirects normal users away from the admin page", () => {
+    renderApp("/admin", userValue);
+    expect(screen.getByRole("heading", { name: "Projects list" })).toBeInTheDocument();
+  });
+
+  it("shows the admin page to admins", () => {
+    renderApp("/admin", { ...userValue, is_admin: true });
+    expect(screen.getByRole("heading", { name: "Admin page" })).toBeInTheDocument();
+  });
+
+  it("shows the not found page for unknown addresses", () => {
+    renderApp("/no-such-page", null);
+    expect(screen.getByRole("heading", { name: "Страница не найдена" })).toBeInTheDocument();
+  });
+
+  it("shows a logout failure while keeping the current page", async () => {
+    const logout = vi.fn().mockRejectedValueOnce(new Error("Нет связи с сервером."));
+    renderApp("/projects", userValue, logout);
+    await userEvent.click(screen.getByRole("button", { name: "Выйти" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Нет связи с сервером.");
+    expect(screen.getByRole("heading", { name: "Projects list" })).toBeInTheDocument();
+  });
+});

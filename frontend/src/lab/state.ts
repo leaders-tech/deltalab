@@ -1,0 +1,206 @@
+/*
+This file describes what a pendulum project saves: the assembled setup, the journal of measurements, graph options, and the conclusion.
+Edit this file when the saved project shape changes. Old saved projects must still load: extend normalizeState instead of breaking it.
+Copy this pattern (type + defaults + normalize) when you add another lab template.
+*/
+
+import { BOBS, CLAMP_MAX, CLAMP_MIN, STRING_MIN, isBobId, maxStringLength, type BobId } from "./physics";
+
+export type Stage = "setup" | "measure" | "graph" | "report";
+export const STAGES: { id: Stage; title: string }[] = [
+  { id: "setup", title: "Установка" },
+  { id: "measure", title: "Измерения" },
+  { id: "graph", title: "График" },
+  { id: "report", title: "Вывод" },
+];
+
+export type Setup = {
+  stand: boolean;
+  clamp: boolean;
+  clampHeight: number; // m above the table
+  string: boolean;
+  stringLength: number; // m, the true length; the student measures it with the tape
+  bob: BobId | null;
+  tape: boolean;
+  protractor: boolean;
+  stopwatch: boolean;
+};
+
+export type Measurement = {
+  id: string;
+  L_cm: number; // the length the student measured
+  N: number; // number of oscillations timed
+  t: number; // stopwatch reading, s
+  angle: number | null; // protractor reading at release, degrees
+  bob: BobId;
+  at: string;
+};
+
+export type LabState = {
+  v: 1;
+  stage: Stage;
+  setup: Setup;
+  lengthInput: string;
+  oscillations: number;
+  measurements: Measurement[];
+  graph: { kind: "T2" | "T"; throughOrigin: boolean; bob: BobId | "all" };
+  conclusion: string;
+  counter: boolean;
+};
+
+export const DEFAULT_SETUP: Setup = {
+  stand: false,
+  clamp: false,
+  clampHeight: 1.0,
+  string: false,
+  stringLength: 0.6,
+  bob: null,
+  tape: false,
+  protractor: false,
+  stopwatch: false,
+};
+
+export function defaultState(): LabState {
+  return {
+    v: 1,
+    stage: "setup",
+    setup: { ...DEFAULT_SETUP },
+    lengthInput: "",
+    oscillations: 10,
+    measurements: [],
+    graph: { kind: "T2", throughOrigin: false, bob: "all" },
+    conclusion: "",
+    counter: false,
+  };
+}
+
+const MAX_MEASUREMENTS = 500;
+
+function num(value: unknown, fallback: number, min: number, max: number): number {
+  return typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
+}
+
+function bool(value: unknown): boolean {
+  return value === true;
+}
+
+function text(value: unknown, maxLength: number): string {
+  return typeof value === "string" ? value.slice(0, maxLength) : "";
+}
+
+function normalizeMeasurement(raw: unknown): Measurement | null {
+  if (!raw || typeof raw !== "object") {
+    return null;
+  }
+  const m = raw as Record<string, unknown>;
+  const L = Number(m.L_cm);
+  const N = Number(m.N);
+  const t = Number(m.t);
+  if (!(L > 0 && L < 1000) || !(Number.isInteger(N) && N > 0 && N <= 1000) || !(t > 0 && t < 10_000) || !isBobId(m.bob)) {
+    return null;
+  }
+  const angle = typeof m.angle === "number" && Number.isFinite(m.angle) ? m.angle : null;
+  return { id: text(m.id, 40) || crypto.randomUUID(), L_cm: L, N, t, angle, bob: m.bob, at: text(m.at, 40) };
+}
+
+/** Turn whatever the server returned (an empty object for a new project) into a valid state. */
+export function normalizeState(raw: unknown): LabState {
+  const base = defaultState();
+  if (!raw || typeof raw !== "object") {
+    return base;
+  }
+  const s = raw as Record<string, unknown>;
+  const setupRaw = (s.setup && typeof s.setup === "object" ? s.setup : {}) as Record<string, unknown>;
+  const bob = isBobId(setupRaw.bob) ? setupRaw.bob : null;
+  const clampHeight = num(setupRaw.clampHeight, DEFAULT_SETUP.clampHeight, CLAMP_MIN, CLAMP_MAX);
+  const setup: Setup = {
+    stand: bool(setupRaw.stand),
+    clamp: bool(setupRaw.clamp),
+    clampHeight,
+    string: bool(setupRaw.string),
+    stringLength: num(setupRaw.stringLength, DEFAULT_SETUP.stringLength, STRING_MIN, maxStringLength(clampHeight, bob ? BOBS[bob] : null)),
+    bob,
+    tape: bool(setupRaw.tape),
+    protractor: bool(setupRaw.protractor),
+    stopwatch: bool(setupRaw.stopwatch),
+  };
+  const graphRaw = (s.graph && typeof s.graph === "object" ? s.graph : {}) as Record<string, unknown>;
+  const measurements = Array.isArray(s.measurements)
+    ? s.measurements
+        .map(normalizeMeasurement)
+        .filter((m): m is Measurement => m !== null)
+        .slice(0, MAX_MEASUREMENTS)
+    : [];
+  return {
+    v: 1,
+    stage: STAGES.some((stage) => stage.id === s.stage) ? (s.stage as Stage) : base.stage,
+    setup,
+    lengthInput: text(s.lengthInput, 20),
+    oscillations: Math.round(num(s.oscillations, 10, 1, 100)),
+    measurements,
+    graph: {
+      kind: graphRaw.kind === "T" ? "T" : "T2",
+      throughOrigin: bool(graphRaw.throughOrigin),
+      bob: isBobId(graphRaw.bob) ? graphRaw.bob : "all",
+    },
+    conclusion: text(s.conclusion, 20_000),
+    counter: bool(s.counter),
+  };
+}
+
+export type SetupItemId = "stand" | "clamp" | "string" | "bob" | "tape" | "protractor" | "stopwatch";
+
+/** What must already stand on the table before this item can be added. */
+export function missingFor(setup: Setup, item: SetupItemId): string | null {
+  if (item === "clamp" && !setup.stand) return "Сначала поставьте штатив.";
+  if (item === "string" && !setup.clamp) return "Нить привязывают к лапке — сначала закрепите муфту с лапкой.";
+  if (item === "bob" && !setup.string) return "Груз подвешивают на нить — сначала привяжите нить.";
+  if (item === "tape" && !setup.clamp) return "Рулетку крепят к лапке у точки подвеса — сначала закрепите лапку.";
+  if (item === "protractor" && !setup.clamp) return "Транспортир крепят у точки подвеса — сначала закрепите лапку.";
+  return null;
+}
+
+/** Remove an item together with everything that hangs on it. */
+export function removeItem(setup: Setup, item: SetupItemId): Setup {
+  const next = { ...setup };
+  if (item === "bob") next.bob = null;
+  else next[item] = false;
+  if (!next.stand) next.clamp = false;
+  if (!next.clamp) {
+    next.string = false;
+    next.tape = false;
+    next.protractor = false;
+  }
+  if (!next.string) next.bob = null;
+  return next;
+}
+
+/** True when the pendulum hangs and can swing. */
+export function pendulumReady(setup: Setup): boolean {
+  return setup.stand && setup.clamp && setup.string && setup.bob !== null;
+}
+
+/** Problems that stop the experiment, in the order a student should fix them. */
+export function setupProblems(setup: Setup): string[] {
+  const problems: string[] = [];
+  if (!setup.stand) problems.push("Нет штатива.");
+  if (!setup.clamp) problems.push("Нет муфты с лапкой — нить не к чему привязать.");
+  if (!setup.string) problems.push("Нет нити.");
+  if (!setup.bob) problems.push("Нет груза.");
+  if (setup.bob && setup.stringLength > maxStringLength(setup.clampHeight, BOBS[setup.bob]) + 1e-9) {
+    problems.push("Груз касается стола: поднимите муфту или укоротите нить.");
+  }
+  return problems;
+}
+
+/** Instruments that are still missing for measurements. */
+export function missingInstruments(setup: Setup): string[] {
+  const missing: string[] = [];
+  if (!setup.tape) missing.push("рулетка — измерить длину");
+  if (!setup.stopwatch) missing.push("секундомер — измерить время");
+  return missing;
+}
+
+export function period(m: Measurement): number {
+  return m.t / m.N;
+}

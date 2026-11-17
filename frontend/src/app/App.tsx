@@ -1,0 +1,153 @@
+/*
+This file builds the app routes: sign-up, login, the project list, the lab, and the admin page.
+The landing page at "/" is a separate plain HTML page (index.html + src/landing), not part of this React app.
+Edit this file when top-level pages, navigation, or auth guard behavior changes.
+Copy the route pattern here when you add another top-level page.
+*/
+
+import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Suspense, lazy, useState } from "react";
+import { useAuth } from "./auth";
+import { LoginPage } from "../pages/LoginPage";
+import { RegisterPage } from "../pages/RegisterPage";
+import { ProjectsPage } from "../pages/ProjectsPage";
+import { AdminPage } from "../pages/AdminPage";
+import { NotFoundPage } from "../pages/NotFoundPage";
+import { Logo } from "../shared/icons";
+
+// The lab brings three.js (about 0.5 MB), so it is loaded only when a project is opened.
+const LabPage = lazy(() => import("../pages/LabPage").then((module) => ({ default: module.LabPage })));
+
+function Layout({ children }: { children: React.ReactNode }) {
+  const { user, logout } = useAuth();
+  const [error, setError] = useState("");
+
+  const onLogout = async () => {
+    setError("");
+    try {
+      await logout();
+    } catch (logoutError) {
+      setError(logoutError instanceof Error ? logoutError.message : "Не удалось выйти. Попробуйте ещё раз.");
+    }
+  };
+
+  return (
+    <>
+      <header className="topnav">
+        <div className="topnav-in">
+          {/* The landing page is a separate HTML page, so this is a normal link, not a router link. */}
+          <a className="logo" href="/">
+            <Logo />
+            DeltaLab
+          </a>
+          <nav aria-label="Основная навигация">
+            {user ? (
+              <>
+                <NavLink to="/projects" end>
+                  Мои проекты
+                </NavLink>
+                {user.is_admin && <NavLink to="/admin">Админ</NavLink>}
+                <span className="user-chip">{user.username}</span>
+                <button className="btn secondary sm" type="button" onClick={() => void onLogout()}>
+                  Выйти
+                </button>
+              </>
+            ) : (
+              <>
+                <NavLink to="/login">Войти</NavLink>
+                <Link className="btn sm" to="/register">
+                  Регистрация
+                </Link>
+              </>
+            )}
+          </nav>
+        </div>
+      </header>
+      {error ? (
+        <p role="alert" className="alert" style={{ margin: 16 }}>
+          {error}
+        </p>
+      ) : null}
+      {children}
+    </>
+  );
+}
+
+function Loading() {
+  return <p className="center-note">Загружаем…</p>;
+}
+
+function RequireAuth({ children }: { children: React.ReactNode }) {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+  if (loading) {
+    return <Loading />;
+  }
+  if (!user) {
+    const next = encodeURIComponent(location.pathname + location.search);
+    return <Navigate to={`/login?next=${next}`} replace />;
+  }
+  return <>{children}</>;
+}
+
+function RequireAdmin({ children }: { children: React.ReactNode }) {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return <Loading />;
+  }
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+  if (!user.is_admin) {
+    return <Navigate to="/projects" replace />;
+  }
+  return <>{children}</>;
+}
+
+export function App() {
+  return (
+    <Routes>
+      {/* The lab fills the whole screen and has its own top bar. */}
+      <Route
+        path="/projects/:projectId"
+        element={
+          <RequireAuth>
+            <Suspense fallback={<Loading />}>
+              <LabPage />
+            </Suspense>
+          </RequireAuth>
+        }
+      />
+      <Route path="*" element={<LayoutRoutes />} />
+    </Routes>
+  );
+}
+
+function LayoutRoutes() {
+  return (
+    <Layout>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route
+          path="/projects"
+          element={
+            <RequireAuth>
+              <ProjectsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <RequireAdmin>
+              <AdminPage />
+            </RequireAdmin>
+          }
+        />
+        <Route path="/app" element={<Navigate to="/projects" replace />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </Layout>
+  );
+}

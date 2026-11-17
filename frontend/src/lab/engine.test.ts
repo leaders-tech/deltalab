@@ -1,0 +1,111 @@
+/*
+This file checks the lab engine without 3D: the stopwatch counts the same time as the pendulum, and holding and releasing work.
+Edit this file when engine.ts changes.
+Copy this pattern (a fake scene and a hand-driven frame loop) to test another live experiment.
+*/
+
+import { vi } from "vitest";
+
+vi.mock("./scene", () => ({
+  LabScene: class {
+    draggable = false;
+    setSetup() {}
+    setTheta() {}
+    render() {
+      return false;
+    }
+    dispose() {}
+  },
+}));
+
+import { LabEngine, MAX_FRAME } from "./engine";
+import { BOBS, exactPeriod } from "./physics";
+import { defaultState } from "./state";
+
+let frames: FrameRequestCallback[] = [];
+let now = 0;
+
+beforeEach(() => {
+  frames = [];
+  now = 1000;
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+    frames.push(callback);
+    return frames.length;
+  });
+  vi.stubGlobal("cancelAnimationFrame", () => {});
+});
+
+/** Run frames of `ms` milliseconds for `seconds` of time. */
+function run(seconds: number, ms = 16) {
+  const end = now + seconds * 1000;
+  while (now < end) {
+    now += ms;
+    const callback = frames.shift();
+    callback?.(now);
+  }
+}
+
+function readyEngine() {
+  frames = []; // forget the frame loop of an engine from before
+  const engine = new LabEngine(document.createElement("canvas"));
+  engine.setSetup({ ...defaultState().setup, stand: true, clamp: true, string: true, bob: "steel30", stringLength: 0.5, protractor: true, stopwatch: true });
+  run(0.05);
+  return engine;
+}
+
+describe("lab engine", () => {
+  it("keeps the stopwatch in step with the swing, even at 5 frames per second", () => {
+    for (const frameMs of [16, 200]) {
+      const engine = readyEngine();
+      engine.hold((5 * Math.PI) / 180);
+      engine.release();
+      engine.toggleStopwatch();
+      const T = exactPeriod(0.5, BOBS.steel30, (5 * Math.PI) / 180);
+      run(10 * T, frameMs);
+      engine.toggleStopwatch();
+      // The stopwatch shows hundredths and is cut, so it may be up to one frame + 0.01 s off.
+      expect(Math.abs(engine.stopwatchReading - 10 * T)).toBeLessThan(frameMs / 1000 + 0.011);
+      engine.dispose();
+    }
+  });
+
+  it("does not let the pendulum jump after a long pause", () => {
+    const engine = readyEngine();
+    engine.toggleStopwatch();
+    now += 30_000; // the tab was hidden for 30 s
+    frames.shift()?.(now);
+    expect(engine.stopwatchReading).toBeLessThanOrEqual(MAX_FRAME + 0.01);
+    engine.dispose();
+  });
+
+  it("reads the release angle from the protractor in whole degrees", () => {
+    const engine = readyEngine();
+    engine.hold((12.4 * Math.PI) / 180);
+    expect(engine.snapshot().protractor).toBe(12);
+    engine.release();
+    expect(engine.releaseAngle).toBe(12);
+    engine.stop();
+    expect(engine.snapshot().swinging).toBe(false);
+    engine.dispose();
+  });
+
+  it("counts full oscillations after release", () => {
+    const engine = readyEngine();
+    engine.hold(0.1);
+    engine.release();
+    const T = exactPeriod(0.5, BOBS.steel30, 0.1);
+    run(3.2 * T);
+    expect(engine.snapshot().oscillations).toBe(3);
+    engine.dispose();
+  });
+
+  it("cannot swing without a ball", () => {
+    const engine = new LabEngine(document.createElement("canvas"));
+    engine.setSetup({ ...defaultState().setup, stand: true, clamp: true, string: true });
+    engine.hold(0.3);
+    expect(engine.snapshot().ready).toBe(false);
+    expect(engine.snapshot().held).toBe(false);
+    engine.dispose();
+  });
+});

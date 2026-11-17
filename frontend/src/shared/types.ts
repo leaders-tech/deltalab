@@ -1,0 +1,43 @@
+/*
+This file keeps the shared TypeScript types for users, projects, and API results.
+Edit this file when backend JSON shapes change.
+Copy a type pattern here when you add another shared API type.
+*/
+
+export type User = {
+  id: number;
+  username: string;
+  is_admin: boolean;
+  created_at: string;
+  updated_at: string;
+  project_count?: number;
+};
+
+export type ProjectSummary = {
+  id: number;
+  title: string;
+  template: string;
+  template_name: string;
+  created_at: string;
+  updated_at: string;
+  measurement_count: number;
+};
+
+export type Project = Omit<ProjectSummary, "measurement_count"> & {
+  state: unknown;
+};
+
+export type ApiOk<T> = {
+  ok: true;
+  data: T;
+};
+
+export type ApiFail = {
+  ok: false;
+  error: {
+    code: string;
+    message: string;
+  };
+};
+
+export type ApiResponse<T> = ApiOk<T> | ApiFail;
