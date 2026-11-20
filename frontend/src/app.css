@@ -948,6 +948,51 @@ input[type="range"]:disabled {
   gap: 6px;
 }
 
+/* A short message over the 3D window: why a piece cannot be put there yet, how to drag. */
+.stage-hint {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(440px, calc(100% - 180px));
+  font-size: 13px;
+  line-height: 1.35;
+  color: #fff;
+  background: rgba(29, 29, 31, 0.86);
+  border-radius: 12px;
+  padding: 8px 14px;
+  text-align: center;
+  pointer-events: none;
+  animation: stage-hint-in 0.18s ease-out;
+}
+
+@keyframes stage-hint-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+}
+
+/* The name of the piece under the mouse. JavaScript moves it with transform. */
+.stage-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 12px;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 3px 8px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.stage-label[hidden] {
+  display: none;
+}
+
 .stage-empty {
   position: absolute;
   inset: 0;
@@ -1086,7 +1131,25 @@ input[type="range"]:disabled {
   font-weight: 600;
 }
 
-.equip-text span {
+.equip-state {
+  font-style: normal;
+  font-weight: 500;
+  font-size: 11px;
+  color: var(--gray);
+  background: var(--canvas);
+  border-radius: 980px;
+  padding: 1px 7px;
+  margin-left: 4px;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+
+.equip-state.on {
+  color: var(--good);
+  background: #e9f6ee;
+}
+
+.equip-text > span {
   display: block;
   font-size: 12px;
   color: var(--gray);

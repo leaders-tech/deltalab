@@ -1,12 +1,13 @@
 /*
 This file shows stage 1 "Установка": the equipment list, the clamp height, the string length, and the choice of ball.
+The main way to assemble is dragging equipment in the 3D window; the buttons here do the same for keyboard users.
 Edit this file when equipment, assembly rules shown to the student, or setup controls change.
 Copy this file as a starting point for the setup panel of another experiment.
 */
 
 import { useState } from "react";
 import { BOBS, BOB_IDS, CLAMP_MAX, CLAMP_MIN, STRING_MIN, maxStringLength, type BobId } from "../physics";
-import { missingFor, missingInstruments, pendulumReady, removeItem, setupProblems, type Setup, type SetupItemId } from "../state";
+import { fitString, missingInstruments, pendulumReady, placeItem, removeItem, setupProblems, type Setup, type SetupItemId } from "../state";
 import { BallIcon, ClampIcon, ProtractorIcon, StandIcon, StopwatchIcon, StringIcon, TapeIcon } from "../../shared/icons";
 
 type Props = {
@@ -36,12 +37,6 @@ function installed(setup: Setup, id: SetupItemId): boolean {
   return id === "bob" ? setup.bob !== null : setup[id];
 }
 
-/** Keep the string short enough so the ball never touches the table. */
-function fitString(setup: Setup): Setup {
-  const max = maxStringLength(setup.clampHeight, setup.bob ? BOBS[setup.bob] : null);
-  return setup.stringLength > max ? { ...setup, stringLength: Math.max(STRING_MIN, max) } : setup;
-}
-
 export function SetupPanel({ setup, onChange, onNext }: Props) {
   const [hint, setHint] = useState<{ id: SetupItemId; text: string } | null>(null);
   const problems = setupProblems(setup);
@@ -51,14 +46,13 @@ export function SetupPanel({ setup, onChange, onNext }: Props) {
   const maxString = maxStringLength(setup.clampHeight, bob);
 
   const add = (id: SetupItemId, bobId?: BobId) => {
-    const missing = missingFor(setup, id);
-    if (missing) {
-      setHint({ id, text: missing });
+    const result = placeItem(setup, id, { bob: bobId });
+    if ("error" in result) {
+      setHint({ id, text: result.error });
       return;
     }
     setHint(null);
-    if (id === "bob") onChange(fitString({ ...setup, bob: bobId ?? "steel30" }));
-    else onChange(fitString({ ...setup, [id]: true }));
+    onChange(result.setup);
   };
 
   const remove = (id: SetupItemId) => {
@@ -70,7 +64,10 @@ export function SetupPanel({ setup, onChange, onNext }: Props) {
     <aside className="side" aria-label="Сборка установки">
       <section className="panel">
         <h2>Оборудование</h2>
-        <p className="lead">Соберите маятник по порядку: штатив → муфта с лапкой → нить → груз. Потом добавьте приборы.</p>
+        <p className="lead">
+          Берите оборудование со стола мышью и перетаскивайте на подсвеченное место. Порядок: штатив → муфта с лапкой → нить → груз, потом приборы. Снять прибор
+          — потянуть его обратно на стол.
+        </p>
         <div className="panel-body equip">
           {ITEMS.map((item) => {
             const on = installed(setup, item.id);
@@ -79,7 +76,9 @@ export function SetupPanel({ setup, onChange, onNext }: Props) {
                 <div className="equip-row">
                   <span className="equip-icon">{item.id === "bob" && bob ? <BallIcon color={bob.color} /> : item.icon}</span>
                   <span className="equip-text">
-                    <strong>{item.name}</strong>
+                    <strong>
+                      {item.name} <em className={on ? "equip-state on" : "equip-state"}>{on ? "на месте" : "на столе"}</em>
+                    </strong>
                     <span>{item.text}</span>
                   </span>
                   {item.id === "bob" ? null : on ? (
@@ -87,7 +86,7 @@ export function SetupPanel({ setup, onChange, onNext }: Props) {
                       Убрать
                     </button>
                   ) : (
-                    <button type="button" className="btn sm" onClick={() => add(item.id)} aria-label={`Поставить: ${item.name}`}>
+                    <button type="button" className="btn secondary sm" onClick={() => add(item.id)} aria-label={`Поставить: ${item.name}`}>
                       Поставить
                     </button>
                   )}
@@ -155,7 +154,7 @@ export function SetupPanel({ setup, onChange, onNext }: Props) {
                             <strong style={{ display: "block", fontSize: 14, color: "var(--ink)", fontWeight: 500 }}>{b.name}</strong>
                             {b.label}
                           </span>
-                          <span>{setup.bob === id ? "подвешен ✓" : "подвесить"}</span>
+                          <span>{setup.bob === id ? "подвешен · снять" : "подвесить"}</span>
                         </button>
                       );
                     })}

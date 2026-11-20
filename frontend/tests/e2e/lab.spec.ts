@@ -73,6 +73,83 @@ test("student signs up, builds a pendulum, measures, and the project is saved", 
   await expect(page.getByText("1 измерение")).toBeVisible();
 });
 
+type LabDebug = {
+  screenPoint: (id: string) => { x: number; y: number };
+  mountScreenPoint: (id: string) => { x: number; y: number };
+  settled: () => boolean;
+};
+
+/** Drag a piece of equipment in the 3D window with the mouse, from where it is to `to` (its mounting place by default). */
+async function dragPart(page: Page, id: string, to?: { x: number; y: number }) {
+  const canvas = page.locator(".stage3d canvas");
+  await expect.poll(() => canvas.evaluate((c) => (c as HTMLCanvasElement & { labDebug: LabDebug }).labDebug.settled()), { timeout: 20_000 }).toBe(true);
+  const box = (await canvas.boundingBox())!;
+  const point = (fn: "screenPoint" | "mountScreenPoint") =>
+    canvas.evaluate((c, [name, part]) => (c as HTMLCanvasElement & { labDebug: LabDebug }).labDebug[name as "screenPoint"](part), [fn, id]);
+  const from = await point("screenPoint");
+  const target = to ?? (await point("mountScreenPoint"));
+  await page.mouse.move(box.x + from.x, box.y + from.y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + target.x, box.y + target.y, { steps: 12 });
+  await page.mouse.up();
+}
+
+test("student assembles the pendulum by dragging equipment in 3D", async ({ page }) => {
+  // Many drags in a software-rendered 3D window: slow on computers without a graphics card.
+  test.setTimeout(180_000);
+  await signUp(page);
+  await page.getByRole("button", { name: "Создать новый проект" }).first().click();
+  await page.getByLabel("Название проекта").fill("Маятник мышью");
+  await page.getByRole("button", { name: "Создать", exact: true }).click();
+  await expect(page).toHaveURL(/\/projects\/\d+$/);
+  const canvas = page.locator(".stage3d canvas");
+  // Only the dev server exposes the 3D positions that this test needs (the Docker e2e run uses a production build).
+  test.skip(!(await canvas.evaluate((c) => "labDebug" in c)), "needs the dev server");
+
+  const equipment = page.getByRole("complementary", { name: "Сборка установки" });
+  const status = (name: string) => equipment.locator(".equip-item", { hasText: name }).locator(".equip-state");
+
+  // The string cannot go on before the clamp: the 3D window says why, and the coil goes back to the table.
+  await expect.poll(() => canvas.evaluate((c) => (c as HTMLCanvasElement & { labDebug: LabDebug }).labDebug.settled()), { timeout: 20_000 }).toBe(true);
+  const coil = await canvas.evaluate((c) => (c as HTMLCanvasElement & { labDebug: LabDebug }).labDebug.screenPoint("string"));
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + coil.x, box.y + coil.y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + coil.x + 40, box.y + coil.y - 120, { steps: 4 });
+  await expect(page.locator(".stage-hint")).toContainText("сначала закрепите муфту");
+  await page.mouse.up();
+  await expect(status("Нить")).toHaveText("на столе");
+
+  for (const [id, name] of [
+    ["stand", "Штатив лабораторный"],
+    ["clamp", "Муфта с лапкой"],
+    ["string", "Нить"],
+    ["steel30", "Груз"],
+    ["tape", "Рулетка"],
+    ["stopwatch", "Секундомер"],
+  ]) {
+    await dragPart(page, id);
+    await expect(status(name)).toHaveText("на месте");
+  }
+  await expect(page.getByText("Маятник собран.")).toBeVisible();
+  await expect(equipment.getByRole("button", { name: /Стальной шар/ })).toHaveAttribute("aria-pressed", "true");
+
+  // Another ball dropped on the string replaces the hanging one.
+  await dragPart(page, "wood30");
+  await expect(equipment.getByRole("button", { name: /Деревянный шар/ })).toHaveAttribute("aria-pressed", "true");
+
+  // Pulling the stopwatch away from its place puts it back on the table.
+  const watch = await canvas.evaluate((c) => (c as HTMLCanvasElement & { labDebug: LabDebug }).labDebug.screenPoint("stopwatch"));
+  await dragPart(page, "stopwatch", { x: watch.x + 150, y: watch.y + 30 });
+  await expect(status("Секундомер")).toHaveText("на столе");
+
+  // The assembled setup is saved.
+  await expect(page.getByText("Сохранено")).toBeVisible();
+  await page.reload();
+  await expect(status("Рулетка")).toHaveText("на месте", { timeout: 15_000 });
+  await expect(status("Секундомер")).toHaveText("на столе");
+});
+
 test("refresh cookie restores the session, logout ends it", async ({ page, context }) => {
   await signUp(page);
   const cookies = await context.cookies();

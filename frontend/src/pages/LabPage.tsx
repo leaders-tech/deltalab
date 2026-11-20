@@ -12,7 +12,7 @@ import { ApiError, apiUrl, postJson } from "../shared/api";
 import { Logo } from "../shared/icons";
 import type { Project } from "../shared/types";
 import type { LabEngine } from "../lab/engine";
-import { normalizeState, pendulumReady, STAGES, type LabState, type Stage } from "../lab/state";
+import { normalizeState, pendulumReady, STAGES, type LabState, type Setup, type Stage } from "../lab/state";
 import { LabStage } from "../lab/ui/LabStage";
 import { SetupPanel } from "../lab/ui/SetupPanel";
 import { MeasurePanel } from "../lab/ui/MeasurePanel";
@@ -87,6 +87,16 @@ function useAutosave(projectId: number, state: LabState | null) {
   }, [projectId, flush]);
 
   return status;
+}
+
+/** The next step of the assembly, shown at the bottom of the 3D window in stage 1. */
+function assemblyTip(setup: Setup): string {
+  if (!setup.stand) return "Перетащите штатив со стола на синюю разметку";
+  if (!setup.clamp) return "Перетащите муфту с лапкой на стойку штатива";
+  if (!setup.string) return "Перетащите моток нити к кольцу на лапке";
+  if (!setup.bob) return "Перетащите шар к концу нити";
+  if (!setup.tape || !setup.stopwatch) return "Добавьте рулетку и секундомер — тоже перетаскиванием";
+  return "Потяни шар и отпусти";
 }
 
 function TitleEditor({ project, onRenamed }: { project: Project; onRenamed: (title: string) => void }) {
@@ -190,13 +200,14 @@ export function LabPage() {
   const stage = state.stage;
   const show3d = stage === "setup" || stage === "measure";
   const ready = pendulumReady(state.setup);
-  const tip = !state.setup.stand
-    ? null
-    : !ready
-      ? "Мышью можно вращать и приближать стол"
-      : stage === "measure"
-        ? "Потяни шар и отпусти · колёсико — приблизить"
-        : "Потяни шар и отпусти";
+  const tip =
+    stage === "setup"
+      ? assemblyTip(state.setup)
+      : !state.setup.stand
+        ? null
+        : !ready
+          ? "Мышью можно вращать и приближать стол"
+          : "Потяни шар и отпусти · колёсико — приблизить";
 
   return (
     <div className="lab">
@@ -233,7 +244,14 @@ export function LabPage() {
       <main className="lab-main">
         <div className={show3d ? "lab-grid" : ""}>
           <div className="stage-col sticky">
-            <LabStage setup={state.setup} hidden={!show3d} onEngine={setEngine} tip={show3d ? tip : null} />
+            <LabStage
+              setup={state.setup}
+              hidden={!show3d}
+              onEngine={setEngine}
+              tip={show3d ? tip : null}
+              assembling={stage === "setup"}
+              onSetupChange={(setup) => update((s) => ({ ...s, setup }))}
+            />
           </div>
           {stage === "setup" ? (
             <SetupPanel setup={state.setup} onChange={(setup) => update((s) => ({ ...s, setup }))} onNext={() => setStage("measure")} />

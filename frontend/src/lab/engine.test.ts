@@ -10,6 +10,7 @@ vi.mock("./scene", () => ({
   LabScene: class {
     draggable = false;
     setSetup() {}
+    setAssembling() {}
     setTheta() {}
     render() {
       return false;

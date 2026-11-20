@@ -19,9 +19,13 @@ const soft = (t) => { const c = .9, c3 = c + 1; return 1 + c3 * Math.pow(t - 1, 
 const ru = (n, d = 2) => n.toFixed(d).replace('.', ',');
 const follow = (cur, target, dt, speed = 4.5) => (cur === null || reduced ? target : cur + (target - cur) * (1 - Math.exp(-dt * speed)));
 const progressOf = (el) => { const r = el.getBoundingClientRect(); return sat(-r.top / Math.max(1, r.height - innerHeight)); };
+// Shrink an object; hide it completely when it is almost gone, otherwise a 0.001-sized mesh still shows as a dot.
+const shrink = (obj, s) => { obj.scale.setScalar(Math.max(.001, s)); obj.visible = s > .003; };
 
 /* ---------- pendulum physics (works even without 3D) ---------- */
-const WORLD_PER_M = 2.6, PIVOT_Y = 2.0, MAX = 60 * RAD;
+// The arm sticks out of the stand towards the viewer (along z), so the swing plane z = 0 is free:
+// the ball and the thread never pass through the rod, the base, or the arm, at any length and angle.
+const WORLD_PER_M = 2.6, PIVOT_Y = 2.0, MAX = 60 * RAD, ARM = 1.7, RING_R = .075, ARM_Y = PIVOT_Y + RING_R;
 const lengthControl = $('lengthControl'), angleControl = $('angleControl'), playBtn = $('playBtn');
 const model = new Pendulum({ length: .8, amplitude: 20 * RAD, damping: .12 });
 let angle = 20 * RAD, playing = !reduced, dragging = false, period = null, lastCross = null, heroVisible = true;
@@ -128,15 +132,18 @@ if (webgl) {
     thread: new THREE.MeshStandardMaterial({ color: 0x1d1d1f, roughness: .6 }),
     bob: new THREE.MeshPhysicalMaterial({ color: finish, metalness: .1, roughness: .28, clearcoat: .9, clearcoatRoughness: .12 }),
   });
+  // The stand: a long base, the rod at the back, a muff with a screw, and the arm pointing forward to the suspension ring.
+  // Sizes do not overlap: the ring (inner radius .059) goes around the arm (radius .045), the thread starts at the ring bottom.
   function buildStand(m) {
     const g = new THREE.Group(), parts = [];
-    const add = (mesh, x, y, z, rz = 0) => { mesh.position.set(x, y, z); mesh.rotation.z = rz; mesh.userData.home = { p: mesh.position.clone(), r: mesh.rotation.clone() }; g.add(mesh); parts.push(mesh); return mesh; };
-    add(new THREE.Mesh(new THREE.BoxGeometry(1.9, .14, 1.2), m.dark), -1.1, -2.27, 0);
-    add(new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 4.5, 32), m.alu), -1.6, .05, 0);
-    add(new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, 1.95, 32), m.alu), -.66, 2.12, 0, Math.PI / 2);
-    add(new THREE.Mesh(new THREE.BoxGeometry(.26, .26, .26), m.dark), -1.6, 2.12, 0);
-    add(new THREE.Mesh(new THREE.SphereGeometry(.07, 20, 14), m.alu), .31, 2.12, 0);
-    add(new THREE.Mesh(new THREE.TorusGeometry(.06, .018, 12, 32), m.alu), 0, PIVOT_Y + .06, 0);
+    const add = (mesh, x, y, z, rx = 0, rz = 0) => { mesh.position.set(x, y, z); mesh.rotation.set(rx, 0, rz); mesh.userData.home = { p: mesh.position.clone(), r: mesh.rotation.clone() }; g.add(mesh); parts.push(mesh); return mesh; };
+    add(new THREE.Mesh(new THREE.BoxGeometry(1.5, .14, 2.4), m.dark), 0, -2.27, -ARM / 2 - .1);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 4.5, 32), m.alu), 0, .05, -ARM);
+    add(new THREE.Mesh(new THREE.BoxGeometry(.26, .26, .26), m.dark), 0, ARM_Y, -ARM);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, .14, 24), m.alu), .2, ARM_Y, -ARM, 0, Math.PI / 2);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, ARM + .25, 32), m.alu), 0, ARM_Y, (-ARM + .25) / 2, Math.PI / 2);
+    add(new THREE.Mesh(new THREE.SphereGeometry(.07, 20, 14), m.alu), 0, ARM_Y, .25);
+    add(new THREE.Mesh(new THREE.TorusGeometry(RING_R, .016, 12, 40), m.alu), 0, ARM_Y, 0);
     const swing = new THREE.Group(); swing.position.set(0, PIVOT_Y, 0); g.add(swing);
     const thread = new THREE.Mesh(new THREE.CylinderGeometry(.013, .013, 1, 8), m.thread); swing.add(thread);
     const bob = new THREE.Mesh(new THREE.SphereGeometry(.3, 64, 40), m.bob); swing.add(bob);
@@ -148,7 +155,8 @@ if (webgl) {
   hero = (() => {
     const canvas = $('heroCanvas'), v = makeView(canvas, 30), m = materials();
     v.scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d8dc, .5));
-    const st = buildStand(m), rig = st.g; rig.rotation.y = -.38; v.scene.add(rig);
+    // Turned so the rod stands to the left behind the ball; the swing plane still faces the viewer.
+    const st = buildStand(m), rig = st.g; rig.rotation.y = .5; v.scene.add(rig);
     const hit = new THREE.Mesh(new THREE.SphereGeometry(.8, 12, 8), new THREE.MeshBasicMaterial({ visible: false })); st.swing.add(hit);
     const arcMat = new THREE.LineDashedMaterial({ color: 0x86868b, dashSize: .07, gapSize: .07 });
     let arc = null;
@@ -163,14 +171,15 @@ if (webgl) {
       st.swing.rotation.z = model.theta; if (full) rebuildArc(); v.dirty = true;
     }
     v.onResize = () => {
-      const fit = 2 * Math.tan(15 * RAD), dist = Math.max(5.6 / fit, 4.8 / (fit * v.camera.aspect));
-      v.camera.position.set(0, .3, dist); v.camera.lookAt(-.2, -.1, 0);
+      // Room for the whole stand plus a margin at the bottom, so the hint pill never covers the base.
+      const fit = 2 * Math.tan(15 * RAD), dist = Math.max(6.2 / fit, 5.4 / (fit * v.camera.aspect));
+      v.camera.position.set(0, .3, dist); v.camera.lookAt(-.3, -.3, 0);
     };
     // intro: parts fall onto the table one by one, then the ball pops in
     let intro = reduced ? 1 : 0;
     const settle = () => {
       st.parts.forEach((p, i) => { const k = sat((intro * 1.6 - i * .11) / 1); const e = 1 - Math.pow(1 - k, 4); p.position.y = p.userData.home.p.y + (1 - e) * 3.2; p.rotation.y = (1 - e) * .9; });
-      const s = intro >= 1 ? 1 : Math.max(.001, soft(sat((intro - .55) / .45))); st.swing.scale.setScalar(s); if (arc) arc.visible = intro > .9;
+      shrink(st.swing, intro >= 1 ? 1 : soft(sat((intro - .55) / .45))); if (arc) arc.visible = intro > .9;
     };
     let hs = 1;
     v.tick = (dt) => {
@@ -242,9 +251,13 @@ if (webgl) {
     st.setLength(.8 * WORLD_PER_M);
     const all = [...st.parts, st.swing];
     st.swing.userData.home = { p: st.swing.position.clone(), r: st.swing.rotation.clone() };
+    // Where each part starts before it flies into place: base, rod, muff, screw, arm, end cap, ring, thread with ball.
+    // Chosen by hand so the flying parts stay inside the picture and to the right of the text column.
+    const offsets = [[.9, -.6, 1.6], [1.9, .1, -1.2], [-.6, .9, 1.4], [1.4, 1.2, .8], [1.6, .5, 1.2], [2.2, .9, .4], [-.4, .5, 1.8], [1.2, -.3, 1.6]];
+    // The thread with the ball only tilts while it flies: turned upside down it would stick out of the top of the picture.
     const flyOut = all.map((p, i) => ({
-      d: new THREE.Vector3(Math.cos(i * 2.3 + .4) * 3.4, Math.sin(i * 1.9) * 2.6 + 1.2, Math.sin(i * 2.9 + 1) * 3.2),
-      r: new THREE.Euler(i * 1.3 + .6, i * .9 + 1.1, i * 2.1 + .3),
+      d: new THREE.Vector3(...offsets[i % offsets.length]),
+      r: p === st.swing ? new THREE.Euler(0, .6, .7) : new THREE.Euler(i * 1.3 + .6, i * .9 + 1.1, i * 2.1 + .3),
     }));
     // stopwatch
     const watch = new THREE.Group(); watch.position.set(1.15, 1.25, .9); world.add(watch);
@@ -286,20 +299,24 @@ if (webgl) {
       // measuring .38 → .62: real swing, stopwatch sweeps
       const meas = ease(sat((p - .35) / .08)), amp = (reduced ? 0 : .42) * meas * lerp(1, .55, ease(sat((p - .6) / .1)));
       if (a >= 1) st.swing.rotation.z = amp * Math.cos(TAU * t / 1.79);
-      const ws = soft(sat((p - .35) / .09)) * (1 - ease(sat((p - .85) / .1)));
-      watch.scale.setScalar(Math.max(.001, ws));
+      // The stopwatch leaves before the graph grows, so it never sits on top of the graph axes.
+      const ws = soft(sat((p - .35) / .09)) * (1 - ease(sat((p - .56) / .06)));
+      shrink(watch, ws);
       const f = reduced ? sat((p - .4) / .2) : (meas > 0 ? (t % 3.6) / 3.6 : 0);
       hand.rotation.z = -f * TAU; setSweep(p > .38 ? f : 0);
       // plotting .6 → .82
       const gp = sat((p - .6) / .22);
-      ax.scale.y = ease(sat(gp / .25)); ay.scale.y = ease(sat(gp / .25));
-      pts.forEach((s, i) => s.scale.setScalar(Math.max(.001, soft(sat((gp - .18 - i * .13) / .22)))));
-      fitRod.scale.y = Math.max(.001, ease(sat((gp - .8) / .2)));
+      const axisK = ease(sat(gp / .25));
+      ax.scale.y = ay.scale.y = Math.max(.001, axisK); ax.visible = ay.visible = axisK > .003;
+      pts.forEach((s, i) => shrink(s, soft(sat((gp - .18 - i * .13) / .22))));
+      const fitK = ease(sat((gp - .8) / .2));
+      fitRod.scale.y = Math.max(.001, fitK); fitRod.visible = fitK > .003;
       // camera: orbit while assembling, then glide right to the graph
       const fit = 2 * Math.tan(15 * RAD), wide = v.camera.aspect;
       const dist = Math.max(6.6 / fit, 7.8 / (fit * wide)) * lerp(1, 1.18, ease(sat((p - .55) / .25)));
       const orbit = lerp(-1.05, -.3, a) + (reduced ? 0 : Math.sin(t * .25) * .04);
-      const tx = lerp(-1.2, .9, ease(sat((p - .55) / .25)));
+      // On a narrow screen glide further right, otherwise the end of the graph is cut off by the screen edge.
+      const tx = lerp(-1.2, wide > 1.1 ? .9 : 2.1, ease(sat((p - .55) / .25)));
       const shift = wide > 1.1 ? -1.6 : 0;
       v.camera.position.set(tx + shift + Math.sin(orbit) * dist, .6 + (wide > 1.1 ? 0 : 1.2), Math.cos(orbit) * dist);
       v.camera.lookAt(tx + shift, wide > 1.1 ? 0 : .9, 0);
@@ -370,9 +387,8 @@ if (webgl) {
       const tt = reduced ? f * 4 : t;
       groups.forEach((g, j) => {
         if (j !== cur) { g.visible = false; return; }
-        g.visible = true;
         const inK = j === 0 ? 1 : ease(sat(f / .3)), outK = j === 2 ? 0 : ease(sat((f - .72) / .28));
-        g.scale.setScalar(Math.max(.001, (j === 0 ? 1 : soft(sat(f / .3))) * (1 - outK)));
+        shrink(g, (j === 0 ? 1 : soft(sat(f / .3))) * (1 - outK));
         g.rotation.y = (1 - inK) * -Math.PI + outK * Math.PI * .6 + (reduced ? 0 : Math.sin(t * .3) * .22) - .35;
         g.position.y = outK * 2.2 - (1 - inK) * .8;
       });

@@ -160,6 +160,47 @@ export function missingFor(setup: Setup, item: SetupItemId): string | null {
   return null;
 }
 
+/** Keep the string short enough so the ball never touches the table. */
+export function fitString(setup: Setup): Setup {
+  const max = maxStringLength(setup.clampHeight, setup.bob ? BOBS[setup.bob] : null);
+  return setup.stringLength > max ? { ...setup, stringLength: Math.max(STRING_MIN, max) } : setup;
+}
+
+/** A clamp height the slider can show: inside the stand limits, whole centimetres. */
+export function roundClampHeight(height: number): number {
+  return Math.round(Math.min(CLAMP_MAX, Math.max(CLAMP_MIN, height)) * 100) / 100;
+}
+
+export type PlaceOptions = { bob?: BobId; clampHeight?: number };
+
+/**
+ * Put an item into the setup: from the panel button or after dragging it in 3D.
+ * Returns the new setup, or the reason why the item cannot be placed yet.
+ * For an already fixed clamp, `clampHeight` moves it along the rod.
+ */
+export function placeItem(setup: Setup, item: SetupItemId, options: PlaceOptions = {}): { setup: Setup } | { error: string } {
+  const missing = missingFor(setup, item);
+  if (missing) {
+    return { error: missing };
+  }
+  if (item === "bob") {
+    return { setup: fitString({ ...setup, bob: options.bob ?? "steel30" }) };
+  }
+  const next = { ...setup, [item]: true };
+  if (item === "clamp" && options.clampHeight !== undefined) {
+    next.clampHeight = roundClampHeight(options.clampHeight);
+  }
+  return { setup: fitString(next) };
+}
+
+/** Items that hang on this item: it cannot be taken off by hand before them. */
+export function hangingOn(setup: Setup, item: SetupItemId): SetupItemId[] {
+  if (item === "stand") return setup.clamp ? ["clamp"] : [];
+  if (item === "clamp") return (["string", "tape", "protractor"] as const).filter((id) => setup[id]);
+  if (item === "string") return setup.bob ? ["bob"] : [];
+  return [];
+}
+
 /** Remove an item together with everything that hangs on it. */
 export function removeItem(setup: Setup, item: SetupItemId): Setup {
   const next = { ...setup };

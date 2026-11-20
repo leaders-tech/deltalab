@@ -1,85 +1,53 @@
 /*
-This file draws the pendulum lab in 3D with three.js: the table, the stand, the clamp, the string, the ball, and the instruments.
-Edit this file when equipment looks, the camera, or dragging the ball change. The physics itself lives in physics.ts.
+This file draws the pendulum lab in 3D with three.js: the table, the camera, the swinging string and ball, and dragging the ball.
+The equipment on the table and its drag-and-drop assembly live in bench.ts; their 3D models in equipment.ts.
+Edit this file when the camera, the table, the lights, or dragging the ball change. The physics itself lives in physics.ts.
 Copy this file as a starting point when another experiment needs its own 3D scene.
 */
 
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { ARM_LENGTH, BOBS, HOOK, ROD_HEIGHT } from "./physics";
-import type { Setup } from "./state";
+import { BOBS, HOOK, ROD_HEIGHT } from "./physics";
+import type { PlaceOptions, Setup, SetupItemId } from "./state";
+import { Bench } from "./bench";
+import { ROD_Z, TABLE, makeBallMaterial, type PartId } from "./equipment";
 
 const MAX_DRAG = (75 * Math.PI) / 180;
-const TAPE_X = 0.03; // the tape hangs a little to the right of the string
-const TAPE_Z = -0.028; // and behind the swing plane, so the ball passes in front of it
-const PROTRACTOR_R = 0.085;
 
 export type SceneEvents = {
   onGrab: () => void;
   onDrag: (theta: number) => void;
   onRelease: () => void;
+  onPlace: (item: SetupItemId, options: PlaceOptions) => void;
+  onRemove: (item: SetupItemId) => void;
+  onHint: (text: string) => void;
+  /** The label next to the mouse: the name of the piece under it, or null. x and y are canvas pixels. */
+  onHover: (label: string | null, x: number, y: number) => void;
 };
 
-type Item = { group: THREE.Object3D; born: number };
-
-function makeTapeTexture(lengthMm: number): THREE.CanvasTexture {
-  // One pixel per millimetre is enough for the 3D view. Exact reading happens in the zoomed tape view.
-  const canvas = document.createElement("canvas");
-  canvas.width = 48;
-  canvas.height = Math.max(16, Math.round(lengthMm));
-  const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#f3d54e";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = "#1d1d1f";
-  for (let mm = 0; mm <= lengthMm; mm += 5) {
-    const long = mm % 10 === 0;
-    ctx.fillRect(0, mm, long ? 18 : 10, 1);
+/** Camera distance and target that fit all points into the view from the given direction. */
+export function fitView(points: THREE.Vector3[], direction: THREE.Vector3, fovDegrees: number, aspect: number) {
+  const target = new THREE.Box3().setFromPoints(points).getCenter(new THREE.Vector3());
+  const dir = direction.clone().normalize();
+  const right = new THREE.Vector3(0, 1, 0).cross(dir).normalize();
+  const up = dir.clone().cross(right).normalize();
+  const tanV = Math.tan((fovDegrees * Math.PI) / 360);
+  const tanH = tanV * aspect;
+  let distance = 0;
+  for (const p of points) {
+    const q = p.clone().sub(target);
+    const towardCamera = q.dot(dir);
+    distance = Math.max(distance, towardCamera + Math.abs(q.dot(right)) / tanH, towardCamera + Math.abs(q.dot(up)) / tanV);
   }
-  ctx.font = "bold 13px Inter, system-ui, sans-serif";
-  ctx.textAlign = "right";
-  for (let cm = 10; cm * 10 <= lengthMm; cm += 10) {
-    ctx.fillText(String(cm), 44, cm * 10 + 5);
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
-  return texture;
+  return { target, distance };
 }
 
-function makeProtractorTexture(): THREE.CanvasTexture {
-  const size = 512;
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d")!;
-  const c = size / 2;
-  const r = size / 2 - 2;
-  ctx.fillStyle = "rgba(235, 244, 255, 0.55)";
-  ctx.beginPath();
-  ctx.arc(c, c, r, 0, Math.PI);
-  ctx.fill();
-  ctx.strokeStyle = "#1d1d1f";
-  ctx.fillStyle = "#1d1d1f";
-  ctx.font = "bold 22px Inter, system-ui, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  // 0° points straight down; angles grow to both sides up to 90°.
-  for (let deg = -90; deg <= 90; deg += 1) {
-    const a = Math.PI / 2 - (deg * Math.PI) / 180;
-    const len = deg % 10 === 0 ? 40 : deg % 5 === 0 ? 26 : 14;
-    ctx.lineWidth = deg % 10 === 0 ? 2.5 : 1.2;
-    ctx.beginPath();
-    ctx.moveTo(c + Math.cos(a) * r, c + Math.sin(a) * r);
-    ctx.lineTo(c + Math.cos(a) * (r - len), c + Math.sin(a) * (r - len));
-    ctx.stroke();
-    if (deg % 10 === 0 && Math.abs(deg) <= 80) {
-      ctx.fillText(String(Math.abs(deg)), c + Math.cos(a) * (r - 62), c + Math.sin(a) * (r - 62));
-    }
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
+/** The eight corners of a box given by two opposite corners. */
+function corners(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): THREE.Vector3[] {
+  const result: THREE.Vector3[] = [];
+  for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) result.push(new THREE.Vector3(x, y, z));
+  return result;
 }
 
 export class LabScene {
@@ -88,22 +56,27 @@ export class LabScene {
   private camera = new THREE.PerspectiveCamera(32, 1, 0.02, 30);
   private controls: OrbitControls;
   private resizeObserver: ResizeObserver;
-  private materials: Record<string, THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial>;
-  private items = new Map<string, Item>();
+  private materials: Record<string, THREE.Material>;
+  readonly bench: Bench;
   private setup: Setup | null = null;
+  private assembling = false;
   private swing = new THREE.Group();
   private stringMesh: THREE.Mesh;
+  private stringHit: THREE.Mesh;
   private hookMesh: THREE.Mesh;
   private ball: THREE.Mesh;
   private hitBall: THREE.Mesh;
+  private ballMaterial: THREE.MeshPhysicalMaterial | null = null;
   private raycaster = new THREE.Raycaster();
   private pointer = new THREE.Vector2();
-  private dragging: number | null = null;
+  private dragging: number | null = null; // pointer that swings the ball
+  private carrying: number | null = null; // pointer that carries a piece of equipment
   private hovering = false;
+  private hoverLabel: string | null = null;
   private theta = 0;
   private fly: { position: THREE.Vector3; target: THREE.Vector3 } | null = null;
   private dirty = true;
-  private ballBorn = 0;
+  private lastNow = 0;
   draggable = false;
 
   constructor(
@@ -124,10 +97,10 @@ export class LabScene {
     sun.position.set(0.8, 2.6, 1.4);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.left = -1;
-    sun.shadow.camera.right = 1;
-    sun.shadow.camera.top = 1;
-    sun.shadow.camera.bottom = -1;
+    sun.shadow.camera.left = -1.2;
+    sun.shadow.camera.right = 1.2;
+    sun.shadow.camera.top = 1.2;
+    sun.shadow.camera.bottom = -1.2;
     sun.shadow.camera.far = 6;
     sun.shadow.bias = -0.0004;
     sun.shadow.radius = 4;
@@ -137,37 +110,49 @@ export class LabScene {
       table: new THREE.MeshStandardMaterial({ color: 0xe9e4da, roughness: 0.85 }),
       tableEdge: new THREE.MeshStandardMaterial({ color: 0xcfc6b6, roughness: 0.8 }),
       alu: new THREE.MeshStandardMaterial({ color: 0xdfe1e4, metalness: 0.85, roughness: 0.22 }),
-      dark: new THREE.MeshStandardMaterial({ color: 0x2e3642, metalness: 0.35, roughness: 0.42 }),
       thread: new THREE.MeshStandardMaterial({ color: 0x1d1d1f, roughness: 0.6 }),
-      ball: new THREE.MeshPhysicalMaterial({ color: 0xb8bec6, metalness: 0.9, roughness: 0.25, clearcoat: 0.6 }),
-      white: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 }),
-      accent: new THREE.MeshStandardMaterial({ color: 0x0071e3, roughness: 0.4 }),
+      hidden: new THREE.MeshBasicMaterial({ visible: false }),
     };
 
-    // The table: always there.
-    const table = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.04, 0.9), this.materials.table);
-    table.position.set(0, -0.02, -0.12);
+    // The table: always there. Its back part holds the stand while it lies on its side.
+    const table = new THREE.Mesh(new THREE.BoxGeometry(TABLE.width, 0.04, TABLE.depth), this.materials.table);
+    table.position.set(0, -0.02, TABLE.centerZ);
     table.receiveShadow = true;
     this.scene.add(table);
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.012, 0.9), this.materials.tableEdge);
-    edge.position.set(0, -0.046, -0.12);
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(TABLE.width, 0.012, TABLE.depth), this.materials.tableEdge);
+    edge.position.set(0, -0.046, TABLE.centerZ);
     this.scene.add(edge);
 
-    // The swinging part. Its pieces are shown only when the string and the ball are installed.
+    // The swinging part. Its pieces are shown only when the string and the ball are in place.
     this.stringMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0008, 0.0008, 1, 6), this.materials.thread);
     this.stringMesh.castShadow = true;
+    // A thick invisible copy of the string, so the string can be caught with the mouse to take it off.
+    this.stringHit = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 1, 6), this.materials.hidden);
     this.hookMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0016, 0.0016, HOOK, 8), this.materials.alu);
-    this.ball = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), this.materials.ball);
+    this.ball = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32));
     this.ball.castShadow = true;
-    this.hitBall = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ visible: false }));
-    this.swing.add(this.stringMesh, this.hookMesh, this.ball, this.hitBall);
+    this.hitBall = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), this.materials.hidden);
+    this.swing.add(this.stringMesh, this.stringHit, this.hookMesh, this.ball, this.hitBall);
     this.scene.add(this.swing);
 
-    // Listen before OrbitControls so a press on the ball can switch the camera controls off first.
+    this.bench = new Bench(
+      this.scene,
+      this.camera,
+      canvas,
+      {
+        onPlace: (item, options) => this.events.onPlace(item, options),
+        onRemove: (item) => this.events.onRemove(item),
+        onHint: (text) => this.events.onHint(text),
+      },
+      () => this.ball.getWorldPosition(new THREE.Vector3()),
+    );
+    this.bench.addAlias(this.stringHit, "string");
+
+    // Listen before OrbitControls so a press on the ball or on equipment can switch the camera controls off first.
     canvas.addEventListener("pointerdown", this.onPointerDown);
     canvas.addEventListener("pointermove", this.onPointerMove);
     canvas.addEventListener("pointerup", this.onPointerUp);
-    canvas.addEventListener("pointercancel", this.onPointerUp);
+    canvas.addEventListener("pointercancel", this.onPointerCancel);
     canvas.addEventListener("pointerleave", this.onPointerLeave);
 
     this.controls = new OrbitControls(this.camera, canvas);
@@ -191,6 +176,15 @@ export class LabScene {
     this.resizeObserver.observe(canvas);
     this.resize();
     this.resetView(true);
+
+    // Playwright tests drag equipment by its place on the screen; only the dev server exposes this.
+    if (import.meta.env.DEV) {
+      (canvas as HTMLCanvasElement & { labDebug?: unknown }).labDebug = {
+        screenPoint: (id: PartId) => this.bench.screenPoint(id),
+        mountScreenPoint: (id: PartId) => this.bench.mountScreenPoint(id),
+        settled: () => !this.fly && !this.bench.isDragging,
+      };
+    }
   }
 
   private resize(): void {
@@ -202,10 +196,11 @@ export class LabScene {
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+    if (this.assembling) this.resetView(true);
     this.dirty = true;
   }
 
-  /** Height range the camera should show for the current setup. */
+  /** Height range the camera should show for the current setup while measuring. */
   private frame(): { centre: number; height: number } {
     const s = this.setup;
     if (!s || !s.stand) {
@@ -215,8 +210,29 @@ export class LabScene {
     return { centre: top / 2, height: top + 0.15 };
   }
 
+  /** While assembling: the whole working area of the table, the lying equipment, and the setup. */
+  private benchFraming(): { position: THREE.Vector3; target: THREE.Vector3 } {
+    const s = this.setup;
+    const points = corners(-0.47, 0, 0.03, 0.42, 0.05, 0.27); // the strip with the small equipment
+    points.push(new THREE.Vector3(0, -0.07, 0.4)); // room below the front edge for the hint at the bottom of the window
+    if (!s?.stand) {
+      points.push(...corners(-0.7, 0, -0.52, -0.46, 0.3, -0.2)); // the foot of the stand waiting at the back
+      points.push(...corners(-0.1, 0, -0.46, 0.1, 0, -0.2)); // the mark where it must stand
+    } else {
+      const top = s.clamp ? s.clampHeight + 0.1 : 1.0;
+      points.push(...corners(-0.12, 0, ROD_Z - 0.16, 0.12, top, 0.05));
+    }
+    // Seen from higher up than while measuring: tall things look shorter, the table and the small parts look bigger.
+    const azimuth = 0.32;
+    const elevation = 0.68;
+    const direction = new THREE.Vector3(Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), Math.cos(azimuth) * Math.cos(elevation));
+    const { target, distance } = fitView(points, direction, this.camera.fov, Math.max(0.5, this.camera.aspect));
+    return { position: target.clone().add(direction.multiplyScalar(distance * 1.04)), target };
+  }
+
   /** Camera position and target that show the whole setup from the front and a little to the side. */
   private framing(): { position: THREE.Vector3; target: THREE.Vector3 } {
+    if (this.assembling) return this.benchFraming();
     const { centre, height } = this.frame();
     const fov = (this.camera.fov * Math.PI) / 180;
     const fitHeight = height / (2 * Math.tan(fov / 2));
@@ -247,183 +263,34 @@ export class LabScene {
     this.dirty = true;
   }
 
-  private add(id: string, build: () => THREE.Object3D): void {
-    if (this.items.has(id)) {
-      return;
+  /** Assembling (stage 1): equipment can be dragged and the camera shows the whole table. */
+  setAssembling(on: boolean): void {
+    if (on === this.assembling) return;
+    this.assembling = on;
+    this.bench.assembling = on;
+    if (!on) {
+      this.bench.cancel();
+      this.events.onHover(null, 0, 0);
     }
-    const group = build();
-    group.traverse((object) => {
-      if (object instanceof THREE.Mesh) {
-        object.castShadow = true;
-        object.receiveShadow = true;
-      }
-    });
-    this.scene.add(group);
-    this.items.set(id, { group, born: performance.now() });
-  }
-
-  private remove(id: string): void {
-    const item = this.items.get(id);
-    if (!item) {
-      return;
-    }
-    this.scene.remove(item.group);
-    item.group.traverse((object) => {
-      if (object instanceof THREE.Mesh) {
-        object.geometry.dispose();
-        const material = object.material as THREE.Material & { map?: THREE.Texture | null };
-        if (material.map) {
-          material.map.dispose();
-          material.dispose();
-        }
-      }
-    });
-    this.items.delete(id);
+    // Right after the page opens there is nothing to fly from yet.
+    this.resetView(this.lastNow === 0);
   }
 
   setSetup(setup: Setup): void {
     const previous = this.setup;
     this.setup = setup;
-    const H = setup.clampHeight;
-    const rodZ = -ARM_LENGTH;
-
-    if (setup.stand) {
-      this.add("stand", () => {
-        const g = new THREE.Group();
-        const base = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.022, 0.26), this.materials.dark);
-        base.position.set(0, 0.011, rodZ - 0.03);
-        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0065, ROD_HEIGHT, 24), this.materials.alu);
-        rod.position.set(0, 0.022 + ROD_HEIGHT / 2, rodZ);
-        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.008, 16, 10), this.materials.alu);
-        cap.position.set(0, 0.022 + ROD_HEIGHT, rodZ);
-        g.add(base, rod, cap);
-        return g;
-      });
-    } else this.remove("stand");
-
-    // The clamp moves with its height, so rebuild it when the height changes.
-    if (setup.clamp && previous?.clampHeight !== H) {
-      const born = this.items.get("clamp")?.born;
-      this.remove("clamp");
-      this.add("clamp", () => this.buildClamp(H));
-      if (born !== undefined) this.items.get("clamp")!.born = born;
+    this.bench.setSetup(setup);
+    if (setup.bob) {
+      if (!previous || previous.bob !== setup.bob) {
+        this.ballMaterial?.dispose();
+        this.ballMaterial = makeBallMaterial(setup.bob);
+        this.ball.material = this.ballMaterial;
+      }
     }
-    if (setup.clamp) this.add("clamp", () => this.buildClamp(H));
-    else this.remove("clamp");
-
-    if (setup.tape && (previous?.clampHeight !== H || !this.items.has("tape"))) {
-      const born = this.items.get("tape")?.born;
-      this.remove("tape");
-      this.add("tape", () => this.buildTape(H));
-      if (born !== undefined) this.items.get("tape")!.born = born;
-    }
-    if (!setup.tape) this.remove("tape");
-
-    if (setup.protractor && (previous?.clampHeight !== H || !this.items.has("protractor"))) {
-      const born = this.items.get("protractor")?.born;
-      this.remove("protractor");
-      this.add("protractor", () => this.buildProtractor(H));
-      if (born !== undefined) this.items.get("protractor")!.born = born;
-    }
-    if (!setup.protractor) this.remove("protractor");
-
-    if (setup.stopwatch) this.add("stopwatch", () => this.buildStopwatch());
-    else this.remove("stopwatch");
-
-    // Swinging part.
-    this.swing.position.set(0, H, 0);
-    this.stringMesh.visible = setup.string;
-    this.stringMesh.scale.y = setup.stringLength;
-    this.stringMesh.position.y = -setup.stringLength / 2;
-    const bob = setup.bob ? BOBS[setup.bob] : null;
-    this.hookMesh.visible = !!bob && setup.string;
-    this.ball.visible = !!bob && setup.string;
-    this.hitBall.visible = false;
-    if (bob) {
-      const r = bob.diameter / 2;
-      this.hookMesh.position.y = -setup.stringLength - HOOK / 2;
-      this.ball.position.y = -(setup.stringLength + HOOK + r);
-      this.hitBall.scale.setScalar(Math.max(0.035, r * 2.2));
-      this.hitBall.position.copy(this.ball.position);
-      const material = this.materials.ball as THREE.MeshPhysicalMaterial;
-      material.color.set(bob.color);
-      material.metalness = bob.metalness;
-      material.roughness = bob.roughness;
-      material.clearcoat = bob.metalness > 0.5 ? 0.6 : 0.1;
-      if (previous && previous.bob !== setup.bob) this.ballBorn = performance.now();
-    }
-
     if (!previous || previous.stand !== setup.stand || previous.clamp !== setup.clamp || previous.clampHeight !== setup.clampHeight) {
       this.resetView(!previous);
     }
     this.dirty = true;
-  }
-
-  private buildClamp(H: number): THREE.Object3D {
-    const g = new THREE.Group();
-    const rodZ = -ARM_LENGTH;
-    const muff = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.04, 0.036), this.materials.dark);
-    muff.position.set(0, H, rodZ);
-    const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.05, 12), this.materials.alu);
-    screw.rotation.z = Math.PI / 2;
-    screw.position.set(0.035, H, rodZ);
-    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.01, 20), this.materials.dark);
-    knob.rotation.z = Math.PI / 2;
-    knob.position.set(0.062, H, rodZ);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, ARM_LENGTH, 16), this.materials.alu);
-    arm.rotation.x = Math.PI / 2;
-    arm.position.set(0, H, rodZ / 2);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.006, 0.0018, 10, 24), this.materials.alu);
-    ring.rotation.y = Math.PI / 2;
-    ring.position.set(0, H + 0.004, 0);
-    g.add(muff, screw, knob, arm, ring);
-    return g;
-  }
-
-  private buildTape(H: number): THREE.Object3D {
-    const g = new THREE.Group();
-    const length = Math.min(1.5, H);
-    const lengthMm = Math.round(length * 1000);
-    const face = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.016, length),
-      new THREE.MeshStandardMaterial({ map: makeTapeTexture(lengthMm), roughness: 0.6, side: THREE.DoubleSide }),
-    );
-    face.position.set(TAPE_X, H - length / 2, TAPE_Z);
-    const clip = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.012, 0.01), this.materials.dark);
-    clip.position.set(TAPE_X, H + 0.004, TAPE_Z);
-    const weight = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.012, 20), this.materials.dark);
-    weight.position.set(TAPE_X, H - length + 0.006, TAPE_Z);
-    g.add(face, clip, weight);
-    return g;
-  }
-
-  private buildProtractor(H: number): THREE.Object3D {
-    const g = new THREE.Group();
-    const disk = new THREE.Mesh(
-      new THREE.CircleGeometry(PROTRACTOR_R, 96, Math.PI, Math.PI),
-      new THREE.MeshStandardMaterial({ map: makeProtractorTexture(), transparent: true, roughness: 0.3, side: THREE.DoubleSide, depthWrite: false }),
-    );
-    disk.position.set(0, H, -0.006);
-    disk.castShadow = false;
-    g.add(disk);
-    return g;
-  }
-
-  private buildStopwatch(): THREE.Object3D {
-    const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.014, 40), this.materials.dark);
-    body.position.y = 0.007;
-    const face = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.027, 0.002, 40), this.materials.white);
-    face.position.y = 0.0145;
-    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.0025, 0.001, 0.022), this.materials.accent);
-    hand.position.set(0, 0.016, -0.008);
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.01, 16), this.materials.alu);
-    crown.rotation.x = Math.PI / 2;
-    crown.position.set(0, 0.007, -0.038);
-    g.add(body, face, hand, crown);
-    g.position.set(0.32, 0, 0.12);
-    g.rotation.y = -0.5;
-    return g;
   }
 
   setTheta(theta: number): void {
@@ -434,39 +301,46 @@ export class LabScene {
     }
   }
 
+  /** Put the string and the ball where the (maybe still moving) setup says. */
+  private drawSwing(now: number): void {
+    const view = this.bench.view();
+    if (!view) return;
+    this.swing.position.set(0, view.clampHeight, 0);
+    const shown = this.bench.stringShown(now);
+    const length = view.stringLength * shown;
+    this.stringMesh.visible = shown > 0;
+    this.stringMesh.scale.y = Math.max(0.0001, length);
+    this.stringMesh.position.y = -length / 2;
+    this.stringHit.visible = shown > 0;
+    this.stringHit.scale.y = Math.max(0.0001, length);
+    this.stringHit.position.y = -length / 2;
+    const bob = view.bob ? BOBS[view.bob] : null;
+    const ballShown = !!bob && this.bench.ballShown() && shown >= 1;
+    this.hookMesh.visible = ballShown;
+    this.ball.visible = ballShown;
+    this.hitBall.visible = false;
+    if (bob) {
+      const r = bob.diameter / 2;
+      this.hookMesh.position.y = -view.stringLength - HOOK / 2;
+      this.ball.position.y = -(view.stringLength + HOOK + r);
+      this.ball.scale.setScalar(r);
+      this.hitBall.scale.setScalar(Math.max(0.035, r * 2.2));
+      this.hitBall.position.copy(this.ball.position);
+    }
+  }
+
   /** Draw a frame if something changed. Returns true while an animation still runs. */
   render(now: number): boolean {
-    let animating = false;
-    // New equipment drops onto the table with a small bounce.
-    // The last step of an animation must be drawn too, even when that frame came late (slow first frame).
-    for (const item of this.items.values()) {
-      const k = Math.min(1, (now - item.born) / 450);
-      const ease = k >= 1 ? 1 : 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2);
-      const y = (1 - ease) * 0.12;
-      const scale = Math.max(0.001, 0.6 + 0.4 * ease);
-      if (item.group.position.y !== y || item.group.scale.x !== scale) {
-        item.group.position.y = y;
-        item.group.scale.setScalar(scale);
-        this.dirty = true;
-      }
-      if (k < 1) animating = true;
-    }
-    // A new ball grows from the hook.
-    const r = this.setup?.bob ? BOBS[this.setup.bob].diameter / 2 : 0;
-    if (r > 0) {
-      const k = Math.min(1, (now - this.ballBorn) / 380);
-      const ease = k >= 1 ? 1 : 1 + 2.4 * Math.pow(k - 1, 3) + 1.4 * Math.pow(k - 1, 2);
-      const scale = Math.max(0.0001, r * ease);
-      if (this.ball.scale.x !== scale) {
-        this.ball.scale.setScalar(scale);
-        this.dirty = true;
-      }
-      if (k < 1) animating = true;
-    }
-    if (this.fly && this.dragging === null) {
-      this.camera.position.lerp(this.fly.position, 0.1);
-      this.controls.target.lerp(this.fly.target, 0.1);
-      if (this.camera.position.distanceToSquared(this.fly.position) < 1e-7 && this.controls.target.distanceToSquared(this.fly.target) < 1e-7) {
+    const dt = this.lastNow ? Math.min(0.1, (now - this.lastNow) / 1000) : 0;
+    this.lastNow = now;
+    let animating = this.bench.update(now, dt);
+    this.drawSwing(now);
+    if (this.fly && this.dragging === null && this.carrying === null) {
+      // The same flight time on fast and slow computers.
+      const k = 1 - Math.exp(-dt * 6);
+      this.camera.position.lerp(this.fly.position, k);
+      this.controls.target.lerp(this.fly.target, k);
+      if (this.camera.position.distanceToSquared(this.fly.position) < 1e-6 && this.controls.target.distanceToSquared(this.fly.target) < 1e-6) {
         this.camera.position.copy(this.fly.position);
         this.controls.target.copy(this.fly.target);
         this.fly = null;
@@ -489,6 +363,11 @@ export class LabScene {
     this.raycaster.setFromCamera(this.pointer, this.camera);
   }
 
+  private localXY(event: PointerEvent): { x: number; y: number } {
+    const rect = this.canvas.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  }
+
   private hitsBall(event: PointerEvent): boolean {
     if (!this.draggable || !this.ball.visible) {
       return false;
@@ -509,18 +388,47 @@ export class LabScene {
     return Math.max(-MAX_DRAG, Math.min(MAX_DRAG, angle));
   }
 
+  private setHover(label: string | null, event: PointerEvent | null): void {
+    const { x, y } = event ? this.localXY(event) : { x: 0, y: 0 };
+    if (label !== this.hoverLabel || label) this.events.onHover(label, x, y);
+    this.hoverLabel = label;
+  }
+
   private onPointerDown = (event: PointerEvent): void => {
-    if (event.button !== 0 || !this.hitsBall(event)) {
+    if (event.button !== 0) {
       return;
     }
+    if (this.hitsBall(event)) {
+      event.preventDefault();
+      this.controls.enabled = false;
+      this.dragging = event.pointerId;
+      this.canvas.setPointerCapture(event.pointerId);
+      this.canvas.style.cursor = "grabbing";
+      this.setHover(null, null);
+      this.events.onGrab();
+      const angle = this.pointerAngle(event);
+      if (angle !== null) this.events.onDrag(angle);
+      return;
+    }
+    if (!this.assembling) {
+      return;
+    }
+    this.aim(event);
+    const picked = this.bench.pick(this.raycaster);
+    if (!picked) {
+      return;
+    }
+    // A press on equipment never turns the camera, even when the piece cannot be picked up.
     event.preventDefault();
     this.controls.enabled = false;
-    this.dragging = event.pointerId;
+    this.carrying = event.pointerId;
     this.canvas.setPointerCapture(event.pointerId);
-    this.canvas.style.cursor = "grabbing";
-    this.events.onGrab();
-    const angle = this.pointerAngle(event);
-    if (angle !== null) this.events.onDrag(angle);
+    this.setHover(null, null);
+    const { x, y } = this.localXY(event);
+    if (this.bench.begin(picked.id, picked.point, this.raycaster, x, y)) {
+      this.canvas.style.cursor = "grabbing";
+    }
+    this.dirty = true;
   };
 
   private onPointerMove = (event: PointerEvent): void => {
@@ -529,16 +437,39 @@ export class LabScene {
       if (angle !== null) this.events.onDrag(angle);
       return;
     }
+    if (this.carrying === event.pointerId) {
+      this.aim(event);
+      const { x, y } = this.localXY(event);
+      this.bench.move(this.raycaster, x, y);
+      this.dirty = true;
+      return;
+    }
     if (event.pointerType === "mouse" && event.buttons === 0) {
-      const over = this.hitsBall(event);
+      const overBall = this.hitsBall(event);
+      let part: PartId | null = null;
+      if (!overBall && this.assembling) {
+        this.aim(event);
+        part = this.bench.pick(this.raycaster)?.id ?? null;
+      }
+      const over = overBall || part !== null;
       if (over !== this.hovering) {
         this.hovering = over;
         this.canvas.style.cursor = over ? "grab" : "";
       }
+      this.setHover(part ? this.bench.label(part) : null, event);
     }
   };
 
   private onPointerUp = (event: PointerEvent): void => {
+    if (this.carrying === event.pointerId) {
+      this.carrying = null;
+      this.bench.end();
+      this.controls.enabled = true;
+      this.canvas.style.cursor = "";
+      this.hovering = false;
+      this.dirty = true;
+      return;
+    }
     if (this.dragging !== event.pointerId) {
       return;
     }
@@ -548,10 +479,24 @@ export class LabScene {
     this.events.onRelease();
   };
 
-  private onPointerLeave = (): void => {
-    if (this.dragging === null && this.hovering) {
-      this.hovering = false;
+  private onPointerCancel = (event: PointerEvent): void => {
+    if (this.carrying === event.pointerId) {
+      this.carrying = null;
+      this.bench.cancel();
+      this.controls.enabled = true;
       this.canvas.style.cursor = "";
+      return;
+    }
+    this.onPointerUp(event);
+  };
+
+  private onPointerLeave = (): void => {
+    if (this.dragging === null && this.carrying === null) {
+      if (this.hovering) {
+        this.hovering = false;
+        this.canvas.style.cursor = "";
+      }
+      this.setHover(null, null);
     }
   };
 
@@ -564,14 +509,15 @@ export class LabScene {
     this.canvas.removeEventListener("pointerdown", this.onPointerDown);
     this.canvas.removeEventListener("pointermove", this.onPointerMove);
     this.canvas.removeEventListener("pointerup", this.onPointerUp);
-    this.canvas.removeEventListener("pointercancel", this.onPointerUp);
+    this.canvas.removeEventListener("pointercancel", this.onPointerCancel);
     this.canvas.removeEventListener("pointerleave", this.onPointerLeave);
     this.controls.dispose();
-    for (const id of [...this.items.keys()]) this.remove(id);
+    this.bench.dispose();
     this.scene.traverse((object) => {
       if (object instanceof THREE.Mesh) object.geometry.dispose();
     });
     Object.values(this.materials).forEach((material) => material.dispose());
+    this.ballMaterial?.dispose();
     this.scene.environment?.dispose();
     this.renderer.dispose();
   }

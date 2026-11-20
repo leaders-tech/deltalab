@@ -6,7 +6,7 @@ Copy this pattern (one loop, a snapshot for React, direct callbacks for every fr
 
 import { BOBS, PendulumSim } from "./physics";
 import { LabScene } from "./scene";
-import { pendulumReady, type Setup } from "./state";
+import { pendulumReady, type PlaceOptions, type Setup, type SetupItemId } from "./state";
 
 const RAD = Math.PI / 180;
 export const MAX_FRAME = 0.25; // s
@@ -26,6 +26,14 @@ export type Snapshot = {
 type Listener = (snapshot: Snapshot) => void;
 type FrameListener = (stopwatchSeconds: number) => void;
 
+/** What the page does when the student assembles the setup with the mouse in 3D. */
+export type AssemblyHandler = {
+  place: (item: SetupItemId, options: PlaceOptions) => void;
+  remove: (item: SetupItemId) => void;
+  hint: (text: string) => void;
+  hover: (label: string | null, x: number, y: number) => void;
+};
+
 export class LabEngine {
   readonly scene: LabScene;
   private sim: PendulumSim | null = null;
@@ -43,12 +51,17 @@ export class LabEngine {
   private frameListeners = new Set<FrameListener>();
   private lastSnapshot: Snapshot | null = null;
   private lastNotify = 0;
+  private assembly: AssemblyHandler | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.scene = new LabScene(canvas, {
       onGrab: () => this.hold(this.sim?.theta ?? 0),
       onDrag: (theta) => this.hold(theta),
       onRelease: () => this.release(),
+      onPlace: (item, options) => this.assembly?.place(item, options),
+      onRemove: (item) => this.assembly?.remove(item),
+      onHint: (text) => this.assembly?.hint(text),
+      onHover: (label, x, y) => this.assembly?.hover(label, x, y),
     });
     this.raf = requestAnimationFrame(this.loop);
   }
@@ -74,6 +87,16 @@ export class LabEngine {
     this.scene.draggable = this.sim !== null;
     this.scene.setTheta(this.sim?.theta ?? 0);
     this.notify(true);
+  }
+
+  /** Who handles equipment that the student drags in 3D (the lab page). */
+  setAssemblyHandler(handler: AssemblyHandler | null): void {
+    this.assembly = handler;
+  }
+
+  /** In stage 1 the equipment on the table can be dragged; in other stages it stays where it is. */
+  setAssembling(on: boolean): void {
+    this.scene.setAssembling(on);
   }
 
   /** Hold the ball at an angle (radians). */

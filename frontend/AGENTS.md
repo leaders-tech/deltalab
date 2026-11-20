@@ -9,7 +9,11 @@
 - The React app: `src/app/` (routes, auth), `src/pages/` (Login, Register, Projects, Lab, Admin, NotFound),
   `src/shared/` (api, types, icons), `src/app.css` (all app styles, no Tailwind).
 - The pendulum lab lives in `src/lab/`. Keep the layers apart: `physics.ts` knows nothing about the screen,
-  `engine.ts` runs time and the stopwatch, `scene.ts` only draws, `ui/*` are React panels. The lab page is loaded
+  `engine.ts` runs time and the stopwatch, `scene.ts` only draws, `ui/*` are React panels.
+- Stage 1 is assembled by dragging equipment in 3D: `equipment.ts` builds the parts and says where they lie and mount,
+  `bench.ts` drags and snaps them. The assembly rules (order, what hangs on what) live only in `state.ts`
+  (`placeItem`, `removeItem`, `hangingOn`) and are shared by dragging and by the buttons in `ui/SetupPanel.tsx`.
+  The dev server exposes `canvas.labDebug` (screen points of parts) for the Playwright drag test; production does not. The lab page is loaded
   lazily, so three.js is downloaded only when a project is opened.
 - The landing page checks the non-secret `deltalab_session` cookie before asking `/api/auth/me`, so anonymous visitors
   cause no 401 requests. `AuthProvider` does the same.

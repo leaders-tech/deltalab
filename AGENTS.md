@@ -12,7 +12,9 @@ template; the template parts that remain are listed below.
     `/login`, "Мои проекты" `/projects`, one lab project `/projects/:id`, admin `/admin`.
   - The pendulum lab: `frontend/src/lab/` — `physics.ts` (physical truth: a ball on a string with air drag),
     `analysis.ts` (statistics and least squares), `state.ts` (saved project shape), `series.ts` (journal → g),
-    `engine.ts` (time loop + stopwatch), `scene.ts` (three.js scene), `TapeZoom.tsx`, `ui/*` (the four stages).
+    `engine.ts` (time loop + stopwatch), `scene.ts` (three.js scene: camera, table, swinging ball), `equipment.ts` (3D models
+    of the equipment, where each piece lies on the table and where it is mounted), `bench.ts` (dragging equipment from the
+    table into the setup in stage 1), `TapeZoom.tsx`, `ui/*` (the four stages).
   - Backend: sign-up and the login rate limit (`backend/auth/routes.py`, `backend/auth/rate_limit.py`), projects
     (`backend/projects/routes.py`, `backend/db/projects.py`, `backend/migrations/003_create_projects.py`).
 - Remaining template (kept on purpose, reworked where needed): cookie login with refresh sessions, the `admin` account
