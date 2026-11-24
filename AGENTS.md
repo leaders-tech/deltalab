@@ -16,8 +16,8 @@ template; the template parts that remain are listed below.
     of the equipment, where each piece lies on the table and where it is mounted), `bench.ts` (dragging equipment from the
     table into the setup in stage 1), `TapeZoom.tsx`, `ui/*` (the four stages).
   - Problem reports: logged-in users send them with the "Сообщить о проблеме" button, which is on every page: the
-    landing page (`frontend/src/landing/report.js`), every React page with the top menu (corner button), and the lab
-    top bar (`frontend/src/shared/ProblemReport.tsx`). Both forms share the file limits in
+    landing page (`frontend/src/landing/report.js`), and the corner of every React page, the lab
+    included (`frontend/src/shared/ProblemReport.tsx`, rendered once in `frontend/src/app/App.tsx`). Both forms share the file limits in
     `frontend/src/shared/reportFiles.ts`. The admin reads, marks, and copies them at `/admin/reports`
     (`frontend/src/pages/ReportsPage.tsx`). Backend: `backend/reports/routes.py`, `backend/db/reports.py`,
     `backend/migrations/004_create_reports.py`. Guests cannot send reports (401). A report can carry up to 5 files

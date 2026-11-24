@@ -91,13 +91,13 @@ test("the report button works on the app pages and inside the lab", async ({ pag
   await expect(dialog.getByText("Спасибо! Мы получили сообщение и посмотрим.")).toBeVisible();
   await expect(dialog).toBeHidden();
 
-  // Inside the lab the button sits in the top bar.
+  // Inside the lab the same button sits in the corner.
   await page.getByRole("button", { name: "Создать новый проект" }).first().click();
   await page.getByLabel("Название проекта").fill("Маятник для репорта");
   await page.getByRole("button", { name: "Создать", exact: true }).click();
   await expect(page).toHaveURL(/\/projects\/\d+$/);
   const labUrl = page.url();
-  await page.getByRole("banner").getByRole("button", { name: "Сообщить о проблеме" }).click();
+  await page.getByRole("button", { name: "Сообщить о проблеме" }).click();
   dialog = page.getByRole("dialog", { name: "Что-то не так?" });
   await expect(dialog).toBeInViewport();
   await dialog.getByLabel("Сообщение").fill(`В лаборатории ${username}`);

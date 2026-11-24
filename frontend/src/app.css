@@ -862,12 +862,6 @@ input[type="range"]:disabled {
   color: #fff;
 }
 
-.save-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .save-dot {
   width: 8px;
   height: 8px;
@@ -1622,11 +1616,6 @@ dl.kv dd {
   .topnav .user-chip {
     display: none;
   }
-
-  /* Keep only the coloured dot of the save status, so the report button fits next to it. */
-  .save-status > span:last-child {
-    display: none;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1760,10 +1749,6 @@ dl.kv dd {
   border-color: var(--ink);
 }
 
-.report-short {
-  display: none;
-}
-
 .modal.report-modal {
   width: min(480px, 100%);
 }
@@ -1880,11 +1865,5 @@ dl.kv dd {
   .report-attach-row {
     flex-direction: column;
     align-items: flex-start;
-  }
-  .report-inline .report-long {
-    display: none;
-  }
-  .report-inline .report-short {
-    display: inline;
   }
 }

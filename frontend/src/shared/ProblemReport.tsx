@@ -1,8 +1,8 @@
 /*
-This file is the "Сообщить о проблеме" button and form for every page of the React app (the lab included).
+This file is the "Сообщить о проблеме" corner button and form for every page of the React app (the lab included).
 It sends the message, an optional contact, the page address, and up to 5 files to /api/reports/create.
 Only logged-in users see it. The landing page has the same form in plain JS (src/landing/report.js); keep them alike.
-Edit this file when the report form changes. Do not copy it; render <ProblemReport /> where the button is needed.
+Edit this file when the report form changes. Do not copy it; App.tsx already shows it on every page.
 */
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -164,31 +164,18 @@ function ReportForm({ onClose }: { onClose: () => void }) {
   );
 }
 
-/**
- * The report button and its form. "floating" sits in the bottom-right corner of the page;
- * "inline" is a small button for a top bar (the lab, where a corner button would cover the panels).
- */
-export function ProblemReport({ variant = "floating" }: { variant?: "floating" | "inline" }) {
+/** The report button in the bottom-right corner of the page, and its form. */
+export function ProblemReport() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   if (!user) return null;
   return (
     <>
-      <button
-        type="button"
-        className={variant === "floating" ? "report-open" : "btn ghost sm report-inline"}
-        aria-label="Сообщить о проблеме"
-        title="Сообщить о проблеме"
-        onClick={() => setOpen(true)}
-      >
-        {/* On a phone the lab top bar is narrow, so the button there says it shorter. */}
-        <span className="report-long">Сообщить о проблеме</span>
-        <span className="report-short" aria-hidden="true">
-          Проблема?
-        </span>
+      <button type="button" className="report-open" onClick={() => setOpen(true)}>
+        Сообщить о проблеме
       </button>
-      {/* The form goes straight into <body>: inside the lab top bar (it has backdrop-filter) a fixed window would be cut to the bar. */}
+      {/* The form goes straight into <body>, above everything else on the page. */}
       {open ? createPortal(<ReportForm onClose={close} />, document.body) : null}
     </>
   );

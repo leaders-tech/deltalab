@@ -91,7 +91,7 @@ describe("App routes", () => {
     expect(screen.getByRole("heading", { name: "Projects list" })).toBeInTheDocument();
   });
 
-  it("shows the problem report button on every page with the top menu, but not to guests", () => {
+  it("shows the problem report button on every page, the lab included, but not to guests", async () => {
     const { unmount } = renderApp("/projects", userValue);
     expect(screen.getByRole("button", { name: "Сообщить о проблеме" })).toBeInTheDocument();
     unmount();
@@ -101,6 +101,10 @@ describe("App routes", () => {
     const missing = renderApp("/no-such-page", userValue);
     expect(screen.getByRole("button", { name: "Сообщить о проблеме" })).toBeInTheDocument();
     missing.unmount();
+    const lab = renderApp("/projects/7", userValue);
+    expect(await screen.findByRole("heading", { name: "Lab" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Сообщить о проблеме" })).toBeInTheDocument();
+    lab.unmount();
     renderApp("/login", null);
     expect(screen.queryByRole("button", { name: "Сообщить о проблеме" })).not.toBeInTheDocument();
   });

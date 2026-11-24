@@ -28,10 +28,10 @@ const student: User = {
   updated_at: "2026-11-24T08:00:00+00:00",
 };
 
-function renderReport(user: User | null, variant?: "floating" | "inline") {
+function renderReport(user: User | null) {
   return render(
     <AuthContext.Provider value={{ user, loading: false, login: vi.fn(), register: vi.fn(), logout: vi.fn() }}>
-      <ProblemReport variant={variant} />
+      <ProblemReport />
     </AuthContext.Provider>,
   );
 }
@@ -50,12 +50,9 @@ describe("ProblemReport", () => {
     expect(screen.queryByRole("button", { name: "Сообщить о проблеме" })).not.toBeInTheDocument();
   });
 
-  it("shows a corner button by default and a small top-bar button in the lab", () => {
-    const { unmount } = renderReport(student);
+  it("shows the corner button to logged-in users", () => {
+    renderReport(student);
     expect(screen.getByRole("button", { name: "Сообщить о проблеме" })).toHaveClass("report-open");
-    unmount();
-    renderReport(student, "inline");
-    expect(screen.getByRole("button", { name: "Сообщить о проблеме" })).toHaveClass("btn", "ghost", "sm", "report-inline");
   });
 
   it("asks for a real message before sending", async () => {

@@ -1,6 +1,6 @@
 /*
 This file builds the app routes: sign-up, login, the project list, the lab, the admin page, and the admin report log.
-Every page with the top menu also gets the "Сообщить о проблеме" button (the lab puts it in its own top bar).
+Every page, the lab included, also gets the "Сообщить о проблеме" button in the corner.
 The landing page at "/" is a separate plain HTML page (index.html + src/landing), not part of this React app.
 Edit this file when top-level pages, navigation, or auth guard behavior changes.
 Copy the route pattern here when you add another top-level page.
@@ -77,7 +77,6 @@ function Layout({ children }: { children: React.ReactNode }) {
         </p>
       ) : null}
       {children}
-      <ProblemReport />
     </>
   );
 }
@@ -114,6 +113,16 @@ function RequireAdmin({ children }: { children: React.ReactNode }) {
 }
 
 export function App() {
+  return (
+    <>
+      <AppRoutes />
+      {/* The report button is in the corner of every page, the lab included. */}
+      <ProblemReport />
+    </>
+  );
+}
+
+function AppRoutes() {
   return (
     <Routes>
       {/* The lab fills the whole screen and has its own top bar. */}

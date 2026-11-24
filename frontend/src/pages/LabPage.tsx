@@ -1,6 +1,5 @@
 /*
-This file shows one lab project: the top bar with the title, the problem report button and save status, the four stages,
-and the 3D window.
+This file shows one lab project: the top bar with the title and save status, the four stages, and the 3D window.
 It loads the project, keeps its state, and saves it to the server automatically.
 Edit this file when the lab page layout, stage switching, or saving changes.
 Copy this file as a starting point when another template needs its own lab page.
@@ -11,7 +10,6 @@ import { Link, useParams } from "react-router-dom";
 import { useAuth } from "../app/auth";
 import { ApiError, apiUrl, postJson } from "../shared/api";
 import { Logo } from "../shared/icons";
-import { ProblemReport } from "../shared/ProblemReport";
 import type { Project } from "../shared/types";
 import type { LabEngine } from "../lab/engine";
 import { normalizeState, pendulumReady, STAGES, type LabState, type Setup, type Stage } from "../lab/state";
@@ -237,12 +235,9 @@ export function LabPage() {
             </button>
           ))}
         </nav>
-        <div className="labbar-right">
-          <ProblemReport variant="inline" />
-          <span className="save-status" aria-live="polite">
-            <span className={`save-dot ${saveStatus === "saved" ? "" : saveStatus}`} aria-hidden="true" />
-            <span>{saveStatus === "saved" ? "Сохранено" : saveStatus === "saving" ? "Сохраняем…" : "Нет связи — повторим"}</span>
-          </span>
+        <div className="labbar-right" aria-live="polite">
+          <span className={`save-dot ${saveStatus === "saved" ? "" : saveStatus}`} aria-hidden="true" />
+          <span>{saveStatus === "saved" ? "Сохранено" : saveStatus === "saving" ? "Сохраняем…" : "Нет связи — повторим"}</span>
         </div>
       </header>
 

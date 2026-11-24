@@ -45,9 +45,8 @@
 - Register a new page route in `src/app/App.tsx` whenever you add a new page file. Keep the catch-all
   `<Route path="*">` with `NotFoundPage` as the last route.
 - The app icon is `public/icon.svg`.
-- The "Сообщить о проблеме" button is `src/shared/ProblemReport.tsx`. `Layout` in `src/app/App.tsx` adds it to every page
-  with the top menu, and `LabPage` puts the small version in the lab top bar. A new full-screen page without `Layout`
-  must add `<ProblemReport />` itself.
+- The "Сообщить о проблеме" button is `src/shared/ProblemReport.tsx`. `App` in `src/app/App.tsx` renders it once, so it is in
+  the bottom-right corner of every page, the lab included. New pages get it without extra code.
 
 ## Forms
 
