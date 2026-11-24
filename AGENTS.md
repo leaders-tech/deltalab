@@ -23,6 +23,8 @@ template; the template parts that remain are listed below.
     `backend/migrations/004_create_reports.py`. Guests cannot send reports (401). A report can carry up to 5 files
     (pictures, PDF, video, text; type checked by the first bytes in `backend/reports/files.py`), stored as BLOBs in
     `report_files` (migration `005_create_report_files.py`) and served to the admin by `GET /api/admin/reports/files/<id>`.
+    "Скопировать для Claude" copies the shown reports as text and downloads a zip from `POST /api/admin/reports/archive`
+    (`backend/reports/archive.py`): `reports.txt` with the same text plus a folder `report-<id>` with each report's files.
   - Roles: ученик (normal user), админ (`users.is_admin = 1`), and главный админ — the account `admin` from
     `ADMIN_PASSWORD` (`is_owner` in API answers, `OWNER_USERNAME` in `backend/db/users.py`). Admins see users and
     reports and mark reports as fixed. Only the main admin gives or takes admin rights (`/api/admin/users/set-admin`,

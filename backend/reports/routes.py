@@ -1,5 +1,6 @@
 """Handle problem reports: a logged-in user sends one (with optional files) from the site,
-admins read the log, open the files, and mark reports as fixed; only the main admin deletes reports.
+admins read the log, open the files, download the shown reports as a zip, and mark reports as fixed;
+only the main admin deletes reports.
 
 Edit this file when report fields, limits, or the admin report actions change.
 Copy the route pattern here when you add another endpoint group where users write and the admin reads.
@@ -7,6 +8,7 @@ Copy the route pattern here when you add another endpoint group where users writ
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import quote
 
@@ -14,9 +16,18 @@ from aiohttp import BodyPartReader, web
 
 from backend.app_keys import DB, REPORT_LIMITER
 from backend.auth.access import require_admin, require_owner, require_user
-from backend.db.reports import create_report, delete_report, get_report_file, list_reports, set_report_status, total_report_file_bytes
+from backend.db.reports import (
+    create_report,
+    delete_report,
+    get_report_file,
+    get_reports_with_file_data,
+    list_reports,
+    set_report_status,
+    total_report_file_bytes,
+)
 from backend.http.json_api import AppError, ok, read_json
 from backend.http.middleware import require_allowed_origin
+from backend.reports.archive import build_reports_zip
 from backend.reports.files import (
     INLINE_TYPES,
     MAX_FILE_BYTES,
@@ -35,6 +46,10 @@ MAX_PAGE_LENGTH = 500
 MAX_USER_AGENT_LENGTH = 300
 MAX_TEXT_FIELD_BYTES = 16 * 1024
 STATUSES = {"new", "done"}
+MAX_ARCHIVE_REPORTS = 200
+MAX_ARCHIVE_TEXT_LENGTH = 500_000
+# The zip is built in memory, so it has a ceiling. 10 reports with the most files each still fit.
+MAX_ARCHIVE_BYTES = 100 * 1024 * 1024
 TEXT_FIELDS = {"message", "contact", "page"}
 
 
@@ -159,6 +174,32 @@ async def admin_report_file(request: web.Request) -> web.StreamResponse:
     )
 
 
+async def admin_reports_archive(request: web.Request) -> web.Response:
+    """POST {"ids": [...], "text": "..."} -> a zip with the copied text (reports.txt) and the files of those reports."""
+    await require_admin(request)
+    payload = await read_json(request)
+    ids = payload.get("ids")
+    if not isinstance(ids, list) or not ids or len(ids) > MAX_ARCHIVE_REPORTS or any(type(report_id) is not int or report_id <= 0 for report_id in ids):
+        raise AppError(400, "bad_request", f"Нужен список номеров репортов (от 1 до {MAX_ARCHIVE_REPORTS}).")
+    text = payload.get("text")
+    if not isinstance(text, str) or len(text) > MAX_ARCHIVE_TEXT_LENGTH:
+        raise AppError(400, "bad_request", "Нужен текст репортов.")
+    reports = await get_reports_with_file_data(request.app[DB], sorted(set(ids)))
+    if not reports:
+        raise AppError(404, "not_found", "Репорты не найдены.")
+    if sum(file["size"] for report in reports for file in report["files"]) > MAX_ARCHIVE_BYTES:
+        raise AppError(400, "too_large", "Файлов слишком много для одного архива. Отметьте часть репортов исправленными.")
+    filename = f"deltalab-reports-{datetime.now(UTC):%Y-%m-%d}.zip"
+    return web.Response(
+        body=build_reports_zip(text, reports),
+        headers={
+            "Content-Type": "application/zip",
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
 async def admin_reports_status(request: web.Request) -> web.Response:
     require_allowed_origin(request)
     await require_admin(request)
@@ -187,5 +228,6 @@ def setup_report_routes(app: web.Application) -> None:
     app.router.add_post("/api/reports/create", reports_create)
     app.router.add_post("/api/admin/reports/list", admin_reports_list)
     app.router.add_get("/api/admin/reports/files/{file_id}", admin_report_file)
+    app.router.add_post("/api/admin/reports/archive", admin_reports_archive)
     app.router.add_post("/api/admin/reports/status", admin_reports_status)
     app.router.add_post("/api/admin/reports/delete", admin_reports_delete)

@@ -1,5 +1,5 @@
 /*
-This file sends frontend JSON requests to the backend.
+This file sends frontend requests to the backend: JSON, forms with files, and requests that download a file.
 Edit this file when API path rules, shared fetch behavior, session refresh, or API error parsing changes.
 Copy the helper pattern here when you add another shared browser API helper.
 */
@@ -56,8 +56,7 @@ async function sendPost(path: string, body: unknown): Promise<Response> {
   }
 }
 
-/** POST to the backend and return `data` from the answer. A FormData body is sent as multipart form data (for files). */
-export async function postJson<T>(path: string, body: unknown = {}): Promise<T> {
+async function sendWithRefresh(path: string, body: unknown): Promise<Response> {
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   let response = await sendPost(normalizedPath, body);
 
@@ -69,12 +68,31 @@ export async function postJson<T>(path: string, body: unknown = {}): Promise<T> 
       response = await sendPost(normalizedPath, body);
     }
   }
+  return response;
+}
 
+/** POST to the backend and return `data` from the answer. A FormData body is sent as multipart form data (for files). */
+export async function postJson<T>(path: string, body: unknown = {}): Promise<T> {
+  const response = await sendWithRefresh(path, body);
   const payload = await readApiPayload<T>(response);
   if (!payload.ok) {
     throw new ApiError(response.status, payload.error.code, payload.error.message);
   }
   return payload.data;
+}
+
+/** POST to the backend and get a file back (for example a zip). Errors still come as the usual JSON answer. */
+export async function postForFile(path: string, body: unknown = {}): Promise<{ blob: Blob; filename: string }> {
+  const response = await sendWithRefresh(path, body);
+  if (!response.ok) {
+    const payload = await readApiPayload<unknown>(response);
+    throw payload.ok
+      ? new ApiError(response.status, "bad_response", "Сервер вернул ошибку.")
+      : new ApiError(response.status, payload.error.code, payload.error.message);
+  }
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? "download";
+  return { blob: await response.blob(), filename };
 }
 
 /** Full URL of an API path, for navigator.sendBeacon when the page closes. */

@@ -1,14 +1,15 @@
 /*
 This file shows the admin-only report log: problems that logged-in users sent with the "Сообщить о проблеме" button,
-with their attached files (pictures are shown as previews). Admins mark reports as fixed and copy the open ones
-as plain text to hand them to Claude for fixing. Only the main admin sees the delete button.
+with their attached files (pictures are shown as previews). Admins mark reports as fixed and copy the shown ones
+for Claude: the text goes to the clipboard and a zip with the same text and all attached files is downloaded.
+Only the main admin sees the delete button.
 Edit this file when the report log page or the copied text format changes.
 Copy this file as a starting point when you add another admin-only list with actions.
 */
 
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../app/auth";
-import { apiUrl, postJson } from "../shared/api";
+import { apiUrl, postForFile, postJson } from "../shared/api";
 import type { Report, ReportFile, ReportStatus } from "../shared/types";
 import { formatDate } from "../shared/projects";
 
@@ -35,7 +36,7 @@ function isPicture(file: ReportFile): boolean {
   return file.content_type.startsWith("image/");
 }
 
-/** Plain text of the reports, ready to paste into a chat with Claude. Files are listed by name: attach them by hand. */
+/** Plain text of the reports, ready to paste into a chat with Claude. The files are in the zip, folder report-<id>. */
 export function reportsToText(reports: Report[]): string {
   const blocks = reports.map((report) => {
     const state = report.status === "done" ? "исправлено" : "новый";
@@ -50,12 +51,25 @@ export function reportsToText(reports: Report[]): string {
       lines.push(`Браузер: ${report.user_agent}`);
     }
     if (report.files.length > 0) {
-      lines.push(`Файлы (приложу отдельно): ${report.files.map((file) => `${file.filename} (${sizeText(file.size)})`).join(", ")}`);
+      lines.push(`Файлы (в архиве, папка report-${report.id}): ${report.files.map((file) => `${file.filename} (${sizeText(file.size)})`).join(", ")}`);
     }
     lines.push("", report.message);
     return lines.join("\n");
   });
   return [`Репорты DeltaLab: ${reports.length}`, ...blocks].join("\n\n---\n\n");
+}
+
+/** Make the browser save a file that came from the server. */
+export function saveFile(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  // Give the browser a moment to start the download before the link is freed.
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 function errorText(error: unknown, fallback: string): string {
@@ -70,6 +84,7 @@ export function ReportsPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [copyText, setCopyText] = useState("");
+  const [zipping, setZipping] = useState(false);
 
   const load = useCallback(async (which: Filter) => {
     setError("");
@@ -114,12 +129,31 @@ export function ReportsPage() {
     const text = reportsToText(reports);
     setNotice("");
     setCopyText("");
+    setError("");
+    // Copy first: the browser allows the clipboard only right after the click, not after a slow download.
+    let copied = true;
     try {
       await navigator.clipboard.writeText(text);
-      setNotice(`Скопировано репортов: ${reports.length}. Вставьте текст в чат с Claude.`);
     } catch {
       // Some browsers block the clipboard. Then show the text so it can be copied by hand.
+      copied = false;
       setCopyText(text);
+    }
+    setZipping(true);
+    try {
+      const zip = await postForFile("/admin/reports/archive", { ids: reports.map((report) => report.id), text });
+      saveFile(zip.blob, zip.filename);
+      setNotice(
+        `${copied ? `Скопировано репортов: ${reports.length}. ` : ""}Скачан архив ${zip.filename} с текстом и всеми файлами. ` +
+          "Приложите его в чат с Claude.",
+      );
+    } catch (zipError) {
+      setError(errorText(zipError, "Не удалось скачать архив."));
+      if (copied) {
+        setNotice(`Скопировано репортов: ${reports.length}, но архив с файлами не скачался.`);
+      }
+    } finally {
+      setZipping(false);
     }
   };
 
@@ -130,8 +164,8 @@ export function ReportsPage() {
           <h1>Репорты</h1>
           <p>Сообщения о проблемах от пользователей. Показано: {reports.length}.</p>
         </div>
-        <button className="btn" type="button" onClick={() => void copyAll()} disabled={reports.length === 0}>
-          Скопировать для Claude
+        <button className="btn" type="button" onClick={() => void copyAll()} disabled={reports.length === 0 || zipping}>
+          {zipping ? "Собираем архив…" : "Скопировать для Claude"}
         </button>
       </div>
 

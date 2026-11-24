@@ -124,4 +124,28 @@ describe("shared api helper", () => {
     expect(lastInit.body).toBe(form);
     expect(firstInit.headers).toBeUndefined();
   });
+
+  it("downloads a file and reads its name, or throws the JSON error", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response("PK", { status: 200, headers: { "Content-Type": "application/zip", "Content-Disposition": 'attachment; filename="r.zip"' } }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ok: false, error: { code: "too_large", message: "Слишком много." } }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    const { postForFile } = await import("./api");
+    const file = await postForFile("/admin/reports/archive", { ids: [1], text: "x" });
+    expect(file.filename).toBe("r.zip");
+    expect(await file.blob.text()).toBe("PK");
+    await expect(postForFile("/admin/reports/archive", { ids: [1], text: "x" })).rejects.toMatchObject({
+      status: 400,
+      code: "too_large",
+      message: "Слишком много.",
+    });
+  });
 });

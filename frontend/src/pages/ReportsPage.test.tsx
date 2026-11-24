@@ -1,5 +1,6 @@
 /*
-This file tests the admin report log: loading, filters, attached files, marking as fixed, deleting, and the text copied for Claude.
+This file tests the admin report log: loading, filters, attached files, marking as fixed, deleting, and the text and zip
+archive copied for Claude.
 Edit this file when the report log page changes.
 Copy a test pattern here when you add another admin page with a list and actions.
 */
@@ -13,8 +14,10 @@ import type { Report, User } from "../shared/types";
 import { ReportsPage, reportsToText, sizeText } from "./ReportsPage";
 
 const postJson = vi.fn();
+const postForFile = vi.fn();
 vi.mock("../shared/api", () => ({
   postJson: (...args: unknown[]) => postJson(...args),
+  postForFile: (...args: unknown[]) => postForFile(...args),
   apiUrl: (path: string) => `/api${path}`,
 }));
 
@@ -48,6 +51,7 @@ function report(overrides: Partial<Report> = {}): Report {
 describe("ReportsPage", () => {
   beforeEach(() => {
     postJson.mockReset();
+    postForFile.mockReset();
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -137,7 +141,43 @@ describe("ReportsPage", () => {
 
   it("lists attached files in the copied text", () => {
     const text = reportsToText([report({ files: [{ id: 1, filename: "shot.png", content_type: "image/png", size: 3 * 1024 * 1024 }] })]);
-    expect(text).toContain("Файлы (приложу отдельно): shot.png (3,0 МБ)");
+    expect(text).toContain("Файлы (в архиве, папка report-7): shot.png (3,0 МБ)");
+  });
+
+  function mockDownload() {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const createObjectURL = vi.fn(() => "blob:zip");
+    Object.defineProperty(URL, "createObjectURL", { value: createObjectURL, configurable: true });
+    Object.defineProperty(URL, "revokeObjectURL", { value: vi.fn(), configurable: true });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    return { writeText, createObjectURL, click };
+  }
+
+  it("copies the text and downloads a zip with the files of the shown reports", async () => {
+    const { writeText, createObjectURL, click } = mockDownload();
+    const blob = new Blob(["zip"], { type: "application/zip" });
+    postJson.mockResolvedValueOnce({ reports: [report(), report({ id: 8, message: "Опечатка" })] });
+    postForFile.mockResolvedValueOnce({ blob, filename: "deltalab-reports-2026-11-25.zip" });
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Скопировать для Claude" }));
+
+    expect(await screen.findByText(/Скачан архив deltalab-reports-2026-11-25\.zip/)).toHaveTextContent("Скопировано репортов: 2.");
+    const text = writeText.mock.calls[0][0] as string;
+    expect(text).toContain("Репорты DeltaLab: 2");
+    expect(postForFile).toHaveBeenCalledWith("/admin/reports/archive", { ids: [7, 8], text });
+    expect(createObjectURL).toHaveBeenCalledWith(blob);
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the copied text when the zip fails", async () => {
+    mockDownload();
+    postJson.mockResolvedValueOnce({ reports: [report()] });
+    postForFile.mockRejectedValueOnce(new Error("Файлов слишком много для одного архива."));
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Скопировать для Claude" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Файлов слишком много для одного архива.");
+    expect(screen.getByText("Скопировано репортов: 1, но архив с файлами не скачался.")).toBeInTheDocument();
   });
 
   it("formats sizes", () => {

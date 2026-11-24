@@ -9,7 +9,8 @@
   (`backend/auth/rate_limit.py`), lab projects (`backend/projects/routes.py`, `backend/db/projects.py`), the admin
   user list with project counts and roles (the main admin gives and takes admin rights; `require_admin` and
   `require_owner` in `backend/auth/access.py` are async and read the role from the DB), problem reports with attached files (`backend/reports/`, `backend/db/reports.py`;
-  create is a multipart POST, files are served by an admin-only GET), and their tests (`test_register.py`,
+  create is a multipart POST, files are served by an admin-only GET, the admin downloads the shown reports with
+  their files as a zip from `/api/admin/reports/archive`, built in `backend/reports/archive.py`), and their tests (`test_register.py`,
   `test_projects.py`, `test_reports.py`, `test_roles.py`).
 - Remaining template: cookie login, refresh sessions, the `admin` account, migrations, logging, and their tests.
 - User-facing error messages are Russian: the frontend shows `error.message` as is.

@@ -1,5 +1,5 @@
-"""Test problem reports: only logged-in users send them (with optional files); admins read, open files, and mark them;
-only the main admin deletes them.
+"""Test problem reports: only logged-in users send them (with optional files); admins read, open files, download them
+as a zip, and mark them; only the main admin deletes them.
 
 Edit this file when report endpoints, attachment rules, or report limits change.
 Copy a test pattern here when you add another endpoint where users write and the admin reads, or another file upload.
@@ -7,9 +7,13 @@ Copy a test pattern here when you add another endpoint where users write and the
 
 from __future__ import annotations
 
+import io
+import zipfile
+
 import aiohttp
 import pytest
 
+from backend.reports.archive import unique_name
 from backend.reports.files import MAX_FILE_BYTES, clean_filename, detect_content_type
 from backend.tests.conftest import login
 
@@ -291,3 +295,70 @@ def test_clean_filename() -> None:
     assert clean_filename("", 3) == "file-3"
     long_name = clean_filename("a" * 300 + ".png", 1)
     assert len(long_name) == 120 and long_name.endswith(".png")
+
+
+async def archive(client, headers, **body):
+    return await client.post("/api/admin/reports/archive", json=body, headers=headers)
+
+
+@pytest.mark.asyncio
+async def test_admin_downloads_reports_as_zip(client, create_user, auth_headers) -> None:
+    await create_user("student", "student-pass")
+    await create_user("boss", "boss-pass-123", True)
+    await login(client, "student", "student-pass", auth_headers)
+    # Two files with the same name in one report must both end up in the zip.
+    first, _ = await send(client, auth_headers, files=[("screen.png", PNG), ("screen.png", PNG + b"2"), ("log.txt", "ошибка".encode())])
+    assert first.status == 200
+    second, _ = await send(client, auth_headers, message="Без файлов, просто текст")
+    assert second.status == 200
+
+    # A student cannot download the archive.
+    assert (await archive(client, auth_headers, ids=[1], text="x")).status == 403
+
+    await login(client, "boss", "boss-pass-123", auth_headers)
+    response = await archive(client, auth_headers, ids=[1, 2, 999], text="Репорты DeltaLab: 2")
+    assert response.status == 200
+    assert response.headers["Content-Type"] == "application/zip"
+    assert response.headers["Content-Disposition"].startswith('attachment; filename="deltalab-reports-')
+    with zipfile.ZipFile(io.BytesIO(await response.read())) as zipped:
+        assert sorted(zipped.namelist()) == ["report-1/log.txt", "report-1/screen (2).png", "report-1/screen.png", "reports.txt"]
+        assert zipped.read("reports.txt").decode() == "Репорты DeltaLab: 2"
+        assert zipped.read("report-1/screen.png") == PNG
+        assert zipped.read("report-1/screen (2).png") == PNG + b"2"
+        assert zipped.read("report-1/log.txt").decode() == "ошибка"
+
+
+@pytest.mark.asyncio
+async def test_archive_checks_input(admin, auth_headers, monkeypatch) -> None:
+    assert (await archive(admin, auth_headers, ids=[], text="x")).status == 400
+    assert (await archive(admin, auth_headers, ids=["1"], text="x")).status == 400
+    assert (await archive(admin, auth_headers, ids=[0], text="x")).status == 400
+    assert (await archive(admin, auth_headers, ids=list(range(1, 202)), text="x")).status == 400
+    assert (await archive(admin, auth_headers, ids=[1])).status == 400
+    missing = await archive(admin, auth_headers, ids=[42], text="x")
+    assert missing.status == 404
+
+    response, _ = await send(admin, auth_headers, files=[("a.png", PNG)])
+    assert response.status == 200
+    monkeypatch.setattr("backend.reports.routes.MAX_ARCHIVE_BYTES", len(PNG) - 1)
+    too_big = await archive(admin, auth_headers, ids=[1], text="x")
+    assert too_big.status == 400
+    assert (await too_big.json())["error"]["code"] == "too_large"
+
+
+@pytest.mark.asyncio
+async def test_guest_cannot_download_archive(client, auth_headers) -> None:
+    assert (await archive(client, auth_headers, ids=[1], text="x")).status == 401
+
+
+def test_unique_name() -> None:
+    used: set[str] = set()
+    assert [unique_name(name, used) for name in ["a.png", "a.png", "a.png", "README", "README", ".env", ".env"]] == [
+        "a.png",
+        "a (2).png",
+        "a (3).png",
+        "README",
+        "README (2)",
+        ".env",
+        ".env (2)",
+    ]

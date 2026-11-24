@@ -13,7 +13,7 @@ import aiosqlite
 from backend.db.connection import utc_now_text
 
 COLUMNS = "id, user_id, username, message, contact, page, user_agent, status, created_at"
-# List queries never select `data`: the bytes are loaded only when one file is opened.
+# List queries never select `data`: the bytes are loaded only when one file is opened or the zip archive is built.
 FILE_COLUMNS = "id, report_id, filename, content_type, size"
 
 
@@ -82,6 +82,28 @@ async def get_report_file(db: aiosqlite.Connection, file_id: int) -> dict[str, A
     cursor = await db.execute("SELECT id, filename, content_type, size, data FROM report_files WHERE id = ?", (file_id,))
     row = await cursor.fetchone()
     return dict(row) if row else None
+
+
+async def get_reports_with_file_data(db: aiosqlite.Connection, report_ids: list[int]) -> list[dict[str, Any]]:
+    """The given reports, newest first, each with a `files` list that includes the bytes (`data`). For the zip archive."""
+    if not report_ids:
+        return []
+    marks = ",".join("?" * len(report_ids))
+    cursor = await db.execute(f"SELECT {COLUMNS} FROM reports WHERE id IN ({marks}) ORDER BY id DESC", tuple(report_ids))
+    reports = [dict(row) for row in await cursor.fetchall()]
+    by_id = {report["id"]: report for report in reports}
+    for report in reports:
+        report["files"] = []
+    if reports:
+        marks = ",".join("?" * len(by_id))
+        cursor = await db.execute(
+            f"SELECT {FILE_COLUMNS}, data FROM report_files WHERE report_id IN ({marks}) ORDER BY id",
+            tuple(by_id),
+        )
+        for row in await cursor.fetchall():
+            file = dict(row)
+            by_id[file.pop("report_id")]["files"].append(file)
+    return reports
 
 
 async def total_report_file_bytes(db: aiosqlite.Connection) -> int:

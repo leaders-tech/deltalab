@@ -59,6 +59,8 @@
 
 - Import `postJson` from `src/shared/api.ts` and call it with the route path and a plain object (or a `FormData` when
   files are sent; see `src/shared/ProblemReport.tsx`).
+- When the server answers with a file (the reports zip), use `postForFile` from the same file; it returns the blob and the
+  file name. `saveFile` in `src/pages/ReportsPage.tsx` makes the browser save it.
 - Never write a raw `fetch` for backend routes — `postJson` handles cookie auth, error wrapping, and one automatic
   `/api/auth/refresh` retry when the short-lived login cookie has expired.
 - If the server is not running or returns an error, `postJson` throws an `ApiError`.

@@ -1,10 +1,12 @@
 /*
-This file checks the problem report flow: a logged-in user sends a report with a file from the landing page and the admin sees both,
+This file checks the problem report flow: a logged-in user sends a report with a file from the landing page, the admin sees both
+and copies them for Claude (text plus a zip with the files),
 and the same button works on the app pages and inside the lab.
 Edit this file when the report button, the report form, or the admin report log changes.
 Copy a test pattern here when you add another flow where a user writes something and the admin reads it.
 */
 
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
 // A real 1x1 PNG, so the admin page can show it as a picture.
@@ -16,7 +18,7 @@ test("guests do not see the report button", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Сообщить о проблеме" })).toBeHidden();
 });
 
-test("a user sends a report and the admin sees it in the log", async ({ page }) => {
+test("a user sends a report and the admin sees it in the log", async ({ page, context }) => {
   const username = `rep${Date.now() % 1_000_000}${Math.floor(Math.random() * 100)}`;
   const text = `Шар улетает за край экрана ${username}`;
 
@@ -65,6 +67,21 @@ test("a user sends a report and the admin sees it in the log", async ({ page }) 
   await expect(picture).toBeVisible();
   await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
 
+  // "Скопировать для Claude" puts the text on the clipboard and downloads a zip with the text and the files.
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Скопировать для Claude" }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/^deltalab-reports-\d{4}-\d{2}-\d{2}\.zip$/);
+  const zip = (await readFile((await download.path())!)).toString("latin1");
+  expect(zip.startsWith("PK")).toBe(true);
+  expect(zip).toContain("reports.txt");
+  expect(zip).toMatch(/report-\d+\/screen\.png/);
+  await expect(page.getByText(/Скачан архив deltalab-reports-/)).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain(text);
+  expect(copied).toMatch(/Файлы \(в архиве, папка report-\d+\): screen\.png/);
+
   await item.getByRole("button", { name: "Исправлено" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: text })).toHaveCount(0);
   await page.getByRole("button", { name: "Исправленные" }).click();
@@ -102,7 +119,8 @@ test("the report button works on the app pages and inside the lab", async ({ pag
   await expect(dialog).toBeInViewport();
   await dialog.getByLabel("Сообщение").fill(`В лаборатории ${username}`);
   await dialog.getByRole("button", { name: "Отправить" }).click();
-  await expect(dialog.getByText("Спасибо! Мы получили сообщение и посмотрим.")).toBeVisible();
+  // In the test browser the 3D scene is drawn without a video card and slows the page down, so wait longer here.
+  await expect(dialog.getByText("Спасибо! Мы получили сообщение и посмотрим.")).toBeVisible({ timeout: 15_000 });
 
   await page.goto("/projects");
   await page.getByRole("button", { name: "Выйти" }).click();
