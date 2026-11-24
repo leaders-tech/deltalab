@@ -21,6 +21,12 @@ template; the template parts that remain are listed below.
     `backend/migrations/004_create_reports.py`. Guests cannot send reports (401). A report can carry up to 5 files
     (pictures, PDF, video, text; type checked by the first bytes in `backend/reports/files.py`), stored as BLOBs in
     `report_files` (migration `005_create_report_files.py`) and served to the admin by `GET /api/admin/reports/files/<id>`.
+  - Roles: ученик (normal user), админ (`users.is_admin = 1`), and главный админ — the account `admin` from
+    `ADMIN_PASSWORD` (`is_owner` in API answers, `OWNER_USERNAME` in `backend/db/users.py`). Admins see users and
+    reports and mark reports as fixed. Only the main admin gives or takes admin rights (`/api/admin/users/set-admin`,
+    buttons on `/admin`) and deletes (`require_owner` in `backend/auth/access.py`). Admin checks read the role from
+    the database on every request, so taking rights away works at once. New admin-only actions use `require_admin`;
+    giving rights and deleting use `require_owner`.
   - Backend: sign-up and the login rate limit (`backend/auth/routes.py`, `backend/auth/rate_limit.py`), projects
     (`backend/projects/routes.py`, `backend/db/projects.py`, `backend/migrations/003_create_projects.py`).
 - Remaining template (kept on purpose, reworked where needed): cookie login with refresh sessions, the `admin` account

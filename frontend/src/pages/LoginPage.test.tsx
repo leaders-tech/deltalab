@@ -23,7 +23,7 @@ const anonymous = {
   logout: vi.fn(),
 };
 
-const someone: User = { id: 1, username: "danis", is_admin: false, created_at: "", updated_at: "" };
+const someone: User = { id: 1, username: "danis", is_admin: false, is_owner: false, created_at: "", updated_at: "" };
 
 function renderAt(path: string, value = anonymous) {
   return render(

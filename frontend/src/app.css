@@ -1721,3 +1721,9 @@ dl.kv dd {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---------- admin user list (src/pages/AdminPage.tsx) ---------- */
+.admin-roles-note {
+  margin: 0 0 16px;
+  color: var(--gray);
+}

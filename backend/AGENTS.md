@@ -7,9 +7,10 @@
 - With every application feature request, update this file and the root `AGENTS.md` to identify remaining template parts and actual user application parts. Update `backend/db/AGENTS.md` too when database ownership changes.
 - User application: sign-up (`/api/auth/register`) and the in-memory login/sign-up rate limit
   (`backend/auth/rate_limit.py`), lab projects (`backend/projects/routes.py`, `backend/db/projects.py`), the admin
-  user list with project counts, problem reports with attached files (`backend/reports/`, `backend/db/reports.py`;
+  user list with project counts and roles (the main admin gives and takes admin rights; `require_admin` and
+  `require_owner` in `backend/auth/access.py` are async and read the role from the DB), problem reports with attached files (`backend/reports/`, `backend/db/reports.py`;
   create is a multipart POST, files are served by an admin-only GET), and their tests (`test_register.py`,
-  `test_projects.py`, `test_reports.py`).
+  `test_projects.py`, `test_reports.py`, `test_roles.py`).
 - Remaining template: cookie login, refresh sessions, the `admin` account, migrations, logging, and their tests.
 - User-facing error messages are Russian: the frontend shows `error.message` as is.
 - When the transition is complete, remove template inventories and all template-specific wording and instructions here; retain only instructions for the user's backend.

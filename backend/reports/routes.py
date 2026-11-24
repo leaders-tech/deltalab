@@ -1,5 +1,5 @@
 """Handle problem reports: a logged-in user sends one (with optional files) from the site,
-the admin reads the log, opens the files, and marks reports as fixed.
+admins read the log, open the files, and mark reports as fixed; only the main admin deletes reports.
 
 Edit this file when report fields, limits, or the admin report actions change.
 Copy the route pattern here when you add another endpoint group where users write and the admin reads.
@@ -13,7 +13,7 @@ from urllib.parse import quote
 from aiohttp import BodyPartReader, web
 
 from backend.app_keys import DB, REPORT_LIMITER
-from backend.auth.access import require_admin, require_user
+from backend.auth.access import require_admin, require_owner, require_user
 from backend.db.reports import create_report, delete_report, get_report_file, list_reports, set_report_status, total_report_file_bytes
 from backend.http.json_api import AppError, ok, read_json
 from backend.http.middleware import require_allowed_origin
@@ -126,7 +126,7 @@ async def reports_create(request: web.Request) -> web.Response:
 
 
 async def admin_reports_list(request: web.Request) -> web.Response:
-    require_admin(request)
+    await require_admin(request)
     payload = await read_json(request)
     status = payload.get("status")
     if status is not None and status not in STATUSES:
@@ -136,7 +136,7 @@ async def admin_reports_list(request: web.Request) -> web.Response:
 
 async def admin_report_file(request: web.Request) -> web.StreamResponse:
     """GET /api/admin/reports/files/<id>: the bytes of one attached file, so <img src> and links work."""
-    require_admin(request)
+    await require_admin(request)
     try:
         file_id = int(request.match_info["file_id"])
     except ValueError:
@@ -161,7 +161,7 @@ async def admin_report_file(request: web.Request) -> web.StreamResponse:
 
 async def admin_reports_status(request: web.Request) -> web.Response:
     require_allowed_origin(request)
-    require_admin(request)
+    await require_admin(request)
     payload = await read_json(request)
     report_id = read_report_id(payload)
     status = payload.get("status")
@@ -174,7 +174,8 @@ async def admin_reports_status(request: web.Request) -> web.Response:
 
 async def admin_reports_delete(request: web.Request) -> web.Response:
     require_allowed_origin(request)
-    require_admin(request)
+    # Only the main admin deletes; other admins can read and mark reports.
+    await require_owner(request)
     payload = await read_json(request)
     report_id = read_report_id(payload)
     if not await delete_report(request.app[DB], report_id):

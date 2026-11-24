@@ -1,5 +1,5 @@
-"""Test problem reports: only logged-in users send them (with optional files), only the admin reads, opens files,
-marks, and deletes them.
+"""Test problem reports: only logged-in users send them (with optional files); admins read, open files, and mark them;
+only the main admin deletes them.
 
 Edit this file when report endpoints, attachment rules, or report limits change.
 Copy a test pattern here when you add another endpoint where users write and the admin reads, or another file upload.
@@ -49,6 +49,14 @@ async def student(client, create_user, auth_headers):
 async def admin(client, create_user, auth_headers):
     await create_user("boss", "boss-pass-123", True)
     await login(client, "boss", "boss-pass-123", auth_headers)
+    return client
+
+
+@pytest.fixture
+async def owner(client, create_user, auth_headers):
+    # The main admin is the account named "admin".
+    await create_user("admin", "owner-pass-123", True)
+    await login(client, "admin", "owner-pass-123", auth_headers)
     return client
 
 
@@ -202,40 +210,57 @@ async def test_only_admin_reads_reports(client, create_user, auth_headers) -> No
 
 
 @pytest.mark.asyncio
-async def test_admin_lists_marks_and_deletes(admin, auth_headers, db) -> None:
-    _, first = await send(admin, auth_headers, message="Первая проблема")
-    _, second = await send(admin, auth_headers, message="Вторая проблема", files=[("a.png", PNG)])
+async def test_owner_lists_marks_and_deletes(owner, auth_headers, db) -> None:
+    _, first = await send(owner, auth_headers, message="Первая проблема")
+    _, second = await send(owner, auth_headers, message="Вторая проблема", files=[("a.png", PNG)])
     first_id, second_id = first["data"]["id"], second["data"]["id"]
 
-    reports = await list_all(admin, auth_headers)
+    reports = await list_all(owner, auth_headers)
     assert [r["id"] for r in reports] == [second_id, first_id]
-    assert reports[0]["username"] == "boss"
+    assert reports[0]["username"] == "admin"
     assert reports[0]["status"] == "new"
     assert len(reports[0]["files"]) == 1
     assert reports[1]["files"] == []
 
-    marked = await admin.post("/api/admin/reports/status", json={"id": first_id, "status": "done"}, headers=auth_headers)
+    marked = await owner.post("/api/admin/reports/status", json={"id": first_id, "status": "done"}, headers=auth_headers)
     assert marked.status == 200
-    assert [r["id"] for r in await list_all(admin, auth_headers, status="new")] == [second_id]
-    assert [r["id"] for r in await list_all(admin, auth_headers, status="done")] == [first_id]
+    assert [r["id"] for r in await list_all(owner, auth_headers, status="new")] == [second_id]
+    assert [r["id"] for r in await list_all(owner, auth_headers, status="done")] == [first_id]
 
-    deleted = await admin.post("/api/admin/reports/delete", json={"id": second_id}, headers=auth_headers)
+    deleted = await owner.post("/api/admin/reports/delete", json={"id": second_id}, headers=auth_headers)
     assert deleted.status == 200
-    assert [r["id"] for r in await list_all(admin, auth_headers)] == [first_id]
+    assert [r["id"] for r in await list_all(owner, auth_headers)] == [first_id]
     # The files of a deleted report are deleted too.
     cursor = await db.execute("SELECT COUNT(*) FROM report_files")
     assert (await cursor.fetchone())[0] == 0
 
 
 @pytest.mark.asyncio
-async def test_admin_actions_check_input(admin, auth_headers) -> None:
-    bad_status = await admin.post("/api/admin/reports/list", json={"status": "weird"}, headers=auth_headers)
+async def test_admin_reads_and_marks_but_cannot_delete(admin, auth_headers, db) -> None:
+    _, sent = await send(admin, auth_headers, files=[("a.png", PNG)])
+    report_id = sent["data"]["id"]
+    reports = await list_all(admin, auth_headers)
+    assert [r["id"] for r in reports] == [report_id]
+    picture = await admin.get(f"/api/admin/reports/files/{reports[0]['files'][0]['id']}")
+    assert picture.status == 200
+    marked = await admin.post("/api/admin/reports/status", json={"id": report_id, "status": "done"}, headers=auth_headers)
+    assert marked.status == 200
+    deleted = await admin.post("/api/admin/reports/delete", json={"id": report_id}, headers=auth_headers)
+    assert deleted.status == 403
+    assert (await deleted.json())["error"]["message"] == "Это может только главный админ."
+    cursor = await db.execute("SELECT COUNT(*) FROM reports")
+    assert (await cursor.fetchone())[0] == 1
+
+
+@pytest.mark.asyncio
+async def test_admin_actions_check_input(owner, auth_headers) -> None:
+    bad_status = await owner.post("/api/admin/reports/list", json={"status": "weird"}, headers=auth_headers)
     assert bad_status.status == 400
-    missing = await admin.post("/api/admin/reports/status", json={"id": 999, "status": "done"}, headers=auth_headers)
+    missing = await owner.post("/api/admin/reports/status", json={"id": 999, "status": "done"}, headers=auth_headers)
     assert missing.status == 404
-    wrong = await admin.post("/api/admin/reports/status", json={"id": 1, "status": "maybe"}, headers=auth_headers)
+    wrong = await owner.post("/api/admin/reports/status", json={"id": 1, "status": "maybe"}, headers=auth_headers)
     assert wrong.status == 400
-    gone = await admin.post("/api/admin/reports/delete", json={"id": 999}, headers=auth_headers)
+    gone = await owner.post("/api/admin/reports/delete", json={"id": 999}, headers=auth_headers)
     assert gone.status == 404
 
 

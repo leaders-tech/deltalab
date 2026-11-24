@@ -30,6 +30,7 @@ const userValue: User = {
   id: 2,
   username: "danis",
   is_admin: false,
+  is_owner: false,
   created_at: "2026-03-06T10:00:00+00:00",
   updated_at: "2026-03-06T10:00:00+00:00",
 };

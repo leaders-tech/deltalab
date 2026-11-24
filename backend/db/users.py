@@ -1,5 +1,8 @@
 """Store and load user rows for sign-up, login, and admin features.
 
+Roles: a normal user (ученик), an admin (`is_admin = 1`), and the main admin — the one account named OWNER_USERNAME,
+whose password comes from the ADMIN_PASSWORD secret. Only the main admin may give or take admin rights.
+
 Edit this file when the users table or user query behavior changes.
 Copy this file as a starting point when you add queries for another table.
 """
@@ -12,6 +15,12 @@ import aiosqlite
 
 from backend.db.connection import utc_now_text
 
+OWNER_USERNAME = "admin"
+
+
+def is_owner_username(username: str) -> bool:
+    return username.lower() == OWNER_USERNAME
+
 
 def row_to_user(row: aiosqlite.Row | None) -> dict[str, Any] | None:
     if row is None:
@@ -20,6 +29,7 @@ def row_to_user(row: aiosqlite.Row | None) -> dict[str, Any] | None:
         "id": row["id"],
         "username": row["username"],
         "is_admin": bool(row["is_admin"]),
+        "is_owner": bool(row["is_admin"]) and is_owner_username(row["username"]),
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
     }
@@ -113,3 +123,19 @@ async def set_user_password_and_admin(db: aiosqlite.Connection, user_id: int, pa
         (password_hash, int(is_admin), utc_now_text(), user_id),
     )
     await db.commit()
+
+
+async def set_user_admin(db: aiosqlite.Connection, user_id: int, is_admin: bool) -> dict[str, Any] | None:
+    """Give or take admin rights. Never touches the main admin. Returns the updated user, or None when not found."""
+    cursor = await db.execute(
+        """
+        UPDATE users
+        SET is_admin = ?, updated_at = ?
+        WHERE id = ? AND username <> ?
+        RETURNING id, username, is_admin, created_at, updated_at
+        """,
+        (int(is_admin), utc_now_text(), user_id, OWNER_USERNAME),
+    )
+    row = await cursor.fetchone()
+    await db.commit()
+    return row_to_user(row)

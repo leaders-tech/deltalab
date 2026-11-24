@@ -1,12 +1,13 @@
 /*
 This file shows the admin-only report log: problems that logged-in users sent with the "Сообщить о проблеме" button,
-with their attached files (pictures are shown as previews). The admin marks reports as fixed and copies the open ones
-as plain text to hand them to Claude for fixing.
+with their attached files (pictures are shown as previews). Admins mark reports as fixed and copy the open ones
+as plain text to hand them to Claude for fixing. Only the main admin sees the delete button.
 Edit this file when the report log page or the copied text format changes.
 Copy this file as a starting point when you add another admin-only list with actions.
 */
 
 import { useCallback, useEffect, useState } from "react";
+import { useAuth } from "../app/auth";
 import { apiUrl, postJson } from "../shared/api";
 import type { Report, ReportFile, ReportStatus } from "../shared/types";
 import { formatDate } from "../shared/projects";
@@ -62,6 +63,7 @@ function errorText(error: unknown, fallback: string): string {
 }
 
 export function ReportsPage() {
+  const canDelete = Boolean(useAuth().user?.is_owner);
   const [filter, setFilter] = useState<Filter>("new");
   const [reports, setReports] = useState<Report[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -197,9 +199,11 @@ export function ReportsPage() {
                   Вернуть в новые
                 </button>
               )}
-              <button className="btn danger sm" type="button" onClick={() => void remove(report)}>
-                Удалить
-              </button>
+              {canDelete ? (
+                <button className="btn danger sm" type="button" onClick={() => void remove(report)}>
+                  Удалить
+                </button>
+              ) : null}
             </div>
           </li>
         ))}

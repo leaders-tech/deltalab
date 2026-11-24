@@ -7,7 +7,10 @@ Copy a type pattern here when you add another shared API type.
 export type User = {
   id: number;
   username: string;
+  /** Admin: sees users and reports, marks reports as fixed. */
   is_admin: boolean;
+  /** Main admin (the account "admin"): also gives and takes admin rights and deletes. */
+  is_owner: boolean;
   created_at: string;
   updated_at: string;
   project_count?: number;
