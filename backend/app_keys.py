@@ -18,4 +18,5 @@ from backend.config import Settings
 SETTINGS = web.AppKey("settings", Settings)
 DB = web.AppKey("db", aiosqlite.Connection)
 AUTH_LIMITER = web.AppKey("auth_limiter", RateLimiter)
+REPORT_LIMITER = web.AppKey("report_limiter", RateLimiter)
 CURRENT_USER = web.RequestKey("current_user", dict[str, Any])

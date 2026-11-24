@@ -6,7 +6,7 @@
   plain JS, styles in `src/landing/landing.css`); `app.html` is the React app for every other address. In production
   nginx serves `/` from `index.html` and everything else from `app.html` (`nginx.conf`). In dev the
   `deltalab-app-fallback` plugin in `vite.config.ts` does the same.
-- The React app: `src/app/` (routes, auth), `src/pages/` (Login, Register, Projects, Lab, Admin, NotFound),
+- The React app: `src/app/` (routes, auth), `src/pages/` (Login, Register, Projects, Lab, Admin, Reports, NotFound),
   `src/shared/` (api, types, icons), `src/app.css` (all app styles, no Tailwind).
 - The pendulum lab lives in `src/lab/`. Keep the layers apart: `physics.ts` knows nothing about the screen,
   `engine.ts` runs time and the stopwatch, `scene.ts` only draws, `ui/*` are React panels.

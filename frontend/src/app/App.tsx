@@ -1,5 +1,5 @@
 /*
-This file builds the app routes: sign-up, login, the project list, the lab, and the admin page.
+This file builds the app routes: sign-up, login, the project list, the lab, the admin page, and the admin report log.
 The landing page at "/" is a separate plain HTML page (index.html + src/landing), not part of this React app.
 Edit this file when top-level pages, navigation, or auth guard behavior changes.
 Copy the route pattern here when you add another top-level page.
@@ -12,6 +12,7 @@ import { LoginPage } from "../pages/LoginPage";
 import { RegisterPage } from "../pages/RegisterPage";
 import { ProjectsPage } from "../pages/ProjectsPage";
 import { AdminPage } from "../pages/AdminPage";
+import { ReportsPage } from "../pages/ReportsPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { Logo } from "../shared/icons";
 
@@ -46,7 +47,12 @@ function Layout({ children }: { children: React.ReactNode }) {
                 <NavLink to="/projects" end>
                   Мои проекты
                 </NavLink>
-                {user.is_admin && <NavLink to="/admin">Админ</NavLink>}
+                {user.is_admin && (
+                  <NavLink to="/admin" end>
+                    Админ
+                  </NavLink>
+                )}
+                {user.is_admin && <NavLink to="/admin/reports">Репорты</NavLink>}
                 <span className="user-chip">{user.username}</span>
                 <button className="btn secondary sm" type="button" onClick={() => void onLogout()}>
                   Выйти
@@ -142,6 +148,14 @@ function LayoutRoutes() {
           element={
             <RequireAdmin>
               <AdminPage />
+            </RequireAdmin>
+          }
+        />
+        <Route
+          path="/admin/reports"
+          element={
+            <RequireAdmin>
+              <ReportsPage />
             </RequireAdmin>
           }
         />

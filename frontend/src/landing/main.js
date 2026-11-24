@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Pendulum, clamp } from './landingPhysics.js';
 import './landing.css';
+import './report.js';
 const $ = (id) => document.getElementById(id);
 
 const RAD = Math.PI / 180, TAU = Math.PI * 2;

@@ -41,3 +41,18 @@ export type ApiFail = {
 };
 
 export type ApiResponse<T> = ApiOk<T> | ApiFail;
+
+export type ReportStatus = "new" | "done";
+
+/** One problem report from the landing page, as the admin sees it. */
+export type Report = {
+  id: number;
+  user_id: number | null;
+  username: string | null;
+  message: string;
+  contact: string;
+  page: string;
+  user_agent: string;
+  status: ReportStatus;
+  created_at: string;
+};

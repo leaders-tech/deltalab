@@ -15,6 +15,10 @@ template; the template parts that remain are listed below.
     `engine.ts` (time loop + stopwatch), `scene.ts` (three.js scene: camera, table, swinging ball), `equipment.ts` (3D models
     of the equipment, where each piece lies on the table and where it is mounted), `bench.ts` (dragging equipment from the
     table into the setup in stage 1), `TapeZoom.tsx`, `ui/*` (the four stages).
+  - Problem reports: logged-in users send them with the "Сообщить о проблеме" button on the landing page
+    (`frontend/src/landing/report.js`); the admin reads, marks, and copies them at `/admin/reports`
+    (`frontend/src/pages/ReportsPage.tsx`). Backend: `backend/reports/routes.py`, `backend/db/reports.py`,
+    `backend/migrations/004_create_reports.py`. Guests cannot send reports (401).
   - Backend: sign-up and the login rate limit (`backend/auth/routes.py`, `backend/auth/rate_limit.py`), projects
     (`backend/projects/routes.py`, `backend/db/projects.py`, `backend/migrations/003_create_projects.py`).
 - Remaining template (kept on purpose, reworked where needed): cookie login with refresh sessions, the `admin` account

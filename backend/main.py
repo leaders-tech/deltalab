@@ -10,7 +10,7 @@ import logging
 
 from aiohttp import web
 
-from backend.app_keys import AUTH_LIMITER, DB, SETTINGS
+from backend.app_keys import AUTH_LIMITER, DB, REPORT_LIMITER, SETTINGS
 from backend.auth.rate_limit import RateLimiter
 from backend.auth.routes import setup_auth_routes
 from backend.config import Settings, load_settings, validate_settings
@@ -21,6 +21,7 @@ from backend.http.middleware import cors_middleware, error_middleware, request_l
 from backend.http.routes import setup_api_routes
 from backend.logging_config import configure_logging
 from backend.projects.routes import setup_project_routes
+from backend.reports.routes import setup_report_routes
 
 LOGGER = logging.getLogger("backend.app")
 
@@ -62,10 +63,13 @@ def create_app(settings: Settings | None = None) -> web.Application:
     app[SETTINGS] = resolved_settings
     # 20 login or sign-up attempts per visitor every 10 minutes.
     app[AUTH_LIMITER] = RateLimiter(limit=20, window_seconds=10 * 60)
+    # 10 problem reports per user every 10 minutes, so nobody can flood the report log.
+    app[REPORT_LIMITER] = RateLimiter(limit=10, window_seconds=10 * 60)
 
     setup_auth_routes(app)
     setup_api_routes(app)
     setup_project_routes(app)
+    setup_report_routes(app)
 
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)

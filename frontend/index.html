@@ -109,6 +109,19 @@ Do not copy this file. The app pages start from app.html.
 </main>
 
 <footer><div class="wrap"><span>© 2026 DeltaLab</span><span>Виртуальная лаборатория физики</span></div></footer>
+<button type="button" class="report-open" id="reportOpen" data-user hidden>Сообщить о проблеме</button>
+<dialog class="report" id="reportDialog" aria-labelledby="reportTitle">
+<form id="reportForm" novalidate>
+<h2 id="reportTitle">Что-то не так?</h2>
+<p class="report-hint">Опишите, что сломалось или неудобно: что вы делали и что увидели. Мы прочитаем каждое сообщение.</p>
+<label for="reportMessage">Сообщение</label>
+<textarea id="reportMessage" name="message" rows="5" maxlength="3000" required placeholder="Например: шар не перетаскивается на телефоне"></textarea>
+<label for="reportContact">Как с вами связаться <span>(необязательно)</span></label>
+<input id="reportContact" name="contact" maxlength="120" autocomplete="off" placeholder="Telegram или почта">
+<p class="report-status" id="reportStatus" role="status" aria-live="polite"></p>
+<div class="report-btns"><button type="button" class="ghost" id="reportClose">Закрыть</button><button type="submit" class="pill" id="reportSubmit">Отправить</button></div>
+</form>
+</dialog>
 <script type="module" src="/src/landing/main.js"></script>
 </body>
 </html>
