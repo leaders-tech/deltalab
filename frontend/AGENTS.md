@@ -45,6 +45,9 @@
 - Register a new page route in `src/app/App.tsx` whenever you add a new page file. Keep the catch-all
   `<Route path="*">` with `NotFoundPage` as the last route.
 - The app icon is `public/icon.svg`.
+- The "Сообщить о проблеме" button is `src/shared/ProblemReport.tsx`. `Layout` in `src/app/App.tsx` adds it to every page
+  with the top menu, and `LabPage` puts the small version in the lab top bar. A new full-screen page without `Layout`
+  must add `<ProblemReport />` itself.
 
 ## Forms
 
@@ -55,7 +58,8 @@
 
 ## How to call the backend
 
-- Import `postJson` from `src/shared/api.ts` and call it with the route path and a plain object.
+- Import `postJson` from `src/shared/api.ts` and call it with the route path and a plain object (or a `FormData` when
+  files are sent; see `src/shared/ProblemReport.tsx`).
 - Never write a raw `fetch` for backend routes — `postJson` handles cookie auth, error wrapping, and one automatic
   `/api/auth/refresh` retry when the short-lived login cookie has expired.
 - If the server is not running or returns an error, `postJson` throws an `ApiError`.

@@ -42,20 +42,21 @@ async function readApiPayload<T>(response: Response): Promise<ApiResponse<T>> {
 }
 
 async function sendPost(path: string, body: unknown): Promise<Response> {
+  // FormData goes as multipart (the browser sets the Content-Type itself); everything else goes as JSON.
+  const isForm = body instanceof FormData;
   try {
     return await fetch(`${apiBasePath}${path}`, {
       method: "POST",
       credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
+      headers: isForm ? undefined : { "Content-Type": "application/json" },
+      body: isForm ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, "network_error", "Нет связи с сервером. Проверьте интернет и попробуйте снова.");
   }
 }
 
+/** POST to the backend and return `data` from the answer. A FormData body is sent as multipart form data (for files). */
 export async function postJson<T>(path: string, body: unknown = {}): Promise<T> {
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   let response = await sendPost(normalizedPath, body);

@@ -90,4 +90,18 @@ describe("App routes", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Нет связи с сервером.");
     expect(screen.getByRole("heading", { name: "Projects list" })).toBeInTheDocument();
   });
+
+  it("shows the problem report button on every page with the top menu, but not to guests", () => {
+    const { unmount } = renderApp("/projects", userValue);
+    expect(screen.getByRole("button", { name: "Сообщить о проблеме" })).toBeInTheDocument();
+    unmount();
+    const admin = renderApp("/admin", { ...userValue, is_admin: true });
+    expect(screen.getByRole("button", { name: "Сообщить о проблеме" })).toBeInTheDocument();
+    admin.unmount();
+    const missing = renderApp("/no-such-page", userValue);
+    expect(screen.getByRole("button", { name: "Сообщить о проблеме" })).toBeInTheDocument();
+    missing.unmount();
+    renderApp("/login", null);
+    expect(screen.queryByRole("button", { name: "Сообщить о проблеме" })).not.toBeInTheDocument();
+  });
 });

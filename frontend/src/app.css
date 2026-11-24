@@ -862,6 +862,12 @@ input[type="range"]:disabled {
   color: #fff;
 }
 
+.save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .save-dot {
   width: 8px;
   height: 8px;
@@ -1616,6 +1622,11 @@ dl.kv dd {
   .topnav .user-chip {
     display: none;
   }
+
+  /* Keep only the coloured dot of the save status, so the report button fits next to it. */
+  .save-status > span:last-child {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1726,4 +1737,154 @@ dl.kv dd {
 .admin-roles-note {
   margin: 0 0 16px;
   color: var(--gray);
+}
+
+/* ---------- problem report button and form (src/shared/ProblemReport.tsx) ---------- */
+.report-open {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 50;
+  padding: 10px 16px;
+  border: 1px solid var(--hair);
+  border-radius: 980px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--ink);
+  font-size: 14px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+}
+
+.report-open:hover {
+  border-color: var(--ink);
+}
+
+.report-short {
+  display: none;
+}
+
+.modal.report-modal {
+  width: min(480px, 100%);
+}
+
+.report-hint {
+  margin: 8px 0 18px;
+  color: var(--gray);
+  font-size: 15px;
+}
+
+.report-modal em {
+  font-style: normal;
+  font-weight: 400;
+}
+
+.report-attach-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 14px;
+  color: var(--gray);
+  font-size: 13px;
+}
+
+.report-attach {
+  flex: none;
+  position: relative;
+  cursor: pointer;
+}
+
+/* The real file input is hidden; show keyboard focus on the visible button instead. */
+.report-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.report-attach:has(.report-file-input:focus-visible) {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.report-picked {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-picked li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--canvas);
+  font-size: 14px;
+}
+
+.report-picked li + li {
+  margin-top: 6px;
+}
+
+.report-picked span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.report-picked button {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.report-picked button:hover {
+  background: var(--wash);
+}
+
+.report-status {
+  min-height: 20px;
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+
+.report-status[data-kind="error"] {
+  color: var(--bad);
+}
+
+.report-status[data-kind="ok"] {
+  color: var(--good);
+}
+
+.report-btns {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+@media (max-width: 760px) {
+  .report-open {
+    right: 12px;
+    bottom: 12px;
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+  .report-attach-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .report-inline .report-long {
+    display: none;
+  }
+  .report-inline .report-short {
+    display: inline;
+  }
 }

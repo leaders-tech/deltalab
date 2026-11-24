@@ -1,5 +1,6 @@
 /*
-This file checks the problem report flow: a logged-in user sends a report with a file from the landing page and the admin sees both.
+This file checks the problem report flow: a logged-in user sends a report with a file from the landing page and the admin sees both,
+and the same button works on the app pages and inside the lab.
 Edit this file when the report button, the report form, or the admin report log changes.
 Copy a test pattern here when you add another flow where a user writes something and the admin reads it.
 */
@@ -68,4 +69,52 @@ test("a user sends a report and the admin sees it in the log", async ({ page }) 
   await expect(page.getByRole("listitem").filter({ hasText: text })).toHaveCount(0);
   await page.getByRole("button", { name: "Исправленные" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: text })).toBeVisible();
+});
+
+test("the report button works on the app pages and inside the lab", async ({ page }) => {
+  const username = `rpa${Date.now() % 1_000_000}${Math.floor(Math.random() * 100)}`;
+
+  await page.goto("/register");
+  await page.getByLabel("Логин").fill(username);
+  await page.getByLabel("Пароль", { exact: true }).fill("pendulum-2026");
+  await page.getByLabel("Пароль ещё раз").fill("pendulum-2026");
+  await page.getByRole("button", { name: "Создать аккаунт" }).click();
+  await expect(page.getByRole("heading", { name: "Мои проекты" })).toBeVisible();
+
+  // From the project list, with a picture.
+  await page.getByRole("button", { name: "Сообщить о проблеме" }).click();
+  let dialog = page.getByRole("dialog", { name: "Что-то не так?" });
+  await dialog.getByLabel("Сообщение").fill(`Список проектов ${username}`);
+  await dialog.getByLabel("Прикрепить файлы").setInputFiles({ name: "list.png", mimeType: "image/png", buffer: PIXEL });
+  await expect(dialog.getByRole("list", { name: "Прикреплённые файлы" }).getByRole("listitem")).toHaveCount(1);
+  await dialog.getByRole("button", { name: "Отправить" }).click();
+  await expect(dialog.getByText("Спасибо! Мы получили сообщение и посмотрим.")).toBeVisible();
+  await expect(dialog).toBeHidden();
+
+  // Inside the lab the button sits in the top bar.
+  await page.getByRole("button", { name: "Создать новый проект" }).first().click();
+  await page.getByLabel("Название проекта").fill("Маятник для репорта");
+  await page.getByRole("button", { name: "Создать", exact: true }).click();
+  await expect(page).toHaveURL(/\/projects\/\d+$/);
+  const labUrl = page.url();
+  await page.getByRole("banner").getByRole("button", { name: "Сообщить о проблеме" }).click();
+  dialog = page.getByRole("dialog", { name: "Что-то не так?" });
+  await expect(dialog).toBeInViewport();
+  await dialog.getByLabel("Сообщение").fill(`В лаборатории ${username}`);
+  await dialog.getByRole("button", { name: "Отправить" }).click();
+  await expect(dialog.getByText("Спасибо! Мы получили сообщение и посмотрим.")).toBeVisible();
+
+  await page.goto("/projects");
+  await page.getByRole("button", { name: "Выйти" }).click();
+  await page.goto("/login");
+  await page.getByLabel("Логин").fill("admin");
+  await page.getByLabel("Пароль").fill("admin");
+  await page.getByRole("button", { name: "Войти" }).click();
+  await page.getByRole("link", { name: "Репорты" }).click();
+  const fromList = page.getByRole("listitem").filter({ hasText: `Список проектов ${username}` });
+  await expect(fromList).toBeVisible();
+  await expect(fromList.getByRole("img", { name: "list.png" })).toBeVisible();
+  const fromLab = page.getByRole("listitem").filter({ hasText: `В лаборатории ${username}` });
+  await expect(fromLab).toBeVisible();
+  await expect(fromLab.getByText(labUrl)).toBeVisible();
 });

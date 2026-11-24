@@ -1,6 +1,6 @@
 /*
 This file tests the shared browser API helper and its path-based request contract.
-Edit this file when API base paths or websocket URL rules change.
+Edit this file when API base paths, the session refresh, or how bodies are sent change.
 Copy this file when you add tests for another small shared browser helper.
 */
 
@@ -100,5 +100,28 @@ describe("shared api helper", () => {
     const { postJson } = await import("./api");
     await expect(postJson("/projects/list")).rejects.toMatchObject({ status: 401, message: "Login is required." });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends FormData as multipart without a JSON header and repeats it after a refresh", async () => {
+    const jsonResponse = (status: number, payload: unknown) =>
+      new Response(JSON.stringify(payload), { status, headers: { "Content-Type": "application/json" } });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(401, { ok: false, error: { code: "not_authenticated", message: "Login is required." } }))
+      .mockResolvedValueOnce(jsonResponse(200, { ok: true, data: { user: { id: 1 } } }))
+      .mockResolvedValueOnce(jsonResponse(200, { ok: true, data: { id: 7, files: 0 } }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const form = new FormData();
+    form.append("message", "Шар не тянется");
+    const { postJson } = await import("./api");
+    await expect(postJson("/reports/create", form)).resolves.toEqual({ id: 7, files: 0 });
+    const [firstUrl, firstInit] = fetchMock.mock.calls[0];
+    const [lastUrl, lastInit] = fetchMock.mock.calls[2];
+    expect(firstUrl).toBe("/api/reports/create");
+    expect(lastUrl).toBe("/api/reports/create");
+    expect(firstInit.body).toBe(form);
+    expect(lastInit.body).toBe(form);
+    expect(firstInit.headers).toBeUndefined();
   });
 });

@@ -1,5 +1,6 @@
 /*
 This file builds the app routes: sign-up, login, the project list, the lab, the admin page, and the admin report log.
+Every page with the top menu also gets the "Сообщить о проблеме" button (the lab puts it in its own top bar).
 The landing page at "/" is a separate plain HTML page (index.html + src/landing), not part of this React app.
 Edit this file when top-level pages, navigation, or auth guard behavior changes.
 Copy the route pattern here when you add another top-level page.
@@ -15,6 +16,7 @@ import { AdminPage } from "../pages/AdminPage";
 import { ReportsPage } from "../pages/ReportsPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { Logo } from "../shared/icons";
+import { ProblemReport } from "../shared/ProblemReport";
 
 // The lab brings three.js (about 0.5 MB), so it is loaded only when a project is opened.
 const LabPage = lazy(() => import("../pages/LabPage").then((module) => ({ default: module.LabPage })));
@@ -75,6 +77,7 @@ function Layout({ children }: { children: React.ReactNode }) {
         </p>
       ) : null}
       {children}
+      <ProblemReport />
     </>
   );
 }

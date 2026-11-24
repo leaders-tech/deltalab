@@ -2,13 +2,12 @@
 This file runs the "Сообщить о проблеме" button on the landing page: it opens the form, collects attached files
 (chosen with the button or pasted as a screenshot), and sends the report to the backend as multipart form data.
 Only logged-in users see the button (main.js shows every [data-user] element after login). The admin reads reports at /admin/reports.
-Edit this file when the report form on the landing page changes. Keep the limits in sync with backend/reports/files.py.
-Do not copy this file. React pages send requests with postJson from src/shared/api.ts instead.
+Edit this file when the report form on the landing page changes. The file limits live in src/shared/reportFiles.ts.
+The React app has the same form in src/shared/ProblemReport.tsx; keep the two forms alike.
+Do not copy this file. React pages send requests (also with files) through postJson from src/shared/api.ts instead.
 */
 
-const MAX_FILES = 5;
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
-const MAX_TOTAL_BYTES = 10 * 1024 * 1024;
+import { addFiles, MIN_MESSAGE_LENGTH, namePastedFiles, sizeText } from "../shared/reportFiles";
 
 const dialog = document.getElementById("reportDialog");
 const form = document.getElementById("reportForm");
@@ -23,11 +22,6 @@ let files = [];
 function setStatus(text, kind) {
   status.textContent = text;
   status.dataset.kind = kind || "";
-}
-
-function sizeText(bytes) {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} КБ`;
-  return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} МБ`;
 }
 
 function renderFiles() {
@@ -50,21 +44,10 @@ function renderFiles() {
   );
 }
 
-/** Add files if they fit the limits. Returns the error text, or '' when everything was added. */
-function addFiles(newFiles) {
-  for (const file of newFiles) {
-    if (files.length >= MAX_FILES) return `Можно прикрепить не больше ${MAX_FILES} файлов.`;
-    if (file.size > MAX_FILE_BYTES) return `Файл «${file.name}» больше 5 МБ.`;
-    const total = files.reduce((sum, f) => sum + f.size, 0) + file.size;
-    if (total > MAX_TOTAL_BYTES) return "Файлы вместе больше 10 МБ.";
-    files.push(file);
-  }
-  return "";
-}
-
 function pick(newFiles) {
-  const error = addFiles(newFiles);
-  setStatus(error, error ? "error" : "");
+  const result = addFiles(files, newFiles);
+  files = result.files;
+  setStatus(result.error, result.error ? "error" : "");
   renderFiles();
 }
 
@@ -78,12 +61,7 @@ message.addEventListener("paste", (e) => {
   const pasted = [...(e.clipboardData?.files || [])];
   if (!pasted.length) return;
   e.preventDefault();
-  const stamp = new Date().toTimeString().slice(0, 8).replaceAll(":", "-");
-  pick(
-    pasted.map(
-      (file, i) => new File([file], file.name && file.name !== "image.png" ? file.name : `скриншот-${stamp}${i ? `-${i + 1}` : ""}.png`, { type: file.type }),
-    ),
-  );
+  pick(namePastedFiles(pasted));
 });
 
 function buildForm() {
@@ -126,7 +104,7 @@ dialog.addEventListener("click", (e) => {
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
-  if (message.value.trim().length < 5) {
+  if (message.value.trim().length < MIN_MESSAGE_LENGTH) {
     setStatus("Опишите проблему хотя бы парой слов.", "error");
     return;
   }
