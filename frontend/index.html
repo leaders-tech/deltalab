@@ -118,6 +118,9 @@ Do not copy this file. The app pages start from app.html.
 <textarea id="reportMessage" name="message" rows="5" maxlength="3000" required placeholder="Например: шар не перетаскивается на телефоне"></textarea>
 <label for="reportContact">Как с вами связаться <span>(необязательно)</span></label>
 <input id="reportContact" name="contact" maxlength="120" autocomplete="off" placeholder="Telegram или почта">
+<div class="report-attach-row"><label class="report-attach" for="reportFiles">Прикрепить файлы</label><span>Скриншоты, видео, PDF, текст. До 5 файлов, каждый до 5 МБ. Скриншот можно вставить прямо в сообщение.</span></div>
+<input class="report-file-input" id="reportFiles" type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,video/mp4,video/webm,video/quicktime,.txt,.log,.json,.csv">
+<ul class="report-files" id="reportFileList" aria-label="Прикреплённые файлы"></ul>
 <p class="report-status" id="reportStatus" role="status" aria-live="polite"></p>
 <div class="report-btns"><button type="button" class="ghost" id="reportClose">Закрыть</button><button type="submit" class="pill" id="reportSubmit">Отправить</button></div>
 </form>

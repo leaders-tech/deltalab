@@ -18,7 +18,9 @@ template; the template parts that remain are listed below.
   - Problem reports: logged-in users send them with the "Сообщить о проблеме" button on the landing page
     (`frontend/src/landing/report.js`); the admin reads, marks, and copies them at `/admin/reports`
     (`frontend/src/pages/ReportsPage.tsx`). Backend: `backend/reports/routes.py`, `backend/db/reports.py`,
-    `backend/migrations/004_create_reports.py`. Guests cannot send reports (401).
+    `backend/migrations/004_create_reports.py`. Guests cannot send reports (401). A report can carry up to 5 files
+    (pictures, PDF, video, text; type checked by the first bytes in `backend/reports/files.py`), stored as BLOBs in
+    `report_files` (migration `005_create_report_files.py`) and served to the admin by `GET /api/admin/reports/files/<id>`.
   - Backend: sign-up and the login rate limit (`backend/auth/routes.py`, `backend/auth/rate_limit.py`), projects
     (`backend/projects/routes.py`, `backend/db/projects.py`, `backend/migrations/003_create_projects.py`).
 - Remaining template (kept on purpose, reworked where needed): cookie login with refresh sessions, the `admin` account

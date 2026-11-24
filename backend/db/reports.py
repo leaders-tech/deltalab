@@ -1,7 +1,7 @@
-"""Store and load problem reports that visitors send from the site.
+"""Store and load problem reports that users send from the site, and the files attached to them.
 
-Edit this file when the reports table or report queries change.
-Copy this file as a starting point when you add queries for another table.
+Edit this file when the reports or report_files tables or their queries change.
+Copy this file as a starting point when you add queries for another table, or another table with attached files.
 """
 
 from __future__ import annotations
@@ -13,6 +13,8 @@ import aiosqlite
 from backend.db.connection import utc_now_text
 
 COLUMNS = "id, user_id, username, message, contact, page, user_agent, status, created_at"
+# List queries never select `data`: the bytes are loaded only when one file is opened.
+FILE_COLUMNS = "id, report_id, filename, content_type, size"
 
 
 async def create_report(
@@ -23,29 +25,69 @@ async def create_report(
     contact: str,
     page: str,
     user_agent: str,
+    files: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    cursor = await db.execute(
-        f"""
-        INSERT INTO reports (user_id, username, message, contact, page, user_agent, status, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, 'new', ?)
-        RETURNING {COLUMNS}
-        """,
-        (user_id, username, message, contact, page, user_agent, utc_now_text()),
-    )
-    row = await cursor.fetchone()
-    await db.commit()
-    assert row is not None
-    return dict(row)
+    """Save a report and its files in one transaction. Each file is {"filename", "content_type", "data"}."""
+    now = utc_now_text()
+    try:
+        cursor = await db.execute(
+            f"""
+            INSERT INTO reports (user_id, username, message, contact, page, user_agent, status, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, 'new', ?)
+            RETURNING {COLUMNS}
+            """,
+            (user_id, username, message, contact, page, user_agent, now),
+        )
+        row = await cursor.fetchone()
+        assert row is not None
+        report = dict(row)
+        for file in files or []:
+            await db.execute(
+                """
+                INSERT INTO report_files (report_id, filename, content_type, size, data, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (report["id"], file["filename"], file["content_type"], len(file["data"]), file["data"], now),
+            )
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
+    return report
 
 
 async def list_reports(db: aiosqlite.Connection, status: str | None = None) -> list[dict[str, Any]]:
-    """Newest reports first. Pass status='new' or 'done' to see only one kind."""
+    """Newest reports first, each with a `files` list (no bytes). Pass status='new' or 'done' to see only one kind."""
     if status is None:
         cursor = await db.execute(f"SELECT {COLUMNS} FROM reports ORDER BY id DESC")
     else:
         cursor = await db.execute(f"SELECT {COLUMNS} FROM reports WHERE status = ? ORDER BY id DESC", (status,))
-    rows = await cursor.fetchall()
-    return [dict(row) for row in rows]
+    reports = [dict(row) for row in await cursor.fetchall()]
+    by_id = {report["id"]: report for report in reports}
+    for report in reports:
+        report["files"] = []
+    if reports:
+        marks = ",".join("?" * len(by_id))
+        cursor = await db.execute(
+            f"SELECT {FILE_COLUMNS} FROM report_files WHERE report_id IN ({marks}) ORDER BY id",
+            tuple(by_id),
+        )
+        for row in await cursor.fetchall():
+            file = dict(row)
+            by_id[file.pop("report_id")]["files"].append(file)
+    return reports
+
+
+async def get_report_file(db: aiosqlite.Connection, file_id: int) -> dict[str, Any] | None:
+    cursor = await db.execute("SELECT id, filename, content_type, size, data FROM report_files WHERE id = ?", (file_id,))
+    row = await cursor.fetchone()
+    return dict(row) if row else None
+
+
+async def total_report_file_bytes(db: aiosqlite.Connection) -> int:
+    cursor = await db.execute("SELECT COALESCE(SUM(size), 0) FROM report_files")
+    row = await cursor.fetchone()
+    return int(row[0]) if row else 0
 
 
 async def set_report_status(db: aiosqlite.Connection, report_id: int, status: str) -> bool:
@@ -55,6 +97,7 @@ async def set_report_status(db: aiosqlite.Connection, report_id: int, status: st
 
 
 async def delete_report(db: aiosqlite.Connection, report_id: int) -> bool:
+    """Delete a report. Its files go with it (ON DELETE CASCADE)."""
     cursor = await db.execute("DELETE FROM reports WHERE id = ?", (report_id,))
     await db.commit()
     return cursor.rowcount > 0

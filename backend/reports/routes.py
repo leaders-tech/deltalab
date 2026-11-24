@@ -1,4 +1,5 @@
-"""Handle problem reports: a logged-in user sends one from the site, the admin reads the log and marks reports as fixed.
+"""Handle problem reports: a logged-in user sends one (with optional files) from the site,
+the admin reads the log, opens the files, and marks reports as fixed.
 
 Edit this file when report fields, limits, or the admin report actions change.
 Copy the route pattern here when you add another endpoint group where users write and the admin reads.
@@ -7,30 +8,34 @@ Copy the route pattern here when you add another endpoint group where users writ
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import quote
 
-from aiohttp import web
+from aiohttp import BodyPartReader, web
 
 from backend.app_keys import DB, REPORT_LIMITER
 from backend.auth.access import require_admin, require_user
-from backend.db.reports import create_report, delete_report, list_reports, set_report_status
+from backend.db.reports import create_report, delete_report, get_report_file, list_reports, set_report_status, total_report_file_bytes
 from backend.http.json_api import AppError, ok, read_json
 from backend.http.middleware import require_allowed_origin
+from backend.reports.files import (
+    INLINE_TYPES,
+    MAX_FILE_BYTES,
+    MAX_FILES,
+    MAX_STORED_BYTES,
+    MAX_TOTAL_BYTES,
+    clean_filename,
+    detect_content_type,
+    size_text,
+)
 
 MIN_MESSAGE_LENGTH = 5
 MAX_MESSAGE_LENGTH = 3000
 MAX_CONTACT_LENGTH = 120
 MAX_PAGE_LENGTH = 500
 MAX_USER_AGENT_LENGTH = 300
+MAX_TEXT_FIELD_BYTES = 16 * 1024
 STATUSES = {"new", "done"}
-
-
-def read_text(payload: dict[str, Any], key: str, limit: int) -> str:
-    raw = payload.get(key, "")
-    if raw is None:
-        return ""
-    if not isinstance(raw, str):
-        raise AppError(400, "bad_request", "Поля репорта должны быть текстом.")
-    return raw.strip()[:limit]
+TEXT_FIELDS = {"message", "contact", "page"}
 
 
 def read_report_id(payload: dict[str, Any]) -> int:
@@ -40,29 +45,84 @@ def read_report_id(payload: dict[str, Any]) -> int:
     return report_id
 
 
+async def read_part(part: BodyPartReader, limit: int, too_big: str) -> bytes:
+    """Read one form part in chunks and stop as soon as it grows past `limit`."""
+    data = bytearray()
+    while chunk := await part.read_chunk():
+        data.extend(chunk)
+        if len(data) > limit:
+            raise AppError(413, "too_large", too_big)
+    return bytes(data)
+
+
+async def read_report_form(request: web.Request) -> tuple[dict[str, str], list[dict[str, Any]]]:
+    """Read the multipart form: text fields and up to MAX_FILES files named "files"."""
+    if request.content_type != "multipart/form-data":
+        raise AppError(400, "bad_request", "Ожидалась форма с полями репорта.")
+    if request.content_length is not None and request.content_length > MAX_TOTAL_BYTES + MAX_TEXT_FIELD_BYTES * 4:
+        raise AppError(413, "too_large", f"Файлы вместе больше {size_text(MAX_TOTAL_BYTES)}.")
+    fields: dict[str, str] = {}
+    files: list[dict[str, Any]] = []
+    total = 0
+    reader = await request.multipart()
+    while (part := await reader.next()) is not None:
+        if not isinstance(part, BodyPartReader):
+            raise AppError(400, "bad_request", "Некорректная форма.")
+        if part.name == "files" and part.filename is not None:
+            if len(files) >= MAX_FILES:
+                raise AppError(400, "too_many_files", f"Можно прикрепить не больше {MAX_FILES} файлов.")
+            data = await read_part(part, MAX_FILE_BYTES, f"Файл больше {size_text(MAX_FILE_BYTES)}.")
+            if not data:
+                continue
+            total += len(data)
+            if total > MAX_TOTAL_BYTES:
+                raise AppError(413, "too_large", f"Файлы вместе больше {size_text(MAX_TOTAL_BYTES)}.")
+            filename = clean_filename(part.filename, len(files) + 1)
+            content_type = detect_content_type(data)
+            if content_type is None:
+                raise AppError(
+                    400,
+                    "bad_file_type",
+                    f"Файл «{filename}» нельзя прикрепить. Можно картинки, PDF, видео (MP4, WebM, MOV) и текстовые файлы.",
+                )
+            files.append({"filename": filename, "content_type": content_type, "data": data})
+        elif part.name in TEXT_FIELDS:
+            raw = await read_part(part, MAX_TEXT_FIELD_BYTES, "Сообщение слишком длинное.")
+            try:
+                fields[part.name] = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                raise AppError(400, "bad_request", "Поля репорта должны быть текстом.") from None
+        else:
+            await part.release()
+    return fields, files
+
+
 async def reports_create(request: web.Request) -> web.Response:
     require_allowed_origin(request)
     # Only registered users may send reports, so every report has an author and the log is hard to spam.
     user = require_user(request)
-    payload = await read_json(request)
-    message = payload.get("message")
-    if not isinstance(message, str) or len(message.strip()) < MIN_MESSAGE_LENGTH:
+    fields, files = await read_report_form(request)
+    message = fields.get("message", "").strip()
+    if len(message) < MIN_MESSAGE_LENGTH:
         raise AppError(400, "bad_request", "Опишите проблему хотя бы парой слов.")
-    message = message.strip()
     if len(message) > MAX_MESSAGE_LENGTH:
         raise AppError(400, "bad_request", f"Сообщение длиннее {MAX_MESSAGE_LENGTH} символов.")
+    db = request.app[DB]
+    if files and await total_report_file_bytes(db) + sum(len(file["data"]) for file in files) > MAX_STORED_BYTES:
+        raise AppError(400, "storage_full", "Место для файлов закончилось. Отправьте сообщение без файлов.")
     if not request.app[REPORT_LIMITER].hit(f"report:{user['id']}"):
         raise AppError(429, "too_many_attempts", "Слишком много сообщений. Подождите несколько минут и попробуйте снова.")
     report = await create_report(
-        request.app[DB],
+        db,
         user["id"],
         user["username"],
         message,
-        read_text(payload, "contact", MAX_CONTACT_LENGTH),
-        read_text(payload, "page", MAX_PAGE_LENGTH),
+        fields.get("contact", "").strip()[:MAX_CONTACT_LENGTH],
+        fields.get("page", "").strip()[:MAX_PAGE_LENGTH],
         request.headers.get("User-Agent", "")[:MAX_USER_AGENT_LENGTH],
+        files,
     )
-    return ok({"id": report["id"]})
+    return ok({"id": report["id"], "files": len(files)})
 
 
 async def admin_reports_list(request: web.Request) -> web.Response:
@@ -72,6 +132,31 @@ async def admin_reports_list(request: web.Request) -> web.Response:
     if status is not None and status not in STATUSES:
         raise AppError(400, "bad_request", "Неизвестный статус.")
     return ok({"reports": await list_reports(request.app[DB], status)})
+
+
+async def admin_report_file(request: web.Request) -> web.StreamResponse:
+    """GET /api/admin/reports/files/<id>: the bytes of one attached file, so <img src> and links work."""
+    require_admin(request)
+    try:
+        file_id = int(request.match_info["file_id"])
+    except ValueError:
+        raise AppError(404, "not_found", "Файл не найден.") from None
+    file = await get_report_file(request.app[DB], file_id)
+    if file is None:
+        raise AppError(404, "not_found", "Файл не найден.")
+    disposition = "inline" if file["content_type"] in INLINE_TYPES else "attachment"
+    content_type = file["content_type"] + ("; charset=utf-8" if file["content_type"] == "text/plain" else "")
+    return web.Response(
+        body=file["data"],
+        headers={
+            "Content-Type": content_type,
+            "Content-Disposition": f"{disposition}; filename*=UTF-8''{quote(file['filename'])}",
+            "X-Content-Type-Options": "nosniff",
+            # Even if a file is opened directly, it cannot run scripts on our site.
+            "Content-Security-Policy": "sandbox",
+            "Cache-Control": "private, max-age=3600",
+        },
+    )
 
 
 async def admin_reports_status(request: web.Request) -> web.Response:
@@ -100,5 +185,6 @@ async def admin_reports_delete(request: web.Request) -> web.Response:
 def setup_report_routes(app: web.Application) -> None:
     app.router.add_post("/api/reports/create", reports_create)
     app.router.add_post("/api/admin/reports/list", admin_reports_list)
+    app.router.add_get("/api/admin/reports/files/{file_id}", admin_report_file)
     app.router.add_post("/api/admin/reports/status", admin_reports_status)
     app.router.add_post("/api/admin/reports/delete", admin_reports_delete)

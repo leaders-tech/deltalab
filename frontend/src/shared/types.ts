@@ -44,6 +44,14 @@ export type ApiResponse<T> = ApiOk<T> | ApiFail;
 
 export type ReportStatus = "new" | "done";
 
+/** A file attached to a problem report. The bytes are loaded from /api/admin/reports/files/<id>. */
+export type ReportFile = {
+  id: number;
+  filename: string;
+  content_type: string;
+  size: number;
+};
+
 /** One problem report from the landing page, as the admin sees it. */
 export type Report = {
   id: number;
@@ -55,4 +63,5 @@ export type Report = {
   user_agent: string;
   status: ReportStatus;
   created_at: string;
+  files: ReportFile[];
 };

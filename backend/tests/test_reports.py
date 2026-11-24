@@ -1,19 +1,41 @@
-"""Test problem reports: only logged-in users send them, only the admin reads, marks, and deletes them.
+"""Test problem reports: only logged-in users send them (with optional files), only the admin reads, opens files,
+marks, and deletes them.
 
-Edit this file when report endpoints or report limits change.
-Copy a test pattern here when you add another endpoint where users write and the admin reads.
+Edit this file when report endpoints, attachment rules, or report limits change.
+Copy a test pattern here when you add another endpoint where users write and the admin reads, or another file upload.
 """
 
 from __future__ import annotations
 
+import aiohttp
 import pytest
 
+from backend.reports.files import MAX_FILE_BYTES, clean_filename, detect_content_type
 from backend.tests.conftest import login
 
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+PDF = b"%PDF-1.7\n%test\n"
 
-async def send(client, headers, **body):
-    response = await client.post("/api/reports/create", json={"message": "Маятник не качается", **body}, headers=headers)
+
+def form(message: str | None = "Маятник не качается", files: list[tuple[str, bytes]] = (), **fields: str) -> aiohttp.FormData:
+    # Like a browser: always multipart (even without files) and file names sent as they are.
+    data = aiohttp.FormData(quote_fields=False, default_to_multipart=True)
+    if message is not None:
+        data.add_field("message", message)
+    for key, value in fields.items():
+        data.add_field(key, value)
+    for filename, content in files:
+        data.add_field("files", content, filename=filename, content_type="application/octet-stream")
+    return data
+
+
+async def send(client, headers, **kwargs):
+    response = await client.post("/api/reports/create", data=form(**kwargs), headers=headers)
     return response, await response.json()
+
+
+async def list_all(client, headers, **body):
+    return (await (await client.post("/api/admin/reports/list", json=body, headers=headers)).json())["data"]["reports"]
 
 
 @pytest.fixture
@@ -43,15 +65,22 @@ async def test_guest_cannot_send_report(client, auth_headers, db) -> None:
 async def test_user_sends_report(student, auth_headers, db) -> None:
     response, payload = await send(student, auth_headers, contact=" @tg_user ", page="https://site/#lab")
     assert response.status == 200
+    assert payload["data"]["files"] == 0
     cursor = await db.execute("SELECT username, message, contact, page, status FROM reports WHERE id = ?", (payload["data"]["id"],))
     row = await cursor.fetchone()
     assert tuple(row) == ("student", "Маятник не качается", "@tg_user", "https://site/#lab", "new")
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("message", ["", "   ", "ой", None, 42, "x" * 3001])
+async def test_json_body_is_rejected(student, auth_headers) -> None:
+    response = await student.post("/api/reports/create", json={"message": "Маятник не качается"}, headers=auth_headers)
+    assert response.status == 400
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("message", [None, "", "   ", "ой", "x" * 3001])
 async def test_bad_message_is_rejected(student, auth_headers, message) -> None:
-    response = await student.post("/api/reports/create", json={"message": message}, headers=auth_headers)
+    response, _ = await send(student, auth_headers, message=message)
     assert response.status == 400
 
 
@@ -72,6 +101,95 @@ async def test_reports_are_rate_limited(student, auth_headers) -> None:
 
 
 @pytest.mark.asyncio
+async def test_user_attaches_files_and_admin_opens_them(client, create_user, auth_headers) -> None:
+    await create_user("student", "student-pass")
+    await create_user("boss", "boss-pass-123", True)
+    await login(client, "student", "student-pass", auth_headers)
+    files = [("../../screen shot.png", PNG), ("отчёт.pdf", PDF), ("log.txt", "ошибка в консоли".encode())]
+    response, payload = await send(client, auth_headers, files=files)
+    assert response.status == 200
+    assert payload["data"]["files"] == 3
+
+    # A student cannot open files, even their own: the log belongs to the admin.
+    attached = await client.get("/api/admin/reports/files/1")
+    assert attached.status == 403
+
+    await login(client, "boss", "boss-pass-123", auth_headers)
+    reports = await list_all(client, auth_headers)
+    listed = reports[0]["files"]
+    assert [(f["filename"], f["content_type"], f["size"]) for f in listed] == [
+        ("screen shot.png", "image/png", len(PNG)),
+        ("отчёт.pdf", "application/pdf", len(PDF)),
+        ("log.txt", "text/plain", len("ошибка в консоли".encode())),
+    ]
+    assert all("data" not in f for f in listed)
+
+    png = await client.get(f"/api/admin/reports/files/{listed[0]['id']}")
+    assert png.status == 200
+    assert png.headers["Content-Type"] == "image/png"
+    assert png.headers["X-Content-Type-Options"] == "nosniff"
+    assert png.headers["Content-Security-Policy"] == "sandbox"
+    assert png.headers["Content-Disposition"].startswith("inline;")
+    assert await png.read() == PNG
+
+    pdf = await client.get(f"/api/admin/reports/files/{listed[1]['id']}")
+    assert "filename*=UTF-8''%D0%BE%D1%82%D1%87%D1%91%D1%82.pdf" in pdf.headers["Content-Disposition"]
+
+    text = await client.get(f"/api/admin/reports/files/{listed[2]['id']}")
+    assert text.headers["Content-Type"] == "text/plain; charset=utf-8"
+
+    missing = await client.get("/api/admin/reports/files/999")
+    assert missing.status == 404
+    not_a_number = await client.get("/api/admin/reports/files/abc")
+    assert not_a_number.status == 404
+
+
+@pytest.mark.asyncio
+async def test_guest_cannot_open_files(client) -> None:
+    response = await client.get("/api/admin/reports/files/1")
+    assert response.status == 401
+
+
+@pytest.mark.asyncio
+async def test_wrong_file_type_is_rejected(student, auth_headers, db) -> None:
+    binary = b"MZ\x90\x00\x03\x00\x00\x00"
+    response, payload = await send(student, auth_headers, files=[("virus.exe", binary)])
+    assert response.status == 400
+    assert payload["error"]["code"] == "bad_file_type"
+    assert "virus.exe" in payload["error"]["message"]
+    cursor = await db.execute("SELECT COUNT(*) FROM reports")
+    assert (await cursor.fetchone())[0] == 0
+
+
+@pytest.mark.asyncio
+async def test_too_big_file_is_rejected(student, auth_headers) -> None:
+    big = PNG + b"\x00" * MAX_FILE_BYTES
+    response, payload = await send(student, auth_headers, files=[("big.png", big)])
+    assert response.status == 413
+    assert payload["error"]["code"] == "too_large"
+
+
+@pytest.mark.asyncio
+async def test_too_many_files_are_rejected(student, auth_headers) -> None:
+    response, payload = await send(student, auth_headers, files=[(f"{i}.png", PNG) for i in range(6)])
+    assert response.status == 400
+    assert payload["error"]["code"] == "too_many_files"
+
+
+@pytest.mark.asyncio
+async def test_storage_limit(student, auth_headers, monkeypatch) -> None:
+    monkeypatch.setattr("backend.reports.routes.MAX_STORED_BYTES", len(PNG) + 1)
+    first, _ = await send(student, auth_headers, files=[("a.png", PNG)])
+    assert first.status == 200
+    second, payload = await send(student, auth_headers, files=[("b.png", PNG)])
+    assert second.status == 400
+    assert payload["error"]["code"] == "storage_full"
+    # A report without files still goes through.
+    third, _ = await send(student, auth_headers)
+    assert third.status == 200
+
+
+@pytest.mark.asyncio
 async def test_only_admin_reads_reports(client, create_user, auth_headers) -> None:
     for path in ["list", "status", "delete"]:
         response = await client.post(f"/api/admin/reports/{path}", json={}, headers=auth_headers)
@@ -84,28 +202,29 @@ async def test_only_admin_reads_reports(client, create_user, auth_headers) -> No
 
 
 @pytest.mark.asyncio
-async def test_admin_lists_marks_and_deletes(admin, auth_headers) -> None:
+async def test_admin_lists_marks_and_deletes(admin, auth_headers, db) -> None:
     _, first = await send(admin, auth_headers, message="Первая проблема")
-    _, second = await send(admin, auth_headers, message="Вторая проблема")
+    _, second = await send(admin, auth_headers, message="Вторая проблема", files=[("a.png", PNG)])
     first_id, second_id = first["data"]["id"], second["data"]["id"]
 
-    listed = await (await admin.post("/api/admin/reports/list", json={}, headers=auth_headers)).json()
-    reports = listed["data"]["reports"]
+    reports = await list_all(admin, auth_headers)
     assert [r["id"] for r in reports] == [second_id, first_id]
     assert reports[0]["username"] == "boss"
     assert reports[0]["status"] == "new"
+    assert len(reports[0]["files"]) == 1
+    assert reports[1]["files"] == []
 
     marked = await admin.post("/api/admin/reports/status", json={"id": first_id, "status": "done"}, headers=auth_headers)
     assert marked.status == 200
-    new_only = await (await admin.post("/api/admin/reports/list", json={"status": "new"}, headers=auth_headers)).json()
-    assert [r["id"] for r in new_only["data"]["reports"]] == [second_id]
-    done_only = await (await admin.post("/api/admin/reports/list", json={"status": "done"}, headers=auth_headers)).json()
-    assert [r["id"] for r in done_only["data"]["reports"]] == [first_id]
+    assert [r["id"] for r in await list_all(admin, auth_headers, status="new")] == [second_id]
+    assert [r["id"] for r in await list_all(admin, auth_headers, status="done")] == [first_id]
 
     deleted = await admin.post("/api/admin/reports/delete", json={"id": second_id}, headers=auth_headers)
     assert deleted.status == 200
-    everything = await (await admin.post("/api/admin/reports/list", json={}, headers=auth_headers)).json()
-    assert [r["id"] for r in everything["data"]["reports"]] == [first_id]
+    assert [r["id"] for r in await list_all(admin, auth_headers)] == [first_id]
+    # The files of a deleted report are deleted too.
+    cursor = await db.execute("SELECT COUNT(*) FROM report_files")
+    assert (await cursor.fetchone())[0] == 0
 
 
 @pytest.mark.asyncio
@@ -118,3 +237,32 @@ async def test_admin_actions_check_input(admin, auth_headers) -> None:
     assert wrong.status == 400
     gone = await admin.post("/api/admin/reports/delete", json={"id": 999}, headers=auth_headers)
     assert gone.status == 404
+
+
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [
+        (PNG, "image/png"),
+        (b"\xff\xd8\xff\xe0rest", "image/jpeg"),
+        (b"GIF89a....", "image/gif"),
+        (b"RIFF\x00\x00\x00\x00WEBPVP8 ", "image/webp"),
+        (PDF, "application/pdf"),
+        (b"\x00\x00\x00\x18ftypmp42", "video/mp4"),
+        (b"\x00\x00\x00\x14ftypqt  ", "video/quicktime"),
+        (b"\x1a\x45\xdf\xa3\x01", "video/webm"),
+        ("просто текст".encode(), "text/plain"),
+        (b"MZ\x90\x00", None),
+        (b"\xff\xfe\x00bad", None),
+    ],
+)
+def test_detect_content_type(data, expected) -> None:
+    assert detect_content_type(data) == expected
+
+
+def test_clean_filename() -> None:
+    assert clean_filename("C:\\Users\\me\\shot.png", 1) == "shot.png"
+    assert clean_filename("../../etc/passwd", 1) == "passwd"
+    assert clean_filename("bad\x00\nname.txt", 1) == "badname.txt"
+    assert clean_filename("", 3) == "file-3"
+    long_name = clean_filename("a" * 300 + ".png", 1)
+    assert len(long_name) == 120 and long_name.endswith(".png")

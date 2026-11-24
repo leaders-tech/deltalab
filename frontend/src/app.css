@@ -1685,3 +1685,39 @@ dl.kv dd {
   display: flex;
   gap: 8px;
 }
+.report-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.report-files a {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 220px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--link);
+  font-size: 13px;
+  text-decoration: none;
+}
+.report-files a:hover {
+  border-color: var(--hair);
+  background: var(--canvas);
+}
+.report-files img {
+  width: 200px;
+  max-height: 140px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--canvas);
+}
+.report-files span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

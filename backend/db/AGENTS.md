@@ -7,6 +7,8 @@
 - With every database feature request, update the ownership inventory here and in the root and backend `AGENTS.md` files. Say which tables and modules are still examples and which now belong to the user's application.
 - User application: `projects` (`backend/db/projects.py`, migration `003_create_projects.py`). A project keeps its lab
   state as JSON text in `projects.state`; the frontend owns its shape (`frontend/src/lab/state.ts`).
+  `reports` and `report_files` (`backend/db/reports.py`, migrations `004_create_reports.py`, `005_create_report_files.py`):
+  problem reports from logged-in users and their attached files as BLOBs; deleting a report deletes its files.
 - Remaining template: `users` (usernames are `COLLATE NOCASE`), `refresh_sessions`, and their query modules.
 - When no template parts remain, remove all template inventories, wording, and template-only rules here. Keep only instructions for the application database.
 

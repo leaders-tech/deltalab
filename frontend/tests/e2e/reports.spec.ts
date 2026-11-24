@@ -1,10 +1,13 @@
 /*
-This file checks the problem report flow: a logged-in user sends a report from the landing page and the admin sees it.
+This file checks the problem report flow: a logged-in user sends a report with a file from the landing page and the admin sees both.
 Edit this file when the report button, the report form, or the admin report log changes.
 Copy a test pattern here when you add another flow where a user writes something and the admin reads it.
 */
 
 import { expect, test } from "@playwright/test";
+
+// A real 1x1 PNG, so the admin page can show it as a picture.
+const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 
 test("guests do not see the report button", async ({ page }) => {
   await page.goto("/");
@@ -32,6 +35,16 @@ test("a user sends a report and the admin sees it in the log", async ({ page }) 
   await expect(dialog.getByText("Опишите проблему хотя бы парой слов.")).toBeVisible();
   await dialog.getByLabel("Сообщение").fill(text);
   await dialog.getByLabel(/Как с вами связаться/).fill("@tester");
+  await dialog.getByLabel("Прикрепить файлы").setInputFiles([
+    { name: "screen.png", mimeType: "image/png", buffer: PIXEL },
+    { name: "app.exe", mimeType: "application/octet-stream", buffer: Buffer.from("MZ\u0090\u0000") },
+  ]);
+  const attached = dialog.getByRole("list", { name: "Прикреплённые файлы" });
+  await expect(attached.getByRole("listitem")).toHaveCount(2);
+  await dialog.getByRole("button", { name: "Отправить" }).click();
+  await expect(dialog.getByText(/«app\.exe» нельзя прикрепить/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Убрать файл app.exe" }).click();
+  await expect(attached.getByRole("listitem")).toHaveCount(1);
   await dialog.getByRole("button", { name: "Отправить" }).click();
   await expect(dialog.getByText("Спасибо! Мы получили сообщение и посмотрим.")).toBeVisible();
 
@@ -47,6 +60,9 @@ test("a user sends a report and the admin sees it in the log", async ({ page }) 
   await expect(item).toBeVisible();
   await expect(item.getByText(username, { exact: true })).toBeVisible();
   await expect(item.getByText("Контакт: @tester")).toBeVisible();
+  const picture = item.getByRole("img", { name: "screen.png" });
+  await expect(picture).toBeVisible();
+  await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
 
   await item.getByRole("button", { name: "Исправлено" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: text })).toHaveCount(0);

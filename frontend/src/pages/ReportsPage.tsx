@@ -1,13 +1,14 @@
 /*
-This file shows the admin-only report log: problems that logged-in users sent with the "Сообщить о проблеме" button.
-The admin marks reports as fixed and copies the open ones as plain text to hand them to Claude for fixing.
+This file shows the admin-only report log: problems that logged-in users sent with the "Сообщить о проблеме" button,
+with their attached files (pictures are shown as previews). The admin marks reports as fixed and copies the open ones
+as plain text to hand them to Claude for fixing.
 Edit this file when the report log page or the copied text format changes.
 Copy this file as a starting point when you add another admin-only list with actions.
 */
 
 import { useCallback, useEffect, useState } from "react";
-import { postJson } from "../shared/api";
-import type { Report, ReportStatus } from "../shared/types";
+import { apiUrl, postJson } from "../shared/api";
+import type { Report, ReportFile, ReportStatus } from "../shared/types";
 import { formatDate } from "../shared/projects";
 
 type Filter = ReportStatus | "all";
@@ -18,7 +19,22 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "Все" },
 ];
 
-/** Plain text of the reports, ready to paste into a chat with Claude. */
+export function sizeText(bytes: number): string {
+  if (bytes < 1024 * 1024) {
+    return `${Math.max(1, Math.round(bytes / 1024))} КБ`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} МБ`;
+}
+
+export function fileUrl(file: ReportFile): string {
+  return apiUrl(`/admin/reports/files/${file.id}`);
+}
+
+function isPicture(file: ReportFile): boolean {
+  return file.content_type.startsWith("image/");
+}
+
+/** Plain text of the reports, ready to paste into a chat with Claude. Files are listed by name: attach them by hand. */
 export function reportsToText(reports: Report[]): string {
   const blocks = reports.map((report) => {
     const state = report.status === "done" ? "исправлено" : "новый";
@@ -31,6 +47,9 @@ export function reportsToText(reports: Report[]): string {
     }
     if (report.user_agent) {
       lines.push(`Браузер: ${report.user_agent}`);
+    }
+    if (report.files.length > 0) {
+      lines.push(`Файлы (приложу отдельно): ${report.files.map((file) => `${file.filename} (${sizeText(file.size)})`).join(", ")}`);
     }
     lines.push("", report.message);
     return lines.join("\n");
@@ -154,6 +173,20 @@ export function ReportsPage() {
               {report.page ? <span className="report-page">{report.page}</span> : null}
             </div>
             <p className="report-message">{report.message}</p>
+            {report.files.length > 0 ? (
+              <ul className="report-files" aria-label={`Файлы репорта #${report.id}`}>
+                {report.files.map((file) => (
+                  <li key={file.id}>
+                    <a href={fileUrl(file)} target="_blank" rel="noreferrer" title={file.filename}>
+                      {isPicture(file) ? <img src={fileUrl(file)} alt={file.filename} loading="lazy" /> : null}
+                      <span>
+                        {file.filename} · {sizeText(file.size)}
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             <div className="report-actions">
               {report.status === "new" ? (
                 <button className="btn sm" type="button" onClick={() => void setStatus(report, "done")}>

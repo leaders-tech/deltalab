@@ -1,5 +1,5 @@
 /*
-This file tests the admin report log: loading, filters, marking as fixed, deleting, and the text copied for Claude.
+This file tests the admin report log: loading, filters, attached files, marking as fixed, deleting, and the text copied for Claude.
 Edit this file when the report log page changes.
 Copy a test pattern here when you add another admin page with a list and actions.
 */
@@ -9,10 +9,13 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Report } from "../shared/types";
-import { ReportsPage, reportsToText } from "./ReportsPage";
+import { ReportsPage, reportsToText, sizeText } from "./ReportsPage";
 
 const postJson = vi.fn();
-vi.mock("../shared/api", () => ({ postJson: (...args: unknown[]) => postJson(...args) }));
+vi.mock("../shared/api", () => ({
+  postJson: (...args: unknown[]) => postJson(...args),
+  apiUrl: (path: string) => `/api${path}`,
+}));
 
 function report(overrides: Partial<Report> = {}): Report {
   return {
@@ -25,6 +28,7 @@ function report(overrides: Partial<Report> = {}): Report {
     user_agent: "Safari",
     status: "new",
     created_at: "2026-11-24T08:00:00+00:00",
+    files: [],
     ...overrides,
   };
 }
@@ -80,6 +84,19 @@ describe("ReportsPage", () => {
     expect(confirm).toHaveBeenCalledTimes(2);
   });
 
+  it("shows attached files: pictures as previews, other files as links", async () => {
+    const files = [
+      { id: 11, filename: "screen.png", content_type: "image/png", size: 2048 },
+      { id: 12, filename: "log.txt", content_type: "text/plain", size: 300 },
+    ];
+    postJson.mockResolvedValueOnce({ reports: [report({ files })] });
+    render(<ReportsPage />);
+    const picture = await screen.findByRole("img", { name: "screen.png" });
+    expect(picture).toHaveAttribute("src", "/api/admin/reports/files/11");
+    expect(screen.getByRole("link", { name: /log\.txt · 1 КБ/ })).toHaveAttribute("href", "/api/admin/reports/files/12");
+    expect(screen.getAllByRole("link")).toHaveLength(2);
+  });
+
   it("shows a server error", async () => {
     postJson.mockRejectedValueOnce(new Error("Нужны права администратора."));
     render(<ReportsPage />);
@@ -96,5 +113,17 @@ describe("ReportsPage", () => {
     expect(text).toContain("Шар не тянется\nна телефоне");
     expect(text).toContain("anna · исправлено");
     expect(text.split("---")).toHaveLength(3);
+    expect(text).not.toContain("Файлы");
+  });
+
+  it("lists attached files in the copied text", () => {
+    const text = reportsToText([report({ files: [{ id: 1, filename: "shot.png", content_type: "image/png", size: 3 * 1024 * 1024 }] })]);
+    expect(text).toContain("Файлы (приложу отдельно): shot.png (3,0 МБ)");
+  });
+
+  it("formats sizes", () => {
+    expect(sizeText(10)).toBe("1 КБ");
+    expect(sizeText(5000)).toBe("5 КБ");
+    expect(sizeText(1536 * 1024)).toBe("1,5 МБ");
   });
 });

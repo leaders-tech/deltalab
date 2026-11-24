@@ -772,3 +772,70 @@ footer .wrap {
   opacity: 0.5;
   cursor: default;
 }
+.report-attach-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 14px;
+  color: var(--gray);
+  font-size: 13px;
+}
+.report .report-attach {
+  flex: none;
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--hair);
+  border-radius: 980px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.report .report-attach:hover {
+  border-color: var(--ink);
+}
+/* The real file input is hidden; show keyboard focus on the visible button instead. */
+.report-attach-row:has(+ .report-file-input:focus-visible) .report-attach {
+  outline: 2px solid var(--blue);
+}
+.report .report-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.report-files {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.report-files li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--canvas);
+  font-size: 14px;
+}
+.report-files li + li {
+  margin-top: 6px;
+}
+.report-files span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.report-files button {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.report-files button:hover {
+  background: var(--wash);
+}
