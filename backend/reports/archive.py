@@ -8,10 +8,17 @@ Edit this file when the archive layout changes. Copy it when another feature nee
 from __future__ import annotations
 
 import io
+import stat
+import time
 import zipfile
 from typing import Any
 
 # These types are already compressed; squeezing them again only wastes time.
+# Mark entries as a normal file (readable by everyone) and a normal folder, like zips made by Finder or Explorer do.
+# Without these marks some unzip programs make files that the picture viewer cannot open.
+FILE_ATTRS = (stat.S_IFREG | 0o644) << 16
+FOLDER_ATTRS = (stat.S_IFDIR | 0o755) << 16 | 0x10  # 0x10 = the Windows "folder" flag
+
 STORED_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp", "video/mp4", "video/webm", "video/quicktime"}
 
 
@@ -36,15 +43,28 @@ def unique_name(name: str, used: set[str]) -> str:
         number += 1
 
 
+def entry(path: str, now: tuple[int, ...], attrs: int, method: int) -> zipfile.ZipInfo:
+    info = zipfile.ZipInfo(path, date_time=now[:6])
+    info.create_system = 3  # Unix, so the attributes above are read
+    info.external_attr = attrs
+    info.compress_type = method
+    return info
+
+
 def build_reports_zip(text: str, reports: list[dict[str, Any]]) -> bytes:
     """Return the zip bytes. `reports` come from get_reports_with_file_data (files include `data`)."""
+    now = time.localtime()
     buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("reports.txt", text)
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr(entry("reports.txt", now, FILE_ATTRS, zipfile.ZIP_DEFLATED), text.encode())
         for report in reports:
+            if not report["files"]:
+                continue
+            folder = report_folder(report["id"])
+            archive.writestr(entry(f"{folder}/", now, FOLDER_ATTRS, zipfile.ZIP_STORED), b"")
             used: set[str] = set()
             for file in report["files"]:
-                path = f"{report_folder(report['id'])}/{unique_name(file['filename'], used)}"
+                path = f"{folder}/{unique_name(file['filename'], used)}"
                 method = zipfile.ZIP_STORED if file["content_type"] in STORED_TYPES else zipfile.ZIP_DEFLATED
-                archive.writestr(path, file["data"], compress_type=method)
+                archive.writestr(entry(path, now, FILE_ATTRS, method), file["data"])
     return buffer.getvalue()

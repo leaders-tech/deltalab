@@ -8,6 +8,7 @@ Copy a test pattern here when you add another endpoint where users write and the
 from __future__ import annotations
 
 import io
+import stat
 import zipfile
 
 import aiohttp
@@ -321,7 +322,17 @@ async def test_admin_downloads_reports_as_zip(client, create_user, auth_headers)
     assert response.headers["Content-Type"] == "application/zip"
     assert response.headers["Content-Disposition"].startswith('attachment; filename="deltalab-reports-')
     with zipfile.ZipFile(io.BytesIO(await response.read())) as zipped:
-        assert sorted(zipped.namelist()) == ["report-1/log.txt", "report-1/screen (2).png", "report-1/screen.png", "reports.txt"]
+        assert sorted(zipped.namelist()) == [
+            "report-1/",
+            "report-1/log.txt",
+            "report-1/screen (2).png",
+            "report-1/screen.png",
+            "reports.txt",
+        ]
+        assert zipped.testzip() is None
+        # Normal file and folder marks, so unzip programs make ordinary readable files.
+        assert zipped.getinfo("report-1/screen.png").external_attr >> 16 == stat.S_IFREG | 0o644
+        assert zipped.getinfo("report-1/").is_dir()
         assert zipped.read("reports.txt").decode() == "Репорты DeltaLab: 2"
         assert zipped.read("report-1/screen.png") == PNG
         assert zipped.read("report-1/screen (2).png") == PNG + b"2"
