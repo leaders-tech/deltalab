@@ -8,6 +8,7 @@ import "@testing-library/jest-dom/vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import { AuthContext } from "../app/auth";
 import type { User } from "../shared/types";
 import { AdminPage, roleName } from "./AdminPage";
@@ -23,7 +24,9 @@ const student: User = { ...base, id: 3, username: "student", is_admin: false, is
 function renderPage(viewer: User) {
   return render(
     <AuthContext.Provider value={{ user: viewer, loading: false, login: vi.fn(), register: vi.fn(), logout: vi.fn() }}>
-      <AdminPage />
+      <MemoryRouter initialEntries={["/admin"]}>
+        <AdminPage />
+      </MemoryRouter>
     </AuthContext.Provider>,
   );
 }
@@ -89,5 +92,13 @@ describe("AdminPage", () => {
     renderPage(owner);
     await userEvent.click(await screen.findByRole("button", { name: "Сделать админом student" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Это может только главный админ.");
+  });
+  it("shows the admin panel tabs: users and reports", async () => {
+    postJson.mockResolvedValue({ users: [owner] });
+    renderPage(owner);
+    const tabs = screen.getByRole("navigation", { name: "Панель админа" });
+    expect(within(tabs).getByRole("link", { name: "Пользователи" })).toHaveAttribute("href", "/admin");
+    expect(within(tabs).getByRole("link", { name: "Репорты" })).toHaveAttribute("href", "/admin/reports");
+    expect(await screen.findByText("главный админ")).toBeInTheDocument();
   });
 });

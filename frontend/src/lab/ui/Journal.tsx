@@ -8,6 +8,7 @@ import { fmt } from "../analysis";
 import { BOBS } from "../physics";
 import { groups, SERIES_HEX } from "../series";
 import { period, type LabState } from "../state";
+import { Tex } from "../../shared/Tex";
 
 type Props = {
   state: LabState;
@@ -44,18 +45,22 @@ export function Journal({ state, onDelete }: Props) {
                 <th>№</th>
                 <th className="left">Груз</th>
                 <th>
-                  <i>l</i>, см
-                </th>
-                <th>θ₀, °</th>
-                <th>N</th>
-                <th>
-                  <i>t</i>, с
+                  <Tex tex="l" />, см
                 </th>
                 <th>
-                  <i>T</i> = <i>t</i>/N, с
+                  <Tex tex="\theta_0" />, °
                 </th>
                 <th>
-                  <i>T</i>², с²
+                  <Tex tex="N" />
+                </th>
+                <th>
+                  <Tex tex="t" />, с
+                </th>
+                <th>
+                  <Tex tex="T = t/N" />, с
+                </th>
+                <th>
+                  <Tex tex="T^2" />, <Tex tex="\text{с}^2" />
                 </th>
                 {onDelete ? <th aria-label="Удалить" /> : null}
               </tr>
@@ -99,14 +104,14 @@ export function Journal({ state, onDelete }: Props) {
                 <tr>
                   <th className="left">Груз</th>
                   <th>
-                    <i>l</i>, см
+                    <Tex tex="l" />, см
                   </th>
                   <th>Опытов</th>
                   <th>
-                    ⟨<i>T</i>⟩, с
+                    <Tex tex="\langle T \rangle" />, с
                   </th>
                   <th>
-                    Δ<i>T</i> (ст. ошибка), с
+                    <Tex tex="\Delta T" /> (ст. ошибка), с
                   </th>
                 </tr>
               </thead>

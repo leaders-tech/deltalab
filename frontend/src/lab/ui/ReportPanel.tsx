@@ -8,6 +8,8 @@ import { withError } from "../analysis";
 import { buildReport, safeFileName, summaryLines } from "../report";
 import { computeG } from "../series";
 import type { LabState } from "../state";
+import { Tex, TexText } from "../../shared/Tex";
+import { numTex } from "../../shared/tex";
 
 type Props = {
   title: string;
@@ -27,11 +29,11 @@ const QUESTIONS = [
   },
   {
     q: "Как влияет начальный угол?",
-    a: "Сделайте опыты при 5° и при 40° с одной длиной. Формула T = 2π√(l/g) верна для малых углов; при больших период немного больше.",
+    a: "Сделайте опыты при 5° и при 40° с одной длиной. Формула $T = 2\\pi\\sqrt{l/g}$ верна для малых углов; при больших период немного больше.",
   },
   {
-    q: "Почему g считают по наклону, а не по одной точке?",
-    a: "Наклон прямой T²(l) не меняется, если все длины измерены с одинаковой постоянной ошибкой (например, не до центра шара). А по одной точке такая ошибка сразу испортит результат.",
+    q: "Почему $g$ считают по наклону, а не по одной точке?",
+    a: "Наклон прямой $T^2(l)$ не меняется, если все длины измерены с одинаковой постоянной ошибкой (например, не до центра шара). А по одной точке такая ошибка сразу испортит результат.",
   },
   {
     q: "Почему деревянный шар затухает быстрее?",
@@ -86,8 +88,12 @@ export function ReportPanel({ title, username, state, update }: Props) {
           {QUESTIONS.map((item) => (
             <li key={item.q}>
               <details>
-                <summary>{item.q}</summary>
-                <p>{item.a}</p>
+                <summary>
+                  <TexText text={item.q} />
+                </summary>
+                <p>
+                  <TexText text={item.a} />
+                </p>
               </details>
             </li>
           ))}
@@ -100,7 +106,7 @@ export function ReportPanel({ title, username, state, update }: Props) {
           <div className="panel-body">
             {result.ok ? (
               <p className="result-big">
-                g = {withError(result.g, result.sg)} <small>м/с²</small>
+                <Tex tex={`g = ${numTex(withError(result.g, result.sg))}\\ \\text{м/с}^2`} />
               </p>
             ) : (
               <p className="hint warn">{result.reason}</p>

@@ -1,15 +1,22 @@
 # DeltaLab Agent Notes
 
-DeltaLab is a virtual physics lab for grades 9–11 (a school startup project). It started from the school `templatePWA`
+DeltaLab is a virtual physics lab for grades 7–11 (a school startup project). It started from the school `templatePWA`
 template; the template parts that remain are listed below.
 
 ## Current ownership
 
 - User application:
-  - Landing page at `/`: `frontend/index.html` + `frontend/src/landing/` (plain JS + three.js, the draggable 3D pendulum
-    demo, scroll scenes). It is a separate Vite page, not part of the React app.
+  - Landing page at `/`: `frontend/index.html` + `frontend/src/landing/` (plain JS + three.js): the big logo, the yellow
+    "Шаги как на экспериментальном туре" window where the setup assembles while the page scrolls, the draggable 3D demo
+    ("Попробуй сам"), and "what comes next" (mechanics, electricity, thermodynamics). It is a separate Vite page, not
+    part of the React app. Landing texts speak about experiments in general, not about the pendulum only.
   - React app for every other address (`frontend/app.html`, `frontend/src/main.tsx`): sign-up `/register`, login
-    `/login`, "Мои проекты" `/projects`, one lab project `/projects/:id`, admin `/admin`.
+    `/login`, "Мои проекты" `/projects`, one lab project `/projects/:id`, settings `/settings` (password change), and the
+    admin panel: users `/admin` and reports `/admin/reports` (tabs in `frontend/src/pages/AdminTabs.tsx`). A logged-in
+    user reaches them from the "Мой аккаунт" drop-down in the top bar (`frontend/src/app/AccountMenu.tsx`).
+  - Formulas: every physics or maths symbol on the site is LaTeX drawn by KaTeX (`frontend/src/shared/tex.ts`):
+    `data-tex` attributes on the landing page, `<Tex>` / `<TexText>` (`$…$` inside text) in the app
+    (`frontend/src/shared/Tex.tsx`), MathML in the downloaded report. Do not write formulas as plain text.
   - The pendulum lab: `frontend/src/lab/` — `physics.ts` (physical truth: a ball on a string with air drag),
     `analysis.ts` (statistics and least squares), `state.ts` (saved project shape), `series.ts` (journal → g),
     `engine.ts` (time loop + stopwatch), `scene.ts` (three.js scene: camera, table, swinging ball), `equipment.ts` (3D models
@@ -25,8 +32,9 @@ template; the template parts that remain are listed below.
     `report_files` (migration `005_create_report_files.py`) and served to the admin by `GET /api/admin/reports/files/<id>`.
     "Скопировать для Claude" copies the shown reports as text and downloads a zip from `POST /api/admin/reports/archive`
     (`backend/reports/archive.py`): `reports.txt` with the same text plus a folder `report-<id>` with each report's files.
-  - Roles: ученик (normal user), админ (`users.is_admin = 1`), and главный админ — the account `admin` from
-    `ADMIN_PASSWORD` (`is_owner` in API answers, `OWNER_USERNAME` in `backend/db/users.py`). Admins see users and
+  - Roles: ученик (normal user), админ (`users.is_admin = 1`), and главный админ — the admin accounts named in
+    `OWNER_USERNAMES` in `backend/db/users.py`: `admin` (password from `ADMIN_PASSWORD`) and `dnxsqw` (`is_owner` in API
+    answers). The name alone is not enough: the account must also be an admin, and nobody can change a main admin's role. Admins see users and
     reports and mark reports as fixed. Only the main admin gives or takes admin rights (`/api/admin/users/set-admin`,
     buttons on `/admin`) and deletes (`require_owner` in `backend/auth/access.py`). Admin checks read the role from
     the database on every request, so taking rights away works at once. New admin-only actions use `require_admin`;

@@ -403,12 +403,6 @@ input[type="range"]:disabled {
   background: var(--wash);
 }
 
-.user-chip {
-  font-size: 13px;
-  color: var(--gray);
-  padding: 0 6px;
-}
-
 .page {
   width: min(1200px, calc(100% - 32px));
   margin: 0 auto;
@@ -1474,6 +1468,20 @@ table.data tbody tr:hover {
   z-index: 5;
 }
 
+.axis-title {
+  position: absolute;
+  font-size: 14px;
+  color: var(--ink);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.axis-title.y {
+  top: -8px;
+}
+.axis-title.x {
+  bottom: -4px;
+}
+
 .chart-tip strong {
   font-size: 14px;
 }
@@ -1611,10 +1619,6 @@ dl.kv dd {
 
   .templates {
     grid-template-columns: 1fr;
-  }
-
-  .topnav .user-chip {
-    display: none;
   }
 }
 
@@ -1866,4 +1870,170 @@ dl.kv dd {
     flex-direction: column;
     align-items: flex-start;
   }
+}
+
+/* ---------- "Мой аккаунт" drop-down in the top bar (src/app/AccountMenu.tsx) ---------- */
+.account {
+  position: relative;
+}
+.account-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 4px;
+  border: 1px solid var(--hair);
+  border-radius: 980px;
+  background: var(--paper);
+  font-size: 14px;
+  color: var(--ink);
+}
+.account-btn:hover,
+.account-btn[aria-expanded="true"] {
+  background: var(--wash);
+}
+.account .avatar {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.account .chev {
+  width: 12px;
+  height: 12px;
+  transition: transform 0.2s;
+}
+.account-btn[aria-expanded="true"] .chev {
+  transform: rotate(180deg);
+}
+.account-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  min-width: 230px;
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+  display: grid;
+  z-index: 60;
+}
+.account-who {
+  display: grid;
+  padding: 8px 12px 10px;
+}
+.account-who strong {
+  font-size: 15px;
+}
+.account-who span {
+  font-size: 13px;
+  color: var(--gray);
+}
+.topnav nav .account-list a,
+.account-list button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.topnav nav .account-list a:hover,
+.topnav nav .account-list a.active,
+.account-list button:hover {
+  background: var(--wash);
+  text-decoration: none;
+}
+.account-list hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 6px 4px;
+}
+
+/* ---------- admin panel tabs: users and reports (src/pages/AdminTabs.tsx) ---------- */
+.admin-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+.admin-tabs .label {
+  font-size: 14px;
+  color: var(--ember);
+  margin-right: 10px;
+}
+.admin-tabs a {
+  padding: 6px 14px;
+  border-radius: 980px;
+  font-size: 14px;
+  color: var(--ink);
+  border: 1px solid var(--hair);
+}
+.admin-tabs a.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.admin-tabs a:hover {
+  text-decoration: none;
+}
+
+/* ---------- settings page (src/pages/SettingsPage.tsx) ---------- */
+.page.narrow {
+  width: min(680px, calc(100% - 32px));
+}
+.settings-card {
+  background: var(--paper);
+  border-radius: var(--radius);
+  padding: 24px 28px;
+  margin-bottom: 20px;
+}
+.settings-card h2 {
+  font-size: 21px;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+.settings-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.settings-list div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.settings-list dt {
+  color: var(--gray);
+}
+.settings-list dd {
+  margin: 0;
+  font-weight: 500;
+}
+.settings-card form {
+  display: grid;
+  gap: 14px;
+}
+.settings-card form .btn {
+  justify-self: start;
+}
+
+/* ---------- formulas (src/shared/Tex.tsx) ---------- */
+.katex {
+  font-size: 1.05em;
+}
+.tex-block {
+  display: block;
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin: 8px 0;
 }

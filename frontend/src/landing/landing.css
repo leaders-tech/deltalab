@@ -95,13 +95,6 @@ button {
   top: 12px;
 }
 
-.ribbon {
-  text-align: center;
-  font-size: 14px;
-  line-height: 1.3;
-  padding: 12px 16px;
-  color: var(--ink);
-}
 .nav {
   position: sticky;
   top: 0;
@@ -140,13 +133,13 @@ button {
 .logo {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   font-weight: 600;
-  font-size: 14px;
+  font-size: 17px;
 }
 .logo svg {
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
 }
 .pill {
   display: inline-flex;
@@ -187,7 +180,20 @@ button {
 
 .hero {
   text-align: center;
-  padding: 56px 0 0;
+  padding: 72px 16px 56px;
+}
+.hero-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22em;
+  font-size: clamp(56px, 9vw, 112px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.hero-logo svg {
+  width: 0.82em;
+  height: 0.82em;
 }
 .new {
   color: var(--ember);
@@ -195,19 +201,13 @@ button {
   font-weight: 500;
   letter-spacing: -0.016em;
 }
-.eyebrow {
-  font-size: 21px;
-  font-weight: 600;
-  margin-top: 4px;
-  letter-spacing: 0.011em;
-}
 h1 {
-  font-size: clamp(46px, 7.6vw, 96px);
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.015em;
-  margin: 8px auto 0;
-  max-width: 13ch;
+  font-size: clamp(24px, 3vw, 36px);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  margin: 20px auto 0;
+  color: var(--deep);
 }
 .cta {
   display: flex;
@@ -221,14 +221,19 @@ h1 {
   margin-top: 16px;
   color: var(--gray);
 }
+.try {
+  padding: 120px 0 40px;
+}
+.try .head {
+  margin-bottom: 40px;
+}
 .stage {
   position: relative;
-  margin: 48px auto 0;
+  margin: 0 auto;
   width: min(1200px, calc(100% - 32px));
   height: clamp(440px, 64vh, 700px);
   border-radius: 28px;
-  background: var(--tint);
-  transition: background 0.7s ease;
+  background: var(--canvas);
   overflow: hidden;
 }
 .stage canvas {
@@ -274,32 +279,10 @@ h1 {
   width: min(1200px, calc(100% - 32px));
   margin: 28px auto 0;
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: 1fr auto;
   gap: 28px 48px;
   align-items: center;
   text-align: left;
-}
-.swatches {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-.sw {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
-}
-.sw[aria-pressed="true"] {
-  box-shadow:
-    inset 0 0 0 1px rgba(0, 0, 0, 0.12),
-    0 0 0 3px #fff,
-    0 0 0 4.5px var(--ink);
-}
-.finish {
-  font-size: 12px;
-  color: var(--gray);
-  margin-top: 10px;
 }
 .ranges {
   display: grid;
@@ -387,16 +370,25 @@ input[type="range"]::-moz-range-thumb {
   gap: 8px;
 }
 .why {
-  font-size: 14px;
-  color: var(--gray);
-  max-width: 560px;
+  font-size: 15px;
+  color: var(--deep);
+  max-width: 640px;
 }
 .why summary {
   cursor: pointer;
   color: var(--link);
 }
-.why p {
-  margin-top: 6px;
+.why-body p {
+  margin-top: 10px;
+}
+.tex-block {
+  overflow-x: auto;
+  overflow-y: hidden;
+  color: var(--ink);
+}
+.katex {
+  font-size: 1.08em;
+  letter-spacing: 0;
 }
 
 .band {
@@ -436,6 +428,31 @@ input[type="range"]::-moz-range-thumb {
   top: 44px;
   height: calc(100vh - 44px);
   overflow: hidden;
+}
+/* The yellow window of the steps: the scene and the step texts live inside it while the page scrolls. */
+.window {
+  position: absolute;
+  inset: 12px max(16px, calc((100% - 1200px) / 2)) 24px;
+  border-radius: 28px;
+  background: var(--tint);
+  overflow: hidden;
+}
+.window canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.window .overlay {
+  left: 48px;
+  width: min(440px, 40%);
+}
+.window .overlay h2 {
+  font-size: clamp(28px, 3vw, 44px);
+}
+.window .formula {
+  right: 48px;
 }
 .sticky canvas {
   position: absolute;
@@ -554,9 +571,6 @@ input[type="range"]::-moz-range-thumb {
   display: flex;
   flex-direction: column;
 }
-.card .new {
-  margin-bottom: 8px;
-}
 .card h3 {
   font-size: 28px;
   font-weight: 600;
@@ -651,6 +665,19 @@ footer .wrap {
     bottom: 8%;
     left: 24px;
     right: auto;
+  }
+  .window .overlay {
+    left: 20px;
+    right: 20px;
+    width: auto;
+  }
+  .window .formula {
+    left: 20px;
+    right: auto;
+  }
+  .window {
+    inset: 8px 8px 16px;
+    border-radius: 22px;
   }
 }
 @media (max-width: 520px) {

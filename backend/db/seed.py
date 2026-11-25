@@ -10,10 +10,10 @@ import aiosqlite
 
 from backend.auth.passwords import hash_password, verify_password
 from backend.config import Settings
-from backend.db.users import OWNER_USERNAME, create_user_if_missing, get_user_by_username, set_user_password_and_admin, user_exists
+from backend.db.users import create_user_if_missing, get_user_by_username, set_user_password_and_admin, user_exists
 
 # The main admin. Its password always comes from ADMIN_PASSWORD.
-ADMIN_USERNAME = OWNER_USERNAME
+ADMIN_USERNAME = "admin"
 
 
 async def ensure_admin(db: aiosqlite.Connection, settings: Settings) -> None:

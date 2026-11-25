@@ -56,7 +56,7 @@ test("student signs up, builds a pendulum, measures, and the project is saved", 
 
   await page.getByRole("button", { name: "Записать в журнал" }).click();
   await expect(page.getByText("Введите длину маятника")).toBeVisible();
-  await page.getByLabel("l =").fill("62,2");
+  await page.getByLabel("Длина l, см").fill("62,2");
   await page.getByRole("button", { name: "Записать в журнал" }).click();
   await expect(page.getByText(/Записано: T = t \/ N/)).toBeVisible();
   await expect(page.getByRole("table").getByText("62,2")).toBeVisible();
@@ -159,6 +159,7 @@ test("refresh cookie restores the session, logout ends it", async ({ page, conte
   await page.reload();
   await expect(page.getByRole("heading", { name: "Мои проекты" })).toBeVisible();
 
+  await page.getByRole("button", { name: /Мой аккаунт/ }).click();
   await page.getByRole("button", { name: "Выйти" }).click();
   await page.goto("/projects");
   await expect(page.getByRole("heading", { name: "Вход" })).toBeVisible();

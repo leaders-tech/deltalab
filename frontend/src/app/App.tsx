@@ -1,5 +1,6 @@
 /*
-This file builds the app routes: sign-up, login, the project list, the lab, the admin page, and the admin report log.
+This file builds the app routes: sign-up, login, the project list, the lab, settings, and the admin panel
+(users and the report log). A logged-in user reaches them from the "Мой аккаунт" drop-down (AccountMenu.tsx).
 Every page, the lab included, also gets the "Сообщить о проблеме" button in the corner.
 The landing page at "/" is a separate plain HTML page (index.html + src/landing), not part of this React app.
 Edit this file when top-level pages, navigation, or auth guard behavior changes.
@@ -14,6 +15,8 @@ import { RegisterPage } from "../pages/RegisterPage";
 import { ProjectsPage } from "../pages/ProjectsPage";
 import { AdminPage } from "../pages/AdminPage";
 import { ReportsPage } from "../pages/ReportsPage";
+import { SettingsPage } from "../pages/SettingsPage";
+import { AccountMenu } from "./AccountMenu";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { Logo } from "../shared/icons";
 import { ProblemReport } from "../shared/ProblemReport";
@@ -45,21 +48,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           </a>
           <nav aria-label="Основная навигация">
             {user ? (
-              <>
-                <NavLink to="/projects" end>
-                  Мои проекты
-                </NavLink>
-                {user.is_admin && (
-                  <NavLink to="/admin" end>
-                    Админ
-                  </NavLink>
-                )}
-                {user.is_admin && <NavLink to="/admin/reports">Репорты</NavLink>}
-                <span className="user-chip">{user.username}</span>
-                <button className="btn secondary sm" type="button" onClick={() => void onLogout()}>
-                  Выйти
-                </button>
-              </>
+              <AccountMenu onLogout={() => void onLogout()} />
             ) : (
               <>
                 <NavLink to="/login">Войти</NavLink>
@@ -152,6 +141,14 @@ function LayoutRoutes() {
           element={
             <RequireAuth>
               <ProjectsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/settings"
+          element={
+            <RequireAuth>
+              <SettingsPage />
             </RequireAuth>
           }
         />

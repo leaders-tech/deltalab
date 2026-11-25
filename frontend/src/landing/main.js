@@ -1,5 +1,6 @@
 /*
-This file runs the landing page: the draggable 3D pendulum, the scroll scenes, and the buttons that depend on login.
+This file runs the landing page: the scroll scene of the lab steps (in the yellow window), the draggable 3D demo,
+the "what comes next" scene, the LaTeX formulas, and the buttons that depend on login.
 Edit this file when the landing page behaviour changes. The lab itself lives in the React app (src/lab).
 Do not copy this file. Start new interactive pages in the React app instead.
 */
@@ -7,8 +8,10 @@ Do not copy this file. Start new interactive pages in the React app instead.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Pendulum, clamp } from './landingPhysics.js';
+import 'katex/dist/katex.min.css';
 import './landing.css';
 import './report.js';
+import { renderTexIn } from '../shared/tex';
 const $ = (id) => document.getElementById(id);
 
 const RAD = Math.PI / 180, TAU = Math.PI * 2;
@@ -30,7 +33,7 @@ const WORLD_PER_M = 2.6, PIVOT_Y = 2.0, MAX = 60 * RAD, ARM = 1.7, RING_R = .075
 const lengthControl = $('lengthControl'), angleControl = $('angleControl'), playBtn = $('playBtn');
 const model = new Pendulum({ length: .8, amplitude: 20 * RAD, damping: .12 });
 let angle = 20 * RAD, playing = !reduced, dragging = false, period = null, lastCross = null, heroVisible = true;
-let hero = null, build = null, mech = null;
+let hero = null;
 
 function readouts() { $('periodValue').textContent = period === null ? '—' : ru(period); $('timeValue').textContent = ru(model.time, 1); }
 function syncLabels() {
@@ -68,16 +71,11 @@ document.addEventListener('keydown', (e) => {
 });
 new IntersectionObserver((en) => { heroVisible = en[0].isIntersecting; if (heroVisible) kick(); }).observe(document.querySelector('.stage'));
 
-/* ---------- finishes ---------- */
-let finish = '#dddc8c';
-document.querySelectorAll('.sw').forEach((b) => b.addEventListener('click', () => {
-  document.querySelectorAll('.sw').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-  $('finishName').textContent = b.dataset.n;
-  document.querySelector('.stage').style.setProperty('--tint', b.dataset.t);
-  finish = b.dataset.c;
-  [hero, build, mech].forEach((v) => v && v.setFinish(finish));
-  kick();
-}));
+// Every formula on the page is written in LaTeX (data-tex) and drawn by KaTeX.
+renderTexIn(document);
+
+// One colour for every weight and block on the page.
+const FINISH = '#dddc8c';
 
 /* ---------- one render loop for every scene ---------- */
 const views = [];
@@ -131,7 +129,7 @@ if (webgl) {
     alu: new THREE.MeshStandardMaterial({ color: 0xdfe1e4, metalness: .85, roughness: .22 }),
     dark: new THREE.MeshStandardMaterial({ color: 0x2e3642, metalness: .35, roughness: .42 }),
     thread: new THREE.MeshStandardMaterial({ color: 0x1d1d1f, roughness: .6 }),
-    bob: new THREE.MeshPhysicalMaterial({ color: finish, metalness: .1, roughness: .28, clearcoat: .9, clearcoatRoughness: .12 }),
+    bob: new THREE.MeshPhysicalMaterial({ color: FINISH, metalness: .1, roughness: .28, clearcoat: .9, clearcoatRoughness: .12 }),
   });
   // The stand: a long base, the rod at the back, a muff with a screw, and the arm pointing forward to the suspension ring.
   // Sizes do not overlap: the ring (inner radius .059) goes around the arm (radius .045), the thread starts at the ring bottom.
@@ -240,12 +238,12 @@ if (webgl) {
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 
     rebuildArc(); sync(true);
-    return { v, sync, setFinish: (c) => { m.bob.color.set(c); v.dirty = true; } };
+    return { v, sync };
   })();
 
-  /* ---------- 2. the stand explodes and assembles with scroll, then measures and plots ---------- */
-  build = (() => {
-    const section = $('build'), v = makeView($('buildCanvas'), 30), m = materials();
+  /* ---------- 2. the steps window: the stand assembles with scroll, then measures and plots ---------- */
+  (() => {
+    const section = $('lab'), v = makeView($('buildCanvas'), 30), m = materials();
     v.scrolly = true;
     v.scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d8dc, .5));
     const st = buildStand(m), world = new THREE.Group(); world.add(st.g); v.scene.add(world);
@@ -328,12 +326,11 @@ if (webgl) {
       v.dirty = true;
       return !reduced;
     };
-    return { v, setFinish: (c) => { m.bob.color.set(c); v.dirty = true; } };
   })();
 
-  /* ---------- 3. spring → pulley → incline: each flies in spinning and runs ---------- */
-  mech = (() => {
-    const section = $('mech'), v = makeView($('mechCanvas'), 30), m = materials();
+  /* ---------- 3. what comes next: spring (mechanics) → circuit (electricity) → heating (thermodynamics) ---------- */
+  (() => {
+    const section = $('next'), v = makeView($('mechCanvas'), 30), m = materials();
     v.scrolly = true;
     v.scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d8dc, .5));
     const stageG = new THREE.Group(); v.scene.add(stageG);
@@ -347,39 +344,60 @@ if (webgl) {
     const mass = new THREE.Mesh(new THREE.BoxGeometry(.75, .75, .75), m.bob); spring.add(mass);
     const hookS = new THREE.Mesh(new THREE.TorusGeometry(.08, .02, 10, 24), m.alu); spring.add(hookS);
 
-    // pulley
-    const pulley = mk();
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(2.6, .12, .8), m.dark); bar.position.y = 2.35; pulley.add(bar);
-    const bracket = new THREE.Mesh(new THREE.BoxGeometry(.08, .45, .3), m.dark); bracket.position.y = 2.08; pulley.add(bracket);
-    const wheel = new THREE.Group(); wheel.position.y = 1.7; pulley.add(wheel);
-    wheel.add(new THREE.Mesh(new THREE.TorusGeometry(.55, .07, 20, 80), m.alu));
-    const disk = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, .1, 64), m.dark); disk.rotation.x = Math.PI / 2; wheel.add(disk);
-    for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(.9, .06, .12), m.alu); s.rotation.z = i * Math.PI / 3; s.position.z = .06; wheel.add(s); }
-    const ropeL = new THREE.Mesh(new THREE.CylinderGeometry(.015, .015, 1, 8), m.thread), ropeR = ropeL.clone();
-    ropeL.geometry.translate(0, -.5, 0); ropeL.position.set(-.6, 1.7, 0); ropeR.position.set(.6, 1.7, 0); pulley.add(ropeL, ropeR);
-    const mL = new THREE.Mesh(new THREE.BoxGeometry(.55, .55, .55), m.bob), mR = new THREE.Mesh(new THREE.CylinderGeometry(.24, .24, .42, 40), m.dark);
-    pulley.add(mL, mR);
+    // electric circuit on a board: battery, lamp, ammeter; charges run along the wire
+    const circuit = mk();
+    const board = new THREE.Mesh(new THREE.BoxGeometry(3.1, 2.8, .1), m.dark); board.position.set(0, .55, -.08); circuit.add(board);
+    const loop = new THREE.CurvePath();
+    const corners = [[-1.2, 1.55], [1.2, 1.55], [1.2, -.45], [-1.2, -.45], [-1.2, 1.55]];
+    for (let i = 0; i < 4; i++) loop.add(new THREE.LineCurve3(new THREE.Vector3(corners[i][0], corners[i][1], .06), new THREE.Vector3(corners[i + 1][0], corners[i + 1][1], .06)));
+    const wireMat = new THREE.MeshStandardMaterial({ color: 0x0071e3, roughness: .4 });
+    for (const c of loop.curves) circuit.add(new THREE.Mesh(new THREE.TubeGeometry(c, 2, .03, 10, false), wireMat));
+    const battery = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, .9, 40), m.alu); battery.rotation.z = Math.PI / 2; battery.position.set(-.45, 1.55, .12); circuit.add(battery);
+    const plus = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, .08, 20), m.alu); plus.rotation.z = Math.PI / 2; plus.position.set(.04, 1.55, .12); circuit.add(plus);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(.225, .225, .3, 40), m.bob); band.rotation.z = Math.PI / 2; band.position.set(-.2, 1.55, .12); circuit.add(band);
+    const socket = new THREE.Mesh(new THREE.CylinderGeometry(.14, .14, .26, 24), m.alu); socket.position.set(1.2, .3, .12); circuit.add(socket);
+    const glowMat = new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xffc94a, emissiveIntensity: .6, roughness: .2 });
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(.3, 40, 28), glowMat); bulb.position.set(1.2, .66, .12); circuit.add(bulb);
+    const meter = new THREE.Group(); meter.position.set(0, -.45, .2); circuit.add(meter);
+    meter.add(new THREE.Mesh(new THREE.TorusGeometry(.46, .035, 16, 80), m.alu));
+    const dial = new THREE.Mesh(new THREE.CylinderGeometry(.45, .45, .08, 64), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .5 }));
+    dial.rotation.x = Math.PI / 2; meter.add(dial);
+    const needle = new THREE.Mesh(new THREE.BoxGeometry(.03, .36, .02), m.dark); needle.geometry.translate(0, .18, 0); needle.position.set(0, -.18, .06); meter.add(needle);
+    const charges = [];
+    const chargeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .5 });
+    for (let i = 0; i < 10; i++) { const q = new THREE.Mesh(new THREE.SphereGeometry(.05, 12, 8), chargeMat); circuit.add(q); charges.push(q); }
 
-    // incline
-    const ramp = mk();
-    const shape = new THREE.Shape(); shape.moveTo(-1.7, -1.2); shape.lineTo(1.7, -1.2); shape.lineTo(-1.7, .9); shape.lineTo(-1.7, -1.2);
-    const wedge = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 1.1, bevelEnabled: true, bevelSize: .03, bevelThickness: .03, bevelSegments: 3 }), m.alu);
-    wedge.position.z = -.55; ramp.add(wedge);
-    const slope = Math.atan2(2.1, 3.4), slopeLen = Math.hypot(3.4, 2.1);
-    const block = new THREE.Mesh(new THREE.BoxGeometry(.5, .32, .5), m.bob); block.rotation.z = -slope; ramp.add(block);
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(4.6, .08, 1.4), m.dark); floor.position.y = -1.26; ramp.add(floor);
+    // heating water: a beaker, a glowing heater coil, a thermometer whose column rises
+    const heat = mk();
+    const table = new THREE.Mesh(new THREE.BoxGeometry(2.6, .12, 1.4), m.dark); table.position.y = -1.22; heat.add(table);
+    const glass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .05, transparent: true, opacity: .28, side: THREE.DoubleSide });
+    const beaker = new THREE.Mesh(new THREE.CylinderGeometry(.78, .78, 1.9, 56, 1, true), glass); beaker.position.y = -.21; heat.add(beaker);
+    const bottom = new THREE.Mesh(new THREE.CylinderGeometry(.78, .78, .04, 56), glass); bottom.position.y = -1.14; heat.add(bottom);
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(.75, .75, 1.3, 56), new THREE.MeshStandardMaterial({ color: 0xa9cbe8, transparent: true, opacity: .55, roughness: .2 }));
+    water.position.y = -.5; heat.add(water);
+    class Coil extends THREE.Curve { getPoint(t, o = new THREE.Vector3()) { const a = t * 6 * TAU; return o.set(Math.cos(a) * .3 - .2, -.95 + t * .5, Math.sin(a) * .3); } }
+    const coilMat = new THREE.MeshStandardMaterial({ color: 0x8a8f98, emissive: 0xff5a1f, emissiveIntensity: 0, roughness: .4 });
+    heat.add(new THREE.Mesh(new THREE.TubeGeometry(new Coil(), 300, .03, 8, false), coilMat));
+    for (const x of [-.5, .1]) { const lead = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, 1.9, 8), m.dark); lead.position.set(x, .25, 0); heat.add(lead); }
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, 2.7, 24), glass); tube.position.set(.42, .55, .1); heat.add(tube);
+    const redMat = new THREE.MeshStandardMaterial({ color: 0xd93025, roughness: .35 });
+    const tBulb = new THREE.Mesh(new THREE.SphereGeometry(.11, 20, 14), redMat); tBulb.position.set(.42, -.8, .1); heat.add(tBulb);
+    const column = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, 1, 12), redMat); column.geometry.translate(0, .5, 0); column.position.set(.42, -.72, .1); heat.add(column);
+    for (let i = 0; i < 9; i++) { const tick = new THREE.Mesh(new THREE.BoxGeometry(.12, .015, .015), m.dark); tick.position.set(.56, -.4 + i * .25, .1); heat.add(tick); }
+    const bubbles = [];
+    for (let i = 0; i < 7; i++) { const bb = new THREE.Mesh(new THREE.SphereGeometry(.04 + (i % 3) * .015, 12, 8), glass); heat.add(bb); bubbles.push(bb); }
 
-    const groups = [spring, pulley, ramp];
+    const groups = [spring, circuit, heat];
     const texts = [
-      ['Пружины', 'Растягиваешь пружину, меряешь жёсткость и период колебаний груза.'],
-      ['Блоки', 'Два груза на нити через блок. Меряешь ускорение и проверяешь второй закон Ньютона.'],
-      ['Наклонная плоскость', 'Брусок скользит по наклонной. По времени спуска находишь коэффициент трения.'],
+      ['Механика', 'Пружины', 'Растягиваешь пружину, меряешь жёсткость и период колебаний груза.'],
+      ['Электричество', 'Электрические цепи', 'Собираешь цепь из источника, лампы и амперметра. Меряешь ток и напряжение и проверяешь закон Ома.'],
+      ['Термодинамика', 'Нагрев и теплоёмкость', 'Нагреваешь воду, следишь за термометром и по графику температуры находишь удельную теплоёмкость.'],
     ];
-    const label = $('mechLabel'), dots = [...document.querySelectorAll('#mech .dots i')];
+    const label = $('mechLabel'), dots = [...document.querySelectorAll('#next .dots i')];
     let shown = 0, swapTimer = null;
     function showLabel(i) {
       if (i === shown) return; shown = i; label.classList.add('out'); clearTimeout(swapTimer);
-      swapTimer = setTimeout(() => { $('mechName').textContent = texts[i][0]; $('mechText').textContent = texts[i][1]; label.classList.remove('out'); }, 320);
+      swapTimer = setTimeout(() => { $('mechKind').textContent = 'Скоро · ' + texts[i][0]; $('mechName').textContent = texts[i][1]; $('mechText').textContent = texts[i][2]; label.classList.remove('out'); }, 320);
       dots.forEach((d, k) => d.classList.toggle('on', k === i));
     }
     let sp = null;
@@ -396,15 +414,16 @@ if (webgl) {
       // spring: y(t) oscillates, coil stretches
       const L = 1.55 + .42 * Math.sin(tt * 3.3);
       coil.scale.y = L; mass.position.y = 2.03 - L - .45; hookS.position.y = 2.03 - L - .02;
-      // pulley: heavier cube pulls, lighter cylinder rises, then they swap back
-      const d = .55 * Math.sin(tt * 1.4);
-      wheel.rotation.z = d / .55;
-      const yL = .35 - d, yR = .35 + d;
-      ropeL.scale.y = 1.7 - (yL + .28); mL.position.set(-.6, yL, 0);
-      ropeR.scale.y = 1.7 - (yR + .21); ropeR.position.y = 1.7; mR.position.set(.6, yR, 0);
-      // incline: block slides down with constant acceleration, loops
-      const u = Math.pow((tt % 2.6) / 2.6, 2), s = .25 + u * (slopeLen - .7);
-      block.position.set(-1.7 + Math.cos(slope) * s + Math.sin(slope) * .17, .9 - Math.sin(slope) * s + Math.cos(slope) * .17, 0);
+      // circuit: the current changes slowly, the needle and the lamp follow it, charges run around the loop
+      const current = .55 + .35 * Math.sin(tt * .9);
+      needle.rotation.z = .9 - current * 1.8;
+      glowMat.emissiveIntensity = .15 + current * 1.1;
+      charges.forEach((q, i) => q.position.copy(loop.getPointAt(((tt * current * .18) + i / charges.length) % 1)));
+      // heating: the coil glows, the column climbs, bubbles rise from the coil; then it starts again
+      const h = (tt % 6) / 6;
+      coilMat.emissiveIntensity = h < .85 ? ease(sat(h / .15)) * 1.2 : 1.2 * (1 - (h - .85) / .15);
+      column.scale.y = .25 + 1.85 * ease(sat(h / .9));
+      bubbles.forEach((bb, i) => { const k = ((tt * .5 + i / bubbles.length) % 1); bb.visible = h > .3 && h < .95; bb.position.set(-.2 + Math.sin(i * 2.4) * .25, -.75 + k * .85, Math.cos(i * 2.4) * .25); });
       const wide = v.camera.aspect > 1.1;
       stageG.position.set(wide ? 1.9 : 0, wide ? 0 : -1.1, 0);
       const fit = 2 * Math.tan(15 * RAD), dist = Math.max(6.4 / fit, (wide ? 9.5 : 5.6) / (fit * v.camera.aspect));
@@ -413,7 +432,6 @@ if (webgl) {
       v.dirty = true;
       return !reduced;
     };
-    return { v, setFinish: (c) => { m.bob.color.set(c); v.dirty = true; } };
   })();
   kick();
 }

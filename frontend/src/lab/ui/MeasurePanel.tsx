@@ -12,6 +12,7 @@ import { BOBS } from "../physics";
 import type { LabState, Measurement } from "../state";
 import { TapeZoom } from "../TapeZoom";
 import { useSnapshot } from "../useSnapshot";
+import { Tex } from "../../shared/Tex";
 
 const RAD = Math.PI / 180;
 
@@ -133,10 +134,11 @@ export function MeasurePanel({ engine, state, update, goToSetup }: Props) {
           ) : null}
           <div className="inline-field">
             <label htmlFor="length-input">
-              <i>l</i> =
+              <Tex tex="l =" />
             </label>
             <input
               id="length-input"
+              aria-label="Длина l, см"
               className="input"
               inputMode="decimal"
               placeholder="например, 62,4"

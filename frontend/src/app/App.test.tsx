@@ -49,7 +49,37 @@ describe("App routes", () => {
   it("shows the project list to a logged-in user", () => {
     renderApp("/projects", userValue);
     expect(screen.getByRole("heading", { name: "Projects list" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Мой аккаунт/ })).toBeInTheDocument();
+  });
+
+  it("opens the account list: projects, settings, logout; no admin panel for a normal user", async () => {
+    renderApp("/projects", userValue);
+    const button = screen.getByRole("button", { name: /Мой аккаунт/ });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("danis")).toBeInTheDocument();
+    expect(screen.getByText("ученик")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Мои проекты" })).toHaveAttribute("href", "/projects");
+    expect(screen.getByRole("link", { name: "Настройки" })).toHaveAttribute("href", "/settings");
+    expect(screen.queryByRole("link", { name: "Панель админа" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Выйти" })).toBeInTheDocument();
+  });
+
+  it("shows the admin panel link to admins and closes the list with Escape", async () => {
+    renderApp("/projects", { ...userValue, is_admin: true });
+    await userEvent.click(screen.getByRole("button", { name: /Мой аккаунт/ }));
+    expect(screen.getByRole("link", { name: "Панель админа" })).toHaveAttribute("href", "/admin");
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("link", { name: "Панель админа" })).not.toBeInTheDocument();
+  });
+
+  it("closes the account list after moving to another page", async () => {
+    renderApp("/projects", userValue);
+    await userEvent.click(screen.getByRole("button", { name: /Мой аккаунт/ }));
+    await userEvent.click(screen.getByRole("link", { name: "Настройки" }));
+    expect(screen.getByRole("heading", { name: "Настройки" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Мои проекты" })).not.toBeInTheDocument();
   });
 
   it("opens the lab full screen, without the shared header", async () => {
@@ -86,6 +116,7 @@ describe("App routes", () => {
   it("shows a logout failure while keeping the current page", async () => {
     const logout = vi.fn().mockRejectedValueOnce(new Error("Нет связи с сервером."));
     renderApp("/projects", userValue, logout);
+    await userEvent.click(screen.getByRole("button", { name: /Мой аккаунт/ }));
     await userEvent.click(screen.getByRole("button", { name: "Выйти" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Нет связи с сервером.");
     expect(screen.getByRole("heading", { name: "Projects list" })).toBeInTheDocument();

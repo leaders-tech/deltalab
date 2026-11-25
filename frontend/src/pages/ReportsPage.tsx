@@ -12,6 +12,7 @@ import { useAuth } from "../app/auth";
 import { apiUrl, postForFile, postJson } from "../shared/api";
 import type { Report, ReportFile, ReportStatus } from "../shared/types";
 import { formatDate } from "../shared/projects";
+import { AdminTabs } from "./AdminTabs";
 
 type Filter = ReportStatus | "all";
 
@@ -159,6 +160,7 @@ export function ReportsPage() {
 
   return (
     <main className="page">
+      <AdminTabs />
       <div className="page-head">
         <div>
           <h1>Репорты</h1>

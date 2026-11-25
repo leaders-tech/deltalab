@@ -59,6 +59,12 @@ async def delete_session(db: aiosqlite.Connection, session_id: str) -> None:
     await db.commit()
 
 
+async def delete_other_sessions(db: aiosqlite.Connection, user_id: int, keep_session_id: str) -> None:
+    """Log the user out everywhere except this browser (used after a password change)."""
+    await db.execute("DELETE FROM refresh_sessions WHERE user_id = ? AND id <> ?", (user_id, keep_session_id))
+    await db.commit()
+
+
 async def delete_expired_sessions(db: aiosqlite.Connection) -> None:
     await db.execute("DELETE FROM refresh_sessions WHERE expires_at <= ?", (utc_now_text(),))
     await db.commit()

@@ -1,4 +1,4 @@
-"""Handle sign-up, login, refresh, logout, and current-user auth endpoints.
+"""Handle sign-up, login, refresh, logout, password change, and current-user auth endpoints.
 
 Edit this file when auth endpoint behavior, cookies, or refresh-session rules change.
 Copy the route and helper pattern here when you add another small auth endpoint group.
@@ -19,9 +19,9 @@ from backend.auth.passwords import hash_password, verify_password
 from backend.auth.rate_limit import check_rate_limit
 from backend.auth.tokens import build_access_token, create_refresh_token_pair, hash_refresh_token
 from backend.config import Settings
-from backend.db.refresh_sessions import create_session, delete_expired_sessions, delete_session, get_session, rotate_session
+from backend.db.refresh_sessions import create_session, delete_expired_sessions, delete_other_sessions, delete_session, get_session, rotate_session
 from backend.db.seed import ADMIN_USERNAME
-from backend.db.users import create_user, get_user_by_id, get_user_by_username, row_to_user
+from backend.db.users import create_user, get_user_by_id, get_user_by_username, row_to_user, set_user_password
 from backend.http.json_api import AppError, fail, ok, read_json
 from backend.http.middleware import require_allowed_origin
 
@@ -78,6 +78,16 @@ MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_LENGTH = 128
 
 
+def check_new_password(username: str, password: str) -> None:
+    """The same password rules for sign-up and for a password change."""
+    if len(password) < MIN_PASSWORD_LENGTH:
+        raise AppError(400, "weak_password", f"Пароль должен быть не короче {MIN_PASSWORD_LENGTH} символов.")
+    if len(password) > MAX_PASSWORD_LENGTH:
+        raise AppError(400, "weak_password", f"Пароль должен быть не длиннее {MAX_PASSWORD_LENGTH} символов.")
+    if password.lower() == username.lower():
+        raise AppError(400, "weak_password", "Пароль не должен совпадать с логином.")
+
+
 async def _start_session(request: web.Request, user_row: Any) -> web.Response:
     """Create a refresh session for this user and return a response with both login cookies."""
     db = request.app[DB]
@@ -123,12 +133,7 @@ async def register(request: web.Request) -> web.Response:
         raise AppError(400, "bad_username", "Логин: от 3 до 32 символов, латинские буквы, цифры, точка, дефис или _.")
     if username.lower() in RESERVED_USERNAMES:
         raise AppError(409, "username_taken", "Этот логин уже занят.")
-    if len(password) < MIN_PASSWORD_LENGTH:
-        raise AppError(400, "weak_password", f"Пароль должен быть не короче {MIN_PASSWORD_LENGTH} символов.")
-    if len(password) > MAX_PASSWORD_LENGTH:
-        raise AppError(400, "weak_password", f"Пароль должен быть не длиннее {MAX_PASSWORD_LENGTH} символов.")
-    if password.lower() == username.lower():
-        raise AppError(400, "weak_password", "Пароль не должен совпадать с логином.")
+    check_new_password(username, password)
 
     user_row = await create_user(request.app[DB], username, hash_password(password))
     if user_row is None:
@@ -198,9 +203,36 @@ async def me(request: web.Request) -> web.Response:
     return ok({"user": row_to_user(user_row)})
 
 
+async def change_password(request: web.Request) -> web.Response:
+    """Settings page: a new password. Other browsers of this user are logged out, this one stays logged in."""
+    require_allowed_origin(request)
+    user = require_user(request)
+    check_rate_limit(request, request.app[AUTH_LIMITER], "password")
+    payload = await read_json(request)
+    current = str(payload.get("current_password", ""))
+    new = str(payload.get("new_password", ""))
+    db = request.app[DB]
+    user_row = await get_user_by_id(db, user["id"])
+    if user_row is None:
+        raise AppError(401, "not_authenticated", "Пользователь не найден.")
+    if user_row["username"].lower() == ADMIN_USERNAME:
+        raise AppError(400, "bad_request", "Пароль аккаунта admin меняется только в секрете ADMIN_PASSWORD на tlfpaas.")
+    if not current or not verify_password(user_row["password_hash"], current):
+        raise AppError(400, "wrong_password", "Текущий пароль введён неверно.")
+    check_new_password(user_row["username"], new)
+    if new == current:
+        raise AppError(400, "weak_password", "Новый пароль совпадает со старым.")
+
+    await set_user_password(db, user_row["id"], hash_password(new))
+    parsed_cookie = _parse_refresh_cookie(request.cookies.get(request.app[SETTINGS].refresh_cookie_name))
+    await delete_other_sessions(db, user_row["id"], parsed_cookie[0] if parsed_cookie else "")
+    return ok({"changed": True})
+
+
 def setup_auth_routes(app: web.Application) -> None:
     app.router.add_post("/api/auth/register", register)
     app.router.add_post("/api/auth/login", login)
     app.router.add_post("/api/auth/refresh", refresh)
     app.router.add_post("/api/auth/logout", logout)
     app.router.add_post("/api/auth/me", me)
+    app.router.add_post("/api/auth/change-password", change_password)

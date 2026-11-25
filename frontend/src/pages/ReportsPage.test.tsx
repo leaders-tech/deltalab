@@ -6,9 +6,10 @@ Copy a test pattern here when you add another admin page with a list and actions
 */
 
 import "@testing-library/jest-dom/vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import { AuthContext } from "../app/auth";
 import type { Report, User } from "../shared/types";
 import { ReportsPage, reportsToText, sizeText } from "./ReportsPage";
@@ -27,7 +28,9 @@ const helper: User = { ...owner, id: 2, username: "boss", is_owner: false };
 function renderPage(user: User = owner) {
   return render(
     <AuthContext.Provider value={{ user, loading: false, login: vi.fn(), register: vi.fn(), logout: vi.fn() }}>
-      <ReportsPage />
+      <MemoryRouter initialEntries={["/admin/reports"]}>
+        <ReportsPage />
+      </MemoryRouter>
     </AuthContext.Provider>,
   );
 }
@@ -110,7 +113,8 @@ describe("ReportsPage", () => {
     const picture = await screen.findByRole("img", { name: "screen.png" });
     expect(picture).toHaveAttribute("src", "/api/admin/reports/files/11");
     expect(screen.getByRole("link", { name: /log\.txt · 1 КБ/ })).toHaveAttribute("href", "/api/admin/reports/files/12");
-    expect(screen.getAllByRole("link")).toHaveLength(2);
+    // Two file links inside the report; the other two links are the admin panel tabs.
+    expect(within(screen.getByRole("list", { name: /Файлы репорта/ })).getAllByRole("link")).toHaveLength(2);
   });
 
   it("hides the delete button from admins who are not the main admin", async () => {

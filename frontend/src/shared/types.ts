@@ -9,7 +9,7 @@ export type User = {
   username: string;
   /** Admin: sees users and reports, marks reports as fixed. */
   is_admin: boolean;
-  /** Main admin (the account "admin"): also gives and takes admin rights and deletes. */
+  /** Main admin (the admin accounts "admin" and "dnxsqw"): also gives and takes admin rights and deletes. */
   is_owner: boolean;
   created_at: string;
   updated_at: string;

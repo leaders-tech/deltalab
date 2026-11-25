@@ -1,6 +1,7 @@
 /*
 This file keeps the list of lab templates and small text helpers for project cards.
 Edit this file when a template is added or becomes ready, or when card texts change.
+Formulas in descriptions are LaTeX between $…$ (drawn by TexText).
 Copy a helper here when another page needs a small formatting function.
 */
 
@@ -10,12 +11,12 @@ export const TEMPLATES: Template[] = [
   {
     id: "pendulum",
     name: "Математический маятник",
-    description: "Соберите маятник на штативе, измерьте длину и период, постройте T²(l) и найдите g.",
+    description: "Соберите маятник на штативе, измерьте длину и период, постройте $T^2(l)$ и найдите $g$.",
     ready: true,
   },
-  { id: "spring", name: "Пружинный маятник", description: "Жёсткость пружины и период колебаний груза.", ready: false },
-  { id: "pulley", name: "Блоки", description: "Два груза через блок: ускорение и второй закон Ньютона.", ready: false },
-  { id: "incline", name: "Наклонная плоскость", description: "Время спуска бруска и коэффициент трения.", ready: false },
+  { id: "spring", name: "Пружинный маятник", description: "Жёсткость пружины $k$ и период колебаний груза.", ready: false },
+  { id: "circuit", name: "Электрическая цепь", description: "Ток $I$ и напряжение $U$: проверка закона Ома $I = U/R$.", ready: false },
+  { id: "heat", name: "Нагрев и теплоёмкость", description: "Нагрев воды: удельная теплоёмкость $c$ по графику $t(\\tau)$.", ready: false },
 ];
 
 const dateFormat = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });

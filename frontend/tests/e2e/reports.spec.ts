@@ -52,11 +52,14 @@ test("a user sends a report and the admin sees it in the log", async ({ page, co
   await expect(dialog.getByText("Спасибо! Мы получили сообщение и посмотрим.")).toBeVisible();
 
   await page.goto("/projects");
+  await page.getByRole("button", { name: /Мой аккаунт/ }).click();
   await page.getByRole("button", { name: "Выйти" }).click();
   await page.goto("/login");
   await page.getByLabel("Логин").fill("admin");
   await page.getByLabel("Пароль").fill("admin");
   await page.getByRole("button", { name: "Войти" }).click();
+  await page.getByRole("button", { name: /Мой аккаунт/ }).click();
+  await page.getByRole("link", { name: "Панель админа" }).click();
   await page.getByRole("link", { name: "Репорты" }).click();
   await expect(page.getByRole("heading", { name: "Репорты" })).toBeVisible();
   const item = page.getByRole("listitem").filter({ hasText: text });
@@ -123,11 +126,14 @@ test("the report button works on the app pages and inside the lab", async ({ pag
   await expect(dialog.getByText("Спасибо! Мы получили сообщение и посмотрим.")).toBeVisible({ timeout: 15_000 });
 
   await page.goto("/projects");
+  await page.getByRole("button", { name: /Мой аккаунт/ }).click();
   await page.getByRole("button", { name: "Выйти" }).click();
   await page.goto("/login");
   await page.getByLabel("Логин").fill("admin");
   await page.getByLabel("Пароль").fill("admin");
   await page.getByRole("button", { name: "Войти" }).click();
+  await page.getByRole("button", { name: /Мой аккаунт/ }).click();
+  await page.getByRole("link", { name: "Панель админа" }).click();
   await page.getByRole("link", { name: "Репорты" }).click();
   const fromList = page.getByRole("listitem").filter({ hasText: `Список проектов ${username}` });
   await expect(fromList).toBeVisible();

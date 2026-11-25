@@ -11,6 +11,7 @@ import { postJson } from "../shared/api";
 import { PencilIcon, PendulumArt, TrashIcon } from "../shared/icons";
 import type { Project, ProjectSummary } from "../shared/types";
 import { TEMPLATES, formatDate, measurementsLabel, type Template } from "../shared/projects";
+import { TexText } from "../shared/Tex";
 
 function CreateDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
@@ -50,7 +51,9 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
             <button key={item.id} type="button" className="template" aria-pressed={template === item.id} disabled={!item.ready} onClick={() => pick(item)}>
               {item.ready ? <span className="badge blue">Доступно</span> : <span className="badge">Скоро</span>}
               <span className="t-name">{item.name}</span>
-              <span className="t-desc">{item.description}</span>
+              <span className="t-desc">
+                <TexText text={item.description} />
+              </span>
             </button>
           ))}
         </div>
@@ -199,9 +202,6 @@ export function ProjectsPage() {
           <h1>Мои проекты</h1>
           <p>Привет, {user?.username}! Здесь хранятся ваши установки и измерения.</p>
         </div>
-        <button className="btn lg" type="button" onClick={() => setCreating(true)}>
-          Создать новый проект
-        </button>
       </div>
 
       {error ? (
@@ -216,7 +216,7 @@ export function ProjectsPage() {
         <section className="empty">
           <PendulumArt />
           <h2>Пока нет ни одного проекта</h2>
-          <p>Создайте первый: соберите маятник, снимите показания и найдите ускорение свободного падения.</p>
+          <p>Создайте первый: выберите эксперимент, соберите установку и снимите показания приборами.</p>
           <button className="btn lg" type="button" onClick={() => setCreating(true)}>
             Создать новый проект
           </button>

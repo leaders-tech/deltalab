@@ -1,6 +1,7 @@
 /*
 This file shows the admin-only page: every registered user, their role, and how many projects each one has.
-The main admin (the account "admin") also gives and takes admin rights here; other admins only see the list.
+The main admins ("admin" and "dnxsqw") also give and take admin rights here; other admins only see the list.
+It is the first tab of the admin panel (see AdminTabs.tsx); the second tab is the report log.
 Edit this file when the admin page, the user list, or the role rules change.
 Copy this file as a starting point when you add another admin-only page.
 */
@@ -10,13 +11,10 @@ import { useAuth } from "../app/auth";
 import { postJson } from "../shared/api";
 import type { User } from "../shared/types";
 import { formatDate } from "../shared/projects";
+import { AdminTabs } from "./AdminTabs";
+import { roleName } from "../shared/roles";
 
-export function roleName(user: User): string {
-  if (user.is_owner) {
-    return "главный админ";
-  }
-  return user.is_admin ? "админ" : "ученик";
-}
+export { roleName };
 
 export function AdminPage() {
   const { user: me } = useAuth();
@@ -58,6 +56,7 @@ export function AdminPage() {
 
   return (
     <main className="page">
+      <AdminTabs />
       <div className="page-head">
         <div>
           <h1>Пользователи</h1>

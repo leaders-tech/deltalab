@@ -10,6 +10,8 @@ import { computeG, points } from "../series";
 import { adviceFor } from "../advice";
 import type { LabState } from "../state";
 import { Chart } from "./Chart";
+import { Tex, TexText } from "../../shared/Tex";
+import { numTex } from "../../shared/tex";
 
 type Props = {
   state: LabState;
@@ -32,10 +34,10 @@ export function GraphPanel({ state, update }: Props) {
         <div className="chart-controls">
           <div className="segmented" role="group" aria-label="Что откладывать по вертикали">
             <button type="button" aria-pressed={graph.kind === "T2"} onClick={() => setGraph({ kind: "T2" })}>
-              T² от l
+              <Tex tex="T^2" /> от <Tex tex="l" />
             </button>
             <button type="button" aria-pressed={graph.kind === "T"} onClick={() => setGraph({ kind: "T" })}>
-              T от l
+              <Tex tex="T" /> от <Tex tex="l" />
             </button>
           </div>
           <label className="check">
@@ -59,7 +61,7 @@ export function GraphPanel({ state, update }: Props) {
         <Chart points={shown} kind={graph.kind} fit={result.ok ? result.fit : null} />
         {graph.kind === "T" ? (
           <p className="small muted" style={{ margin: "4px 0 8px" }}>
-            Кривая — это та же прямая T² = k·l + b, пересчитанная в T. По графику T(l) наклон не найти: он не прямой.
+            <TexText text="Кривая — это та же прямая $T^2 = k\,l + b$, пересчитанная в $T$. По графику $T(l)$ наклон не найти: он не прямой." />
           </p>
         ) : null}
       </section>
@@ -71,33 +73,49 @@ export function GraphPanel({ state, update }: Props) {
             {result.ok ? (
               <>
                 <p className="result-big">
-                  g = {withError(result.g, result.sg)} <small>м/с²</small>
+                  <Tex tex={`g = ${numTex(withError(result.g, result.sg))}\\ \\text{м/с}^2`} />
                 </p>
                 <dl className="kv">
-                  <dt>Наклон k</dt>
-                  <dd>{withError(result.fit.k, result.fit.sk)} с²/м</dd>
+                  <dt>
+                    Наклон <Tex tex="k" />
+                  </dt>
+                  <dd>
+                    <Tex tex={`${numTex(withError(result.fit.k, result.fit.sk))}\\ \\text{с}^2/\\text{м}`} />
+                  </dd>
                   {!graph.throughOrigin ? (
                     <>
-                      <dt>Свободный член b</dt>
-                      <dd>{withError(result.fit.b, result.fit.sb)} с²</dd>
+                      <dt>
+                        Свободный член <Tex tex="b" />
+                      </dt>
+                      <dd>
+                        <Tex tex={`${numTex(withError(result.fit.b, result.fit.sb))}\\ \\text{с}^2`} />
+                      </dd>
                     </>
                   ) : null}
                   <dt>Точек / разных длин</dt>
                   <dd>
                     {result.n} / {result.lengths}
                   </dd>
-                  <dt>R²</dt>
-                  <dd>{fmt(result.fit.r2, 4)}</dd>
-                  <dt>Табличное g</dt>
-                  <dd>≈ 9,81 м/с²</dd>
+                  <dt>
+                    <Tex tex="R^2" />
+                  </dt>
+                  <dd>
+                    <Tex tex={numTex(fmt(result.fit.r2, 4))} />
+                  </dd>
+                  <dt>
+                    Табличное <Tex tex="g" />
+                  </dt>
+                  <dd>
+                    <Tex tex="\approx 9{,}81\ \text{м/с}^2" />
+                  </dd>
                   <dt>Отличие</dt>
                   <dd>
-                    {fmt(result.g - G, 2)} м/с² ({fmt((Math.abs(result.g - G) / G) * 100, 1)} %)
+                    <Tex tex={`${numTex(fmt(result.g - G, 2))}\\ \\text{м/с}^2\\ (${numTex(fmt((Math.abs(result.g - G) / G) * 100, 1))}\\,\\%)`} />
                   </dd>
                 </dl>
                 {adviceFor(result, state).map((text) => (
                   <p key={text} className="hint">
-                    {text}
+                    <TexText text={text} />
                   </p>
                 ))}
                 <p className="small muted">Погрешность здесь — случайная, по разбросу точек вокруг прямой (метод наименьших квадратов).</p>
@@ -108,10 +126,19 @@ export function GraphPanel({ state, update }: Props) {
           </div>
         </section>
         <section className="panel">
-          <h2>Почему T² от l</h2>
-          <p className="lead" style={{ fontSize: 14, color: "var(--deep)" }}>
-            Для малых колебаний T = 2π√(l/g). Возведём в квадрат: T² = (4π²/g)·l — это прямая через ноль. Её наклон k = 4π²/g, отсюда g = 4π²/k.
-          </p>
+          <h2>
+            Почему <Tex tex="T^2" /> от <Tex tex="l" />
+          </h2>
+          <div className="lead" style={{ fontSize: 14, color: "var(--deep)" }}>
+            <p>
+              <TexText text="Для малых колебаний $T = 2\pi\sqrt{l/g}$. Возведём в квадрат:" />
+            </p>
+            <Tex display tex="T^2 = \frac{4\pi^2}{g}\,l" />
+            <p>
+              <TexText text="Это прямая через ноль. Её наклон $k = 4\pi^2/g$, отсюда" />
+            </p>
+            <Tex display tex="g = \frac{4\pi^2}{k}." />
+          </div>
         </section>
       </aside>
     </div>

@@ -9,6 +9,8 @@ import { fmt, type LineFit } from "../analysis";
 import { BOBS, type BobId } from "../physics";
 import { SERIES, SERIES_HEX, type Point } from "../series";
 import { niceTicks } from "../ticks";
+import { Tex } from "../../shared/Tex";
+import { numTex } from "../../shared/tex";
 
 const W = 720;
 const H = 430;
@@ -116,12 +118,6 @@ export function Chart({ points, kind, fit, interactive = true, hex = false }: Pr
             </g>
           ))}
           <line x1={M.left} x2={M.left} y1={M.top - 6} y2={H - M.bottom} stroke="#86868b" />
-          <text x={W - M.right} y={H - 10} textAnchor="end" fontSize="14" fill="#1d1d1f" fontStyle="italic">
-            l, м
-          </text>
-          <text x={M.left} y={12} textAnchor="start" fontSize="14" fill="#1d1d1f" fontStyle="italic">
-            {yTitle}
-          </text>
 
           {fitPath ? <path d={fitPath} fill="none" stroke="#474747" strokeWidth={2} strokeLinecap="round" /> : null}
 
@@ -156,14 +152,21 @@ export function Chart({ points, kind, fit, interactive = true, hex = false }: Pr
             </text>
           ) : null}
         </svg>
+        {/* Axis titles are HTML on top of the picture, so they can be drawn as LaTeX. */}
+        <span className="axis-title y" style={{ left: `${(M.left / W) * 100}%` }}>
+          <Tex mathml={hex} tex={kind === "T2" ? String.raw`T^2,\ \text{с}^2` : String.raw`T,\ \text{с}`} />
+        </span>
+        <span className="axis-title x" style={{ right: `${(M.right / W) * 100}%` }}>
+          <Tex mathml={hex} tex={String.raw`l,\ \text{м}`} />
+        </span>
         {interactive && hover ? (
           <div className="chart-tip" style={{ left: `${(px(hover.L) / W) * 100}%`, top: `${(py(value(hover)) / H) * 100}%` }}>
             <strong>
-              {kind === "T2" ? "T²" : "T"} = {fmt(value(hover), 3)} {kind === "T2" ? "с²" : "с"}
+              <Tex tex={`${kind === "T2" ? "T^2" : "T"} = ${numTex(fmt(value(hover), 3))}\\ ${kind === "T2" ? "\\text{с}^2" : "\\text{с}"}`} />
             </strong>
             <br />
             <span className="muted">
-              l = {fmt(hover.L * 100, 1)} см · {BOBS[hover.bob].name.toLowerCase()} · N = {hover.m.N}
+              <Tex tex={`l = ${numTex(fmt(hover.L * 100, 1))}\\ \\text{см}`} /> · {BOBS[hover.bob].name.toLowerCase()} · <Tex tex={`N = ${hover.m.N}`} />
             </span>
           </div>
         ) : null}

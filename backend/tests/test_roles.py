@@ -1,5 +1,5 @@
-"""Test the three roles: a normal user, an admin, and the main admin (the account "admin").
-Only the main admin gives and takes admin rights; taking them away works at once, even with a fresh login cookie.
+"""Test the three roles: a normal user, an admin, and the main admins (the admin accounts "admin" and "dnxsqw").
+Only a main admin gives and takes admin rights; taking them away works at once, even with a fresh login cookie.
 
 Edit this file when role rules or the admin user endpoints change.
 Copy a test pattern here when you add another action that only the main admin may do.
@@ -118,3 +118,34 @@ async def test_set_admin_unknown_user(client, people, auth_headers) -> None:
 async def test_set_admin_from_other_site_is_rejected(client, people) -> None:
     response, _ = await set_admin(client, {"Origin": "https://evil.example"}, people["student"]["id"], True)
     assert response.status == 403
+
+
+@pytest.mark.asyncio
+async def test_dnxsqw_is_a_main_admin(client, create_user, auth_headers) -> None:
+    await create_user("dnxsqw", "dnx-pass-123", True)
+    await create_user("student", "student-pass")
+    await login(client, "dnxsqw", "dnx-pass-123", auth_headers)
+    people = await users_by_name(client, auth_headers)
+    assert people["dnxsqw"]["is_owner"] is True
+    response, payload = await set_admin(client, auth_headers, people["student"]["id"], True)
+    assert response.status == 200
+    assert payload["data"]["user"]["is_admin"] is True
+
+
+@pytest.mark.asyncio
+async def test_dnxsqw_role_cannot_change(client, people, create_user, auth_headers) -> None:
+    await create_user("DnxSqw", "dnx-pass-123", True)
+    dnx = (await users_by_name(client, auth_headers))["DnxSqw"]
+    response, payload = await set_admin(client, auth_headers, dnx["id"], False)
+    assert response.status == 400
+    assert payload["error"]["message"] == "Роль главного админа изменить нельзя."
+
+
+@pytest.mark.asyncio
+async def test_owner_name_without_admin_rights_is_a_normal_user(client, people, create_user, auth_headers) -> None:
+    # Someone who signs up as "dnxsqw" on an empty database does not become a main admin, and cannot be made one.
+    await create_user("dnxsqw", "dnx-pass-123")
+    dnx = (await users_by_name(client, auth_headers))["dnxsqw"]
+    assert (dnx["is_admin"], dnx["is_owner"]) == (False, False)
+    response, _ = await set_admin(client, auth_headers, dnx["id"], True)
+    assert response.status == 400

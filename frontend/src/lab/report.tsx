@@ -1,5 +1,6 @@
 /*
 This file builds the downloadable HTML report and the short summary of an experiment.
+Formulas in the report are LaTeX turned into MathML (m() and mt() below): browsers draw MathML without extra files.
 Edit this file when the report or the summary changes.
 Copy this pattern when another experiment needs its own report.
 */
@@ -11,6 +12,11 @@ import { BOBS, BOB_IDS } from "./physics";
 import { computeG, groups, points } from "./series";
 import { period, type LabState } from "./state";
 import { Chart } from "./ui/Chart";
+import { numTex, texHtml, textWithTexHtml } from "../shared/tex";
+
+/** One formula, and text with $…$ formulas, as MathML for the report file. */
+const m = (tex: string, display = false) => texHtml(tex, display, "mathml");
+const mt = (text: string) => textWithTexHtml(text, "mathml");
 
 export function summaryLines(state: LabState): { label: string; value: string }[] {
   const list = state.measurements;
@@ -25,7 +31,6 @@ export function summaryLines(state: LabState): { label: string; value: string }[
     { label: "Грузы", value: usedBobs.length ? usedBobs.join(", ") : "—" },
   ];
 }
-
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** A standalone HTML report: opens in any browser and prints to PDF. */
@@ -45,10 +50,10 @@ export function buildReport(title: string, username: string, state: LabState): s
     .map((line) => `<tr><th class="l">${escapeHtml(line.label)}</th><td class="l">${escapeHtml(line.value)}</td></tr>`)
     .join("");
   const resultHtml = result.ok
-    ? `<p class="big">g = ${withError(result.g, result.sg)} м/с²</p>
-       <p>По наклону прямой T² = k·l${graph.throughOrigin ? "" : " + b"}: k = ${withError(result.fit.k, result.fit.sk)} с²/м${graph.throughOrigin ? "" : `, b = ${withError(result.fit.b, result.fit.sb)} с²`}, R² = ${fmt(result.fit.r2, 4)}, точек — ${result.n}, разных длин — ${result.lengths}.</p>
+    ? `<p class="big">${m(`g = ${numTex(withError(result.g, result.sg))}\\ \\text{м/с}^2`)}</p>
+       <p>По наклону прямой ${m(graph.throughOrigin ? "T^2 = k\\,l" : "T^2 = k\\,l + b")}: ${m(`k = ${numTex(withError(result.fit.k, result.fit.sk))}\\ \\text{с}^2/\\text{м}`)}${graph.throughOrigin ? "" : `, ${m(`b = ${numTex(withError(result.fit.b, result.fit.sb))}\\ \\text{с}^2`)}`}, ${m(`R^2 = ${numTex(fmt(result.fit.r2, 4))}`)}, точек — ${result.n}, разных длин — ${result.lengths}.</p>
        ${adviceFor(result, state)
-         .map((a) => `<p class="note">${escapeHtml(a)}</p>`)
+         .map((a) => `<p class="note">${mt(a)}</p>`)
          .join("")}`
     : `<p class="note">${escapeHtml(result.reason)}</p>`;
   const conclusion = state.conclusion.trim() ? escapeHtml(state.conclusion).replace(/\n/g, "<br>") : "<span class='muted'>Вывод не написан.</span>";
@@ -64,18 +69,20 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font
 th,td{padding:6px 8px;border-bottom:1px solid #e5e5ea;text-align:right}th{color:#6e6e73;font-weight:500}.l{text-align:left}
 .note{border-left:3px solid #0071e3;padding:2px 0 2px 10px;margin:8px 0}
 svg{max-width:100%;height:auto}
+.chart-wrap>div{position:relative;margin:20px 0}.axis-title{position:absolute;font-size:14px;white-space:nowrap}.axis-title.y{top:-14px}.axis-title.x{bottom:-10px}
+math{font-size:1.05em}
 @media print{body{margin:0}}
 </style></head><body>
 <h1>${escapeHtml(title)}</h1>
 <p class="muted">Лабораторная работа «Математический маятник» · DeltaLab · ${escapeHtml(username)} · ${escapeHtml(date)}</p>
-<h2>Цель</h2><p>Определить ускорение свободного падения g по зависимости квадрата периода колебаний маятника от его длины.</p>
+<h2>Цель</h2><p>Определить ускорение свободного падения ${m("g")} по зависимости квадрата периода колебаний маятника от его длины.</p>
 <h2>Кратко об опыте</h2><table>${summary}</table>
 <h2>Журнал измерений</h2>
-<table><thead><tr><th>№</th><th class="l">Груз</th><th>l, см</th><th>θ₀, °</th><th>N</th><th>t, с</th><th>T, с</th><th>T², с²</th></tr></thead><tbody>${rows || "<tr><td colspan='8' class='l muted'>Нет измерений</td></tr>"}</tbody></table>
-<h2>График T²(l)</h2>${chart}
+<table><thead><tr><th>№</th><th class="l">Груз</th><th>${m("l")}, см</th><th>${m("\\theta_0")}, °</th><th>${m("N")}</th><th>${m("t")}, с</th><th>${m("T")}, с</th><th>${m("T^2")}, ${m("\\text{с}^2")}</th></tr></thead><tbody>${rows || "<tr><td colspan='8' class='l muted'>Нет измерений</td></tr>"}</tbody></table>
+<h2>График ${m("T^2(l)")}</h2>${chart}
 <h2>Результат</h2>${resultHtml}
 <h2>Вывод</h2><p>${conclusion}</p>
-<p class="muted" style="margin-top:32px;font-size:12px">Время измерено секундомером, который нажимал ученик; длина — рулеткой с ценой деления 1 мм. Погрешность g — случайная, по методу наименьших квадратов.</p>
+<p class="muted" style="margin-top:32px;font-size:12px">Время измерено секундомером, который нажимал ученик; длина — рулеткой с ценой деления 1 мм. Погрешность ${m("g")} — случайная, по методу наименьших квадратов.</p>
 </body></html>`;
 }
 

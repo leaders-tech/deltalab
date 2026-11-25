@@ -32,7 +32,7 @@ async def admin_users_list(request: web.Request) -> web.Response:
 
 
 async def admin_users_set_admin(request: web.Request) -> web.Response:
-    """Only the main admin: make a user an admin, or take admin rights away. The main admin's own role never changes."""
+    """Only the main admin: make a user an admin, or take admin rights away. A main admin's role never changes."""
     require_allowed_origin(request)
     await require_owner(request)
     payload = await read_json(request)
