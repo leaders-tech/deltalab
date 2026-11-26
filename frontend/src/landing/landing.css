@@ -201,75 +201,93 @@ button {
   aspect-ratio: 542 / 112;
   overflow: visible;
 }
-/* Opening animation of the big logo: the three parts of the triangle start a little apart, run together until they
-   touch, then move back to their normal place. The words slide in while that happens. */
+/* Opening animation of the big logo. The three parts of the triangle behave like magnets that push each other away:
+   they fly together, the push grows fast when they get close (about 1/distance²), so they stop with a small gap,
+   then friction lets them slide back to their normal place. --dl-s is how far each part is from that place
+   (in logo units, plus = outward). The key points below come from a small simulation of exactly this motion
+   (pull to the place + push 1/d² + friction), so edit the numbers only together. */
+@property --dl-s {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+.hero-logo svg {
+  animation: dl-magnet 2.64s 0.5s both linear;
+}
 .hero-logo .dl-t {
-  animation: dl-top 1.5s 0.5s both;
+  transform: translate(0, calc(var(--dl-s) * -1px));
+  animation: dl-show 0.25s 0.5s both;
 }
 .hero-logo .dl-l {
-  animation: dl-left 1.5s 0.5s both;
+  transform: translate(calc(var(--dl-s) * -0.866px), calc(var(--dl-s) * 0.5px));
+  animation: dl-show 0.25s 0.5s both;
 }
 .hero-logo .dl-r {
-  animation: dl-right 1.5s 0.5s both;
+  transform: translate(calc(var(--dl-s) * 0.866px), calc(var(--dl-s) * 0.5px));
+  animation: dl-show 0.25s 0.5s both;
 }
 .hero-logo .dl-w {
-  animation: dl-word 0.9s 0.9s both cubic-bezier(0.2, 0.8, 0.3, 1);
+  animation: dl-word 0.9s 0.85s both cubic-bezier(0.2, 0.8, 0.3, 1);
 }
-@keyframes dl-top {
-  0% {
-    transform: translate(0, -34px);
-    opacity: 0;
-    animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6);
+@keyframes dl-magnet {
+  0.0% {
+    --dl-s: 28.7;
   }
-  20% {
-    opacity: 1;
+  1.8% {
+    --dl-s: 19.8;
   }
-  45% {
-    transform: translate(0, 21px);
-    opacity: 1;
-    animation-timing-function: cubic-bezier(0.15, 0.75, 0.3, 1);
+  3.7% {
+    --dl-s: 11.9;
   }
-  100% {
-    transform: none;
-    opacity: 1;
+  5.7% {
+    --dl-s: 5.0;
+  }
+  7.8% {
+    --dl-s: -1.0;
+  }
+  10.2% {
+    --dl-s: -6.3;
+  }
+  12.7% {
+    --dl-s: -10.6;
+  }
+  15.2% {
+    --dl-s: -13.7;
+  }
+  17.4% {
+    --dl-s: -15.1;
+  }
+  18.8% {
+    --dl-s: -15.2;
+  }
+  20.3% {
+    --dl-s: -14.6;
+  }
+  28.0% {
+    --dl-s: -9.1;
+  }
+  33.3% {
+    --dl-s: -6.2;
+  }
+  38.8% {
+    --dl-s: -4.2;
+  }
+  45.1% {
+    --dl-s: -2.7;
+  }
+  53.2% {
+    --dl-s: -1.6;
+  }
+  63.6% {
+    --dl-s: -1.0;
+  }
+  100.0% {
+    --dl-s: 0.0;
   }
 }
-@keyframes dl-left {
-  0% {
-    transform: translate(-29.44px, 17px);
+@keyframes dl-show {
+  from {
     opacity: 0;
-    animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6);
-  }
-  20% {
-    opacity: 1;
-  }
-  45% {
-    transform: translate(18.19px, -10.5px);
-    opacity: 1;
-    animation-timing-function: cubic-bezier(0.15, 0.75, 0.3, 1);
-  }
-  100% {
-    transform: none;
-    opacity: 1;
-  }
-}
-@keyframes dl-right {
-  0% {
-    transform: translate(29.44px, 17px);
-    opacity: 0;
-    animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6);
-  }
-  20% {
-    opacity: 1;
-  }
-  45% {
-    transform: translate(-18.19px, -10.5px);
-    opacity: 1;
-    animation-timing-function: cubic-bezier(0.15, 0.75, 0.3, 1);
-  }
-  100% {
-    transform: none;
-    opacity: 1;
   }
 }
 @keyframes dl-word {
@@ -283,6 +301,7 @@ button {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .hero-logo svg,
   .hero-logo .dl-t,
   .hero-logo .dl-l,
   .hero-logo .dl-r,
