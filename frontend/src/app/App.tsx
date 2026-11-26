@@ -18,7 +18,7 @@ import { ReportsPage } from "../pages/ReportsPage";
 import { SettingsPage } from "../pages/SettingsPage";
 import { AccountMenu } from "./AccountMenu";
 import { NotFoundPage } from "../pages/NotFoundPage";
-import { Logo } from "../shared/icons";
+import { LogoFull } from "../shared/icons";
 import { ProblemReport } from "../shared/ProblemReport";
 
 // The lab brings three.js (about 0.5 MB), so it is loaded only when a project is opened.
@@ -43,8 +43,7 @@ function Layout({ children }: { children: React.ReactNode }) {
         <div className="topnav-in">
           {/* The landing page is a separate HTML page, so this is a normal link, not a router link. */}
           <a className="logo" href="/">
-            <Logo />
-            DeltaLab
+            <LogoFull className="logo-full" />
           </a>
           <nav aria-label="Основная навигация">
             {user ? (

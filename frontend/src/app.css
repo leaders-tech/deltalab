@@ -381,6 +381,11 @@ input[type="range"]:disabled {
   height: 18px;
 }
 
+.logo .logo-full {
+  width: 97px;
+  height: 20px;
+}
+
 .topnav nav {
   display: flex;
   align-items: center;
