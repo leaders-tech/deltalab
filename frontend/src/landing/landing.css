@@ -201,88 +201,121 @@ button {
   aspect-ratio: 542 / 112;
   overflow: visible;
 }
-/* Opening animation of the big logo. The three parts of the triangle behave like magnets that push each other away:
-   they fly together, the push grows fast when they get close (about 1/distance²), so they stop with a small gap,
-   then friction lets them slide back to their normal place. --dl-s is how far each part is from that place
-   (in logo units, plus = outward). The key points below come from a small simulation of exactly this motion
-   (pull to the place + push 1/d² + friction), so edit the numbers only together. */
-@property --dl-s {
+/* Opening animation of the big logo: three magnets. Each part of the triangle is a magnet with N poles on both ends
+   and the S pole in the middle, so every joint pushes apart, and the push grows fast as the gap gets small (1/r²).
+   The parts lie on a table with sliding friction. They are thrown toward each other, stop with a small gap,
+   fly apart fast while they are close, slow down as the push gets weaker, and friction stops them exactly in their
+   normal place. The key points below come from a simulation of this model (parts only slide, they do not turn),
+   so edit the numbers only together. --dl-ty is how far the top part is from its place, --dl-lx and --dl-ly the same
+   for the left part (logo units); the right part is the mirror of the left one. */
+@property --dl-ty {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --dl-lx {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --dl-ly {
   syntax: "<number>";
   inherits: true;
   initial-value: 0;
 }
 .hero-logo svg {
-  animation: dl-magnet 2.64s 0.5s both linear;
+  animation: dl-magnet 2.2s 0.5s both linear;
 }
 .hero-logo .dl-t {
-  transform: translate(0, calc(var(--dl-s) * -1px));
+  transform: translate(0, calc(var(--dl-ty) * 1px));
   animation: dl-show 0.25s 0.5s both;
 }
 .hero-logo .dl-l {
-  transform: translate(calc(var(--dl-s) * -0.866px), calc(var(--dl-s) * 0.5px));
+  transform: translate(calc(var(--dl-lx) * 1px), calc(var(--dl-ly) * 1px));
   animation: dl-show 0.25s 0.5s both;
 }
 .hero-logo .dl-r {
-  transform: translate(calc(var(--dl-s) * 0.866px), calc(var(--dl-s) * 0.5px));
+  transform: translate(calc(var(--dl-lx) * -1px), calc(var(--dl-ly) * 1px));
   animation: dl-show 0.25s 0.5s both;
 }
 .hero-logo .dl-w {
-  animation: dl-word 0.9s 0.85s both cubic-bezier(0.2, 0.8, 0.3, 1);
+  animation: dl-word 0.9s 1.2s both cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 @keyframes dl-magnet {
   0.0% {
-    --dl-s: 28.7;
+    --dl-ty: -30.0;
+    --dl-lx: -26.0;
+    --dl-ly: 15.0;
   }
-  1.8% {
-    --dl-s: 19.8;
+  6.1% {
+    --dl-ty: -21.8;
+    --dl-lx: -18.0;
+    --dl-ly: 10.9;
   }
-  3.7% {
-    --dl-s: 11.9;
+  12.1% {
+    --dl-ty: -14.3;
+    --dl-lx: -10.6;
+    --dl-ly: 7.0;
   }
-  5.7% {
-    --dl-s: 5.0;
+  18.2% {
+    --dl-ty: -7.4;
+    --dl-lx: -3.8;
+    --dl-ly: 3.5;
   }
-  7.8% {
-    --dl-s: -1.0;
+  24.1% {
+    --dl-ty: -1.4;
+    --dl-lx: 2.3;
+    --dl-ly: 0.3;
   }
-  10.2% {
-    --dl-s: -6.3;
+  30.0% {
+    --dl-ty: 4.0;
+    --dl-lx: 7.8;
+    --dl-ly: -2.5;
   }
-  12.7% {
-    --dl-s: -10.6;
+  35.5% {
+    --dl-ty: 8.2;
+    --dl-lx: 12.3;
+    --dl-ly: -4.8;
   }
-  15.2% {
-    --dl-s: -13.7;
+  40.3% {
+    --dl-ty: 11.2;
+    --dl-lx: 15.6;
+    --dl-ly: -6.4;
   }
-  17.4% {
-    --dl-s: -15.1;
+  44.1% {
+    --dl-ty: 12.6;
+    --dl-lx: 17.5;
+    --dl-ly: -7.3;
   }
-  18.8% {
-    --dl-s: -15.2;
+  45.9% {
+    --dl-ty: 12.7;
+    --dl-lx: 17.4;
+    --dl-ly: -7.5;
   }
-  20.3% {
-    --dl-s: -14.6;
+  49.3% {
+    --dl-ty: 12.0;
+    --dl-lx: 16.0;
+    --dl-ly: -7.2;
   }
-  28.0% {
-    --dl-s: -9.1;
+  64.3% {
+    --dl-ty: 6.0;
+    --dl-lx: 8.3;
+    --dl-ly: -4.1;
   }
-  33.3% {
-    --dl-s: -6.2;
+  76.2% {
+    --dl-ty: 2.2;
+    --dl-lx: 3.7;
+    --dl-ly: -1.9;
   }
-  38.8% {
-    --dl-s: -4.2;
-  }
-  45.1% {
-    --dl-s: -2.7;
-  }
-  53.2% {
-    --dl-s: -1.6;
-  }
-  63.6% {
-    --dl-s: -1.0;
+  88.1% {
+    --dl-ty: 0.2;
+    --dl-lx: 0.9;
+    --dl-ly: -0.5;
   }
   100.0% {
-    --dl-s: 0.0;
+    --dl-ty: 0;
+    --dl-lx: 0;
+    --dl-ly: 0;
   }
 }
 @keyframes dl-show {
