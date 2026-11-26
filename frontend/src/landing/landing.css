@@ -201,121 +201,77 @@ button {
   aspect-ratio: 542 / 112;
   overflow: visible;
 }
-/* Opening animation of the big logo: three magnets. Each part of the triangle is a magnet with N poles on both ends
-   and the S pole in the middle, so every joint pushes apart, and the push grows fast as the gap gets small (1/r²).
-   The parts lie on a table with sliding friction. They are thrown toward each other, stop with a small gap,
-   fly apart fast while they are close, slow down as the push gets weaker, and friction stops them exactly in their
-   normal place. The key points below come from a simulation of this model (parts only slide, they do not turn),
-   so edit the numbers only together. --dl-ty is how far the top part is from its place, --dl-lx and --dl-ly the same
-   for the left part (logo units); the right part is the mirror of the left one. */
-@property --dl-ty {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
-@property --dl-lx {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
-@property --dl-ly {
+/* Opening animation of the big logo: three magnets. The triangle is three equal trapezoids. Each one is a magnet with
+   N poles on both ends and the S pole in the middle, so every corner joint pushes apart, and the push grows fast as
+   the gap gets small (about 1/r²). The parts lie on a table with sliding friction. They are thrown toward each other,
+   stop with a small gap, are kicked apart while they are close, and friction stops them exactly in their normal place.
+   Each part moves only along its own outward direction. --dl-s is how far each part is from its place (logo units,
+   plus = outward). The key points below come from a simulation of this model, so edit the numbers only together. */
+@property --dl-s {
   syntax: "<number>";
   inherits: true;
   initial-value: 0;
 }
 .hero-logo svg {
-  animation: dl-magnet 2.2s 0.5s both linear;
+  animation: dl-magnet 1.1s 0.5s both linear;
 }
-.hero-logo .dl-t {
-  transform: translate(0, calc(var(--dl-ty) * 1px));
-  animation: dl-show 0.25s 0.5s both;
+.hero-logo .dl-bottom {
+  transform: translate(0, calc(var(--dl-s) * 1px));
+  animation: dl-show 0.2s 0.5s both;
 }
-.hero-logo .dl-l {
-  transform: translate(calc(var(--dl-lx) * 1px), calc(var(--dl-ly) * 1px));
-  animation: dl-show 0.25s 0.5s both;
+.hero-logo .dl-right {
+  transform: translate(calc(var(--dl-s) * 0.866px), calc(var(--dl-s) * -0.5px));
+  animation: dl-show 0.2s 0.5s both;
 }
-.hero-logo .dl-r {
-  transform: translate(calc(var(--dl-lx) * -1px), calc(var(--dl-ly) * 1px));
-  animation: dl-show 0.25s 0.5s both;
+.hero-logo .dl-left {
+  transform: translate(calc(var(--dl-s) * -0.866px), calc(var(--dl-s) * -0.5px));
+  animation: dl-show 0.2s 0.5s both;
 }
 .hero-logo .dl-w {
-  animation: dl-word 0.9s 1.2s both cubic-bezier(0.2, 0.8, 0.3, 1);
+  animation: dl-word 0.8s 0.9s both cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 @keyframes dl-magnet {
   0.0% {
-    --dl-ty: -30.0;
-    --dl-lx: -26.0;
-    --dl-ly: 15.0;
+    --dl-s: 30.0;
   }
-  6.1% {
-    --dl-ty: -21.8;
-    --dl-lx: -18.0;
-    --dl-ly: 10.9;
+  6.9% {
+    --dl-s: 23.8;
   }
-  12.1% {
-    --dl-ty: -14.3;
-    --dl-lx: -10.6;
-    --dl-ly: 7.0;
+  13.8% {
+    --dl-s: 18.1;
   }
-  18.2% {
-    --dl-ty: -7.4;
-    --dl-lx: -3.8;
-    --dl-ly: 3.5;
+  20.7% {
+    --dl-s: 12.9;
   }
-  24.1% {
-    --dl-ty: -1.4;
-    --dl-lx: 2.3;
-    --dl-ly: 0.3;
+  27.5% {
+    --dl-s: 8.3;
   }
-  30.0% {
-    --dl-ty: 4.0;
-    --dl-lx: 7.8;
-    --dl-ly: -2.5;
+  34.4% {
+    --dl-s: 4.1;
   }
-  35.5% {
-    --dl-ty: 8.2;
-    --dl-lx: 12.3;
-    --dl-ly: -4.8;
+  41.3% {
+    --dl-s: 0.4;
   }
-  40.3% {
-    --dl-ty: 11.2;
-    --dl-lx: 15.6;
-    --dl-ly: -6.4;
+  47.9% {
+    --dl-s: -2.6;
   }
-  44.1% {
-    --dl-ty: 12.6;
-    --dl-lx: 17.5;
-    --dl-ly: -7.3;
+  53.8% {
+    --dl-s: -4.7;
   }
-  45.9% {
-    --dl-ty: 12.7;
-    --dl-lx: 17.4;
-    --dl-ly: -7.5;
+  57.6% {
+    --dl-s: -5.6;
   }
-  49.3% {
-    --dl-ty: 12.0;
-    --dl-lx: 16.0;
-    --dl-ly: -7.2;
+  60.9% {
+    --dl-s: -5.6;
   }
-  64.3% {
-    --dl-ty: 6.0;
-    --dl-lx: 8.3;
-    --dl-ly: -4.1;
+  83.2% {
+    --dl-s: -1.2;
   }
-  76.2% {
-    --dl-ty: 2.2;
-    --dl-lx: 3.7;
-    --dl-ly: -1.9;
-  }
-  88.1% {
-    --dl-ty: 0.2;
-    --dl-lx: 0.9;
-    --dl-ly: -0.5;
+  91.6% {
+    --dl-s: -0.3;
   }
   100.0% {
-    --dl-ty: 0;
-    --dl-lx: 0;
-    --dl-ly: 0;
+    --dl-s: 0;
   }
 }
 @keyframes dl-show {
@@ -335,9 +291,9 @@ button {
 }
 @media (prefers-reduced-motion: reduce) {
   .hero-logo svg,
-  .hero-logo .dl-t,
-  .hero-logo .dl-l,
-  .hero-logo .dl-r,
+  .hero-logo .dl-bottom,
+  .hero-logo .dl-right,
+  .hero-logo .dl-left,
   .hero-logo .dl-w {
     animation: none;
   }
