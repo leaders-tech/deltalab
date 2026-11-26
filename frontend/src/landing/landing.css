@@ -193,29 +193,31 @@ button {
   display: flex;
   justify-content: center;
   line-height: 0;
+  padding-bottom: 16px;
 }
 .hero-logo svg {
-  height: clamp(64px, 10vw, 128px);
-  width: auto;
+  width: min(88vw, 820px);
+  height: auto;
   aspect-ratio: 542 / 112;
+  overflow: visible;
 }
 /* Opening animation of the big logo: the three parts of the triangle start a little apart, run together until they
    touch, then move back to their normal place. The words slide in while that happens. */
 .hero-logo .dl-t {
-  animation: dl-top 1s 0.1s both;
+  animation: dl-top 1.5s 0.5s both;
 }
 .hero-logo .dl-l {
-  animation: dl-left 1s 0.1s both;
+  animation: dl-left 1.5s 0.5s both;
 }
 .hero-logo .dl-r {
-  animation: dl-right 1s 0.1s both;
+  animation: dl-right 1.5s 0.5s both;
 }
 .hero-logo .dl-w {
-  animation: dl-word 0.7s 0.4s both cubic-bezier(0.2, 0.8, 0.3, 1);
+  animation: dl-word 0.9s 0.9s both cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 @keyframes dl-top {
   0% {
-    transform: translate(0, -16px);
+    transform: translate(0, -34px);
     opacity: 0;
     animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6);
   }
@@ -234,7 +236,7 @@ button {
 }
 @keyframes dl-left {
   0% {
-    transform: translate(-13.86px, 8px);
+    transform: translate(-29.44px, 17px);
     opacity: 0;
     animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6);
   }
@@ -253,7 +255,7 @@ button {
 }
 @keyframes dl-right {
   0% {
-    transform: translate(13.86px, 8px);
+    transform: translate(29.44px, 17px);
     opacity: 0;
     animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6);
   }
@@ -272,7 +274,7 @@ button {
 }
 @keyframes dl-word {
   from {
-    transform: translateX(-14px);
+    transform: translateX(-24px);
     opacity: 0;
   }
   to {
