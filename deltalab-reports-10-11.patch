@@ -1,0 +1,116 @@
+From b83b0c3444313f22efd80f28b96183b3744fcb42 Mon Sep 17 00:00:00 2001
+From: Danis Ueldanov <danisueldanov@Student-Macbook-D5J4KX.local>
+Date: Thu, 26 Nov 2026 19:57:20 +0200
+Subject: [PATCH] =?UTF-8?q?=D0=A0=D0=B5=D0=BF=D0=BE=D1=80=D1=82=D1=8B=20#1?=
+ =?UTF-8?q?0=E2=80=93#11:=20=D0=B1=D0=B5=D0=BB=D0=BE=D0=B5=20=D0=BE=D0=BA?=
+ =?UTF-8?q?=D0=BD=D0=BE=20=D1=88=D0=B0=D0=B3=D0=BE=D0=B2,=20=D0=BF=D0=B5?=
+ =?UTF-8?q?=D1=80=D0=B2=D1=8B=D0=B9=20=D1=8D=D0=BA=D1=80=D0=B0=D0=BD=20?=
+ =?UTF-8?q?=D0=B1=D0=B5=D0=B7=20=D0=BD=D0=B5=D0=B3=D0=BE?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- Окно «Шаги как на экспериментальном туре» теперь белое.
+- Первый экран занимает всю высоту окна браузера: при открытии видны только
+  логотип, заголовок и кнопки, окно шагов появляется, когда немного прокрутишь.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01TmQzNDvTE9FTXVEnJ9qR57
+---
+ AGENTS.md                        |  5 +++--
+ README.md                        |  4 ++--
+ frontend/src/landing/landing.css | 15 +++++++++++----
+ frontend/src/landing/main.js     |  2 +-
+ 4 files changed, 17 insertions(+), 9 deletions(-)
+
+diff --git a/AGENTS.md b/AGENTS.md
+index f6d256b..d389bde 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -6,8 +6,9 @@ template; the template parts that remain are listed below.
+ ## Current ownership
+ 
+ - User application:
+-  - Landing page at `/`: `frontend/index.html` + `frontend/src/landing/` (plain JS + three.js): the big logo, the yellow
+-    "Шаги как на экспериментальном туре" window where the setup assembles while the page scrolls, the draggable 3D demo
++  - Landing page at `/`: `frontend/index.html` + `frontend/src/landing/` (plain JS + three.js): the first screen with only
++    the big logo, the title and the buttons; below it the white "Шаги как на экспериментальном туре" window where the
++    setup assembles while the page scrolls, the draggable 3D demo
+     ("Попробуй сам"), and "what comes next" (mechanics, electricity, thermodynamics). It is a separate Vite page, not
+     part of the React app. Landing texts speak about experiments in general, not about the pendulum only.
+   - React app for every other address (`frontend/app.html`, `frontend/src/main.tsx`): sign-up `/register`, login
+diff --git a/README.md b/README.md
+index 8a3fd01..8b210f0 100644
+--- a/README.md
++++ b/README.md
+@@ -7,8 +7,8 @@
+ 
+ ## Что умеет
+ 
+-- **Главная страница** `/` — крупный логотип, жёлтое окно «Шаги как на экспериментальном туре» (установка собирается
+-  при прокрутке), 3D-модель «Попробуй сам», что будет дальше (механика, электричество, термодинамика) и для кого сайт.
++- **Главная страница** `/` — первый экран: только крупный логотип, заголовок и кнопки. Ниже — окно «Шаги как на
++  экспериментальном туре» (установка собирается при прокрутке), 3D-модель «Попробуй сам», что будет дальше (механика, электричество, термодинамика) и для кого сайт.
+ - **Регистрация и вход** — только логин и пароль. Email и настоящее имя не спрашиваем. Пароли хранятся как хеш Argon2,
+   вход — через HttpOnly-cookie. На вход и регистрацию стоит ограничение: 20 попыток за 10 минут с одного адреса.
+ - **Мой аккаунт** — кнопка в верхней панели с выпадающим списком: «Мои проекты», «Настройки» (смена пароля),
+diff --git a/frontend/src/landing/landing.css b/frontend/src/landing/landing.css
+index 46476c8..469959f 100644
+--- a/frontend/src/landing/landing.css
++++ b/frontend/src/landing/landing.css
+@@ -15,7 +15,6 @@ Do not copy this file. Copy single rules from it when another static page needs
+   --blue-h: #0077ed;
+   --link: #0066cc;
+   --ember: #b64400;
+-  --tint: #eeeedc;
+   color-scheme: light;
+ }
+ *,
+@@ -178,9 +177,17 @@ button {
+   content: " ›";
+ }
+ 
++/* The first screen shows only the logo, the title and the buttons: the steps window starts below the fold
++   and comes up when the page is scrolled a little. */
+ .hero {
+   text-align: center;
+-  padding: 72px 16px 56px;
++  padding: 48px 16px;
++  min-height: calc(100vh - 44px);
++  min-height: calc(100svh - 44px);
++  display: flex;
++  flex-direction: column;
++  align-items: center;
++  justify-content: center;
+ }
+ .hero-logo {
+   display: inline-flex;
+@@ -429,12 +436,12 @@ input[type="range"]::-moz-range-thumb {
+   height: calc(100vh - 44px);
+   overflow: hidden;
+ }
+-/* The yellow window of the steps: the scene and the step texts live inside it while the page scrolls. */
++/* The window of the steps: the scene and the step texts live inside it while the page scrolls. White, like the page. */
+ .window {
+   position: absolute;
+   inset: 12px max(16px, calc((100% - 1200px) / 2)) 24px;
+   border-radius: 28px;
+-  background: var(--tint);
++  background: #fff;
+   overflow: hidden;
+ }
+ .window canvas {
+diff --git a/frontend/src/landing/main.js b/frontend/src/landing/main.js
+index 3575158..6c946c5 100644
+--- a/frontend/src/landing/main.js
++++ b/frontend/src/landing/main.js
+@@ -1,5 +1,5 @@
+ /*
+-This file runs the landing page: the scroll scene of the lab steps (in the yellow window), the draggable 3D demo,
++This file runs the landing page: the scroll scene of the lab steps (below the first screen), the draggable 3D demo,
+ the "what comes next" scene, the LaTeX formulas, and the buttons that depend on login.
+ Edit this file when the landing page behaviour changes. The lab itself lives in the React app (src/lab).
+ Do not copy this file. Start new interactive pages in the React app instead.
+-- 
+2.43.0
+

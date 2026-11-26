@@ -78,12 +78,13 @@ test("a user sends a report and the admin sees it in the log", async ({ page, co
   expect(download.suggestedFilename()).toMatch(/^deltalab-reports-\d{4}-\d{2}-\d{2}\.zip$/);
   const zip = (await readFile((await download.path())!)).toString("latin1");
   expect(zip.startsWith("PK")).toBe(true);
-  expect(zip).toContain("reports.txt");
+  expect(zip).toContain("reports.md");
   expect(zip).toMatch(/report-\d+\/screen\.png/);
   await expect(page.getByText(/Скачан архив deltalab-reports-/)).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain(text);
-  expect(copied).toMatch(/Файлы \(в архиве, папка report-\d+\): screen\.png/);
+  expect(copied).toContain("## Задание");
+  expect(copied).toMatch(/- Файлы \(папка `report-\d+\/`\): \[screen\.png\]/);
 
   await item.getByRole("button", { name: "Исправлено" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: text })).toHaveCount(0);

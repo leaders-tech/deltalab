@@ -1,7 +1,8 @@
 /*
 This file shows the admin-only report log: problems that logged-in users sent with the "Сообщить о проблеме" button,
 with their attached files (pictures are shown as previews). Admins mark reports as fixed and copy the shown ones
-for Claude: the text goes to the clipboard and a zip with the same text and all attached files is downloaded.
+for Claude: Markdown with the fixing instructions (reportPrompt.ts) goes to the clipboard, and a zip with the same
+text as reports.md plus all attached files is downloaded.
 Only the main admin sees the delete button.
 Edit this file when the report log page or the copied text format changes.
 Copy this file as a starting point when you add another admin-only list with actions.
@@ -13,6 +14,7 @@ import { apiUrl, postForFile, postJson } from "../shared/api";
 import type { Report, ReportFile, ReportStatus } from "../shared/types";
 import { formatDate } from "../shared/projects";
 import { AdminTabs } from "./AdminTabs";
+import { FIX_PROMPT } from "./reportPrompt";
 
 type Filter = ReportStatus | "all";
 
@@ -37,27 +39,59 @@ function isPicture(file: ReportFile): boolean {
   return file.content_type.startsWith("image/");
 }
 
-/** Plain text of the reports, ready to paste into a chat with Claude. The files are in the zip, folder report-<id>. */
-export function reportsToText(reports: Report[]): string {
-  const blocks = reports.map((report) => {
-    const state = report.status === "done" ? "исправлено" : "новый";
+/** File names inside the zip. Same rule as unique_name in backend/reports/archive.py: a repeated name gets " (2)". */
+export function zipNames(names: string[]): string[] {
+  const used = new Set<string>();
+  return names.map((name) => {
+    const dot = name.lastIndexOf(".");
+    const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
+    let candidate = name;
+    for (let number = 2; used.has(candidate); number += 1) {
+      candidate = `${stem} (${number})${ext}`;
+    }
+    used.add(candidate);
+    return candidate;
+  });
+}
+
+/** Quote the user's message as Markdown, line by line, so it cannot break the layout around it. */
+function quote(text: string): string {
+  return text
+    .trim()
+    .split("\n")
+    .map((line) => (line.trim() ? `> ${line}` : ">"))
+    .join("\n");
+}
+
+/**
+ * The reports as Markdown, ready for Claude: the fixing instructions (FIX_PROMPT) and then one section per report.
+ * The same text goes to the clipboard and into reports.md in the zip, where the files lie in folders report-<id>.
+ */
+export function reportsToMarkdown(reports: Report[]): string {
+  const sections = reports.map((report) => {
     const lines = [
-      `#${report.id} · ${formatDate(report.created_at)} · ${report.username ?? "удалённый пользователь"} · ${state}`,
-      `Страница: ${report.page || "—"}`,
+      `## Репорт #${report.id}`,
+      "",
+      `- Когда: ${formatDate(report.created_at)}`,
+      `- Пользователь: ${report.username ?? "удалённый пользователь"}`,
+      `- Статус: ${report.status === "done" ? "исправлено" : "новый"}`,
+      `- Страница: ${report.page || "—"}`,
     ];
     if (report.contact) {
-      lines.push(`Контакт: ${report.contact}`);
+      lines.push(`- Контакт: ${report.contact}`);
     }
     if (report.user_agent) {
-      lines.push(`Браузер: ${report.user_agent}`);
+      lines.push(`- Браузер: ${report.user_agent}`);
     }
     if (report.files.length > 0) {
-      lines.push(`Файлы (в архиве, папка report-${report.id}): ${report.files.map((file) => `${file.filename} (${sizeText(file.size)})`).join(", ")}`);
+      const names = zipNames(report.files.map((file) => file.filename));
+      const files = report.files.map((file, i) => `[${names[i]}](<report-${report.id}/${names[i]}>) (${sizeText(file.size)})`);
+      lines.push(`- Файлы (папка \`report-${report.id}/\`): ${files.join(", ")}`);
     }
-    lines.push("", report.message);
+    lines.push("", "Сообщение:", "", quote(report.message));
     return lines.join("\n");
   });
-  return [`Репорты DeltaLab: ${reports.length}`, ...blocks].join("\n\n---\n\n");
+  return `# Репорты DeltaLab: ${reports.length}\n\n${FIX_PROMPT}\n\n---\n\n${sections.join("\n\n---\n\n")}\n`;
 }
 
 /** Make the browser save a file that came from the server. */
@@ -127,7 +161,7 @@ export function ReportsPage() {
   };
 
   const copyAll = async () => {
-    const text = reportsToText(reports);
+    const text = reportsToMarkdown(reports);
     setNotice("");
     setCopyText("");
     setError("");
@@ -145,7 +179,7 @@ export function ReportsPage() {
       const zip = await postForFile("/admin/reports/archive", { ids: reports.map((report) => report.id), text });
       saveFile(zip.blob, zip.filename);
       setNotice(
-        `${copied ? `Скопировано репортов: ${reports.length}. ` : ""}Скачан архив ${zip.filename} с текстом и всеми файлами. ` +
+        `${copied ? `Скопировано репортов: ${reports.length}. ` : ""}Скачан архив ${zip.filename}: в нём reports.md с заданием и репортами и все файлы. ` +
           "Приложите его в чат с Claude.",
       );
     } catch (zipError) {

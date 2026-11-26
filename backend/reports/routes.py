@@ -175,7 +175,7 @@ async def admin_report_file(request: web.Request) -> web.StreamResponse:
 
 
 async def admin_reports_archive(request: web.Request) -> web.Response:
-    """POST {"ids": [...], "text": "..."} -> a zip with the copied text (reports.txt) and the files of those reports."""
+    """POST {"ids": [...], "text": "..."} -> a zip with the copied Markdown (reports.md) and the files of those reports."""
     await require_admin(request)
     payload = await read_json(request)
     ids = payload.get("ids")

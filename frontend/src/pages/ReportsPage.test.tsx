@@ -1,6 +1,6 @@
 /*
 This file tests the admin report log: loading, filters, attached files, marking as fixed, deleting, and the text and zip
-archive copied for Claude.
+archive (Markdown with the fixing instructions) copied for Claude.
 Edit this file when the report log page changes.
 Copy a test pattern here when you add another admin page with a list and actions.
 */
@@ -12,7 +12,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { AuthContext } from "../app/auth";
 import type { Report, User } from "../shared/types";
-import { ReportsPage, reportsToText, sizeText } from "./ReportsPage";
+import { ReportsPage, reportsToMarkdown, sizeText, zipNames } from "./ReportsPage";
+import { FIX_PROMPT } from "./reportPrompt";
 
 const postJson = vi.fn();
 const postForFile = vi.fn();
@@ -130,22 +131,46 @@ describe("ReportsPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Нужны права администратора.");
   });
 
-  it("builds plain text for Claude", () => {
-    const text = reportsToText([report(), report({ id: 8, username: "anna", contact: "", status: "done", message: "Опечатка" })]);
-    expect(text).toContain("Репорты DeltaLab: 2");
-    expect(text).toContain("#7 · ");
-    expect(text).toContain("student · новый");
-    expect(text).toContain("Страница: https://deltalab.example/#lab");
-    expect(text).toContain("Контакт: @tg_user");
-    expect(text).toContain("Шар не тянется\nна телефоне");
-    expect(text).toContain("anna · исправлено");
-    expect(text.split("---")).toHaveLength(3);
-    expect(text).not.toContain("Файлы");
+  it("builds Markdown for Claude: the fixing instructions first, then every report", () => {
+    const text = reportsToMarkdown([report(), report({ id: 8, username: "anna", contact: "", status: "done", message: "Опечатка" })]);
+    expect(text.startsWith("# Репорты DeltaLab: 2\n\n## Задание")).toBe(true);
+    expect(text).toContain(FIX_PROMPT);
+    expect(text.indexOf(FIX_PROMPT)).toBeLessThan(text.indexOf("## Репорт #7"));
+    expect(text).toContain("## Репорт #7");
+    expect(text).toContain("- Пользователь: student");
+    expect(text).toContain("- Статус: новый");
+    expect(text).toContain("- Страница: https://deltalab.example/#lab");
+    expect(text).toContain("- Контакт: @tg_user");
+    expect(text).toContain("- Браузер: Safari");
+    expect(text).toContain("Сообщение:\n\n> Шар не тянется\n> на телефоне");
+    expect(text).toContain("## Репорт #8");
+    expect(text).toContain("- Статус: исправлено");
+    expect(text.split("\n---\n")).toHaveLength(3);
+    expect(text).not.toContain("- Файлы");
   });
 
-  it("lists attached files in the copied text", () => {
-    const text = reportsToText([report({ files: [{ id: 1, filename: "shot.png", content_type: "image/png", size: 3 * 1024 * 1024 }] })]);
-    expect(text).toContain("Файлы (в архиве, папка report-7): shot.png (3,0 МБ)");
+  it("links attached files to their folder in the zip", () => {
+    const text = reportsToMarkdown([report({ files: [{ id: 1, filename: "Снимок экрана.png", content_type: "image/png", size: 3 * 1024 * 1024 }] })]);
+    expect(text).toContain("- Файлы (папка `report-7/`): [Снимок экрана.png](<report-7/Снимок экрана.png>) (3,0 МБ)");
+  });
+
+  it("names repeated files like the zip does", () => {
+    expect(zipNames(["a.png", "a.png", "a.png", "README", "README", ".env", ".env"])).toEqual([
+      "a.png",
+      "a (2).png",
+      "a (3).png",
+      "README",
+      "README (2)",
+      ".env",
+      ".env (2)",
+    ]);
+  });
+
+  it("the fixing instructions ask for git pull, tests, and no push", () => {
+    expect(FIX_PROMPT).toContain("git pull");
+    expect(FIX_PROMPT).toContain("make test");
+    expect(FIX_PROMPT).toContain("Не делай `git push` без разрешения");
+    expect(FIX_PROMPT).toContain("report-<номер>/");
   });
 
   function mockDownload() {
@@ -168,7 +193,7 @@ describe("ReportsPage", () => {
 
     expect(await screen.findByText(/Скачан архив deltalab-reports-2026-11-25\.zip/)).toHaveTextContent("Скопировано репортов: 2.");
     const text = writeText.mock.calls[0][0] as string;
-    expect(text).toContain("Репорты DeltaLab: 2");
+    expect(text).toContain("# Репорты DeltaLab: 2");
     expect(postForFile).toHaveBeenCalledWith("/admin/reports/archive", { ids: [7, 8], text });
     expect(createObjectURL).toHaveBeenCalledWith(blob);
     expect(click).toHaveBeenCalledTimes(1);

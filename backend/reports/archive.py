@@ -1,6 +1,6 @@
 """Build the zip archive the admin downloads with "Скопировать для Claude": the copied text plus every attached file.
 
-Inside the zip: `reports.txt` (the same text that goes to the clipboard) and one folder `report-<id>` per report
+Inside the zip: `reports.md` (the same Markdown that goes to the clipboard: the fixing instructions and the reports) and one folder `report-<id>` per report
 with its files. Pictures, PDFs and videos are already compressed, so they are stored as they are.
 Edit this file when the archive layout changes. Copy it when another feature needs to hand out several files at once.
 """
@@ -56,7 +56,7 @@ def build_reports_zip(text: str, reports: list[dict[str, Any]]) -> bytes:
     now = time.localtime()
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
-        archive.writestr(entry("reports.txt", now, FILE_ATTRS, zipfile.ZIP_DEFLATED), text.encode())
+        archive.writestr(entry("reports.md", now, FILE_ATTRS, zipfile.ZIP_DEFLATED), text.encode())
         for report in reports:
             if not report["files"]:
                 continue

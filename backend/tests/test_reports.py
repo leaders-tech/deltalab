@@ -327,13 +327,13 @@ async def test_admin_downloads_reports_as_zip(client, create_user, auth_headers)
             "report-1/log.txt",
             "report-1/screen (2).png",
             "report-1/screen.png",
-            "reports.txt",
+            "reports.md",
         ]
         assert zipped.testzip() is None
         # Normal file and folder marks, so unzip programs make ordinary readable files.
         assert zipped.getinfo("report-1/screen.png").external_attr >> 16 == stat.S_IFREG | 0o644
         assert zipped.getinfo("report-1/").is_dir()
-        assert zipped.read("reports.txt").decode() == "Репорты DeltaLab: 2"
+        assert zipped.read("reports.md").decode() == "Репорты DeltaLab: 2"
         assert zipped.read("report-1/screen.png") == PNG
         assert zipped.read("report-1/screen (2).png") == PNG + b"2"
         assert zipped.read("report-1/log.txt").decode() == "ошибка"

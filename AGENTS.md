@@ -6,9 +6,8 @@ template; the template parts that remain are listed below.
 ## Current ownership
 
 - User application:
-  - Landing page at `/`: `frontend/index.html` + `frontend/src/landing/` (plain JS + three.js): the first screen with only
-    the big logo, the title and the buttons; below it the white "Шаги как на экспериментальном туре" window where the
-    setup assembles while the page scrolls, the draggable 3D demo
+  - Landing page at `/`: `frontend/index.html` + `frontend/src/landing/` (plain JS + three.js): the big logo, the yellow
+    "Шаги как на экспериментальном туре" window where the setup assembles while the page scrolls, the draggable 3D demo
     ("Попробуй сам"), and "what comes next" (mechanics, electricity, thermodynamics). It is a separate Vite page, not
     part of the React app. Landing texts speak about experiments in general, not about the pendulum only.
   - React app for every other address (`frontend/app.html`, `frontend/src/main.tsx`): sign-up `/register`, login
@@ -31,8 +30,9 @@ template; the template parts that remain are listed below.
     `backend/migrations/004_create_reports.py`. Guests cannot send reports (401). A report can carry up to 5 files
     (pictures, PDF, video, text; type checked by the first bytes in `backend/reports/files.py`), stored as BLOBs in
     `report_files` (migration `005_create_report_files.py`) and served to the admin by `GET /api/admin/reports/files/<id>`.
-    "Скопировать для Claude" copies the shown reports as text and downloads a zip from `POST /api/admin/reports/archive`
-    (`backend/reports/archive.py`): `reports.txt` with the same text plus a folder `report-<id>` with each report's files.
+    "Скопировать для Claude" copies the shown reports as Markdown and downloads a zip from `POST /api/admin/reports/archive`
+    (`backend/reports/archive.py`): `reports.md` with the same Markdown plus a folder `report-<id>` with each report's files.
+    The copied Markdown starts with fixed instructions for Claude (`frontend/src/pages/reportPrompt.ts`, edit them there).
   - Roles: ученик (normal user), админ (`users.is_admin = 1`), and главный админ — the admin accounts named in
     `OWNER_USERNAMES` in `backend/db/users.py`: `admin` (password from `ADMIN_PASSWORD`) and `dnxsqw` (`is_owner` in API
     answers). The name alone is not enough: the account must also be an admin, and nobody can change a main admin's role. Admins see users and
