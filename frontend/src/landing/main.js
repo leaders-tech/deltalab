@@ -1,5 +1,5 @@
 /*
-This file runs the landing page: the scroll scene of the lab steps (in the yellow window), the draggable 3D demo,
+This file runs the landing page: the scroll scene of the lab steps (below the first screen), the draggable 3D demo,
 the "what comes next" scene, the LaTeX formulas, and the buttons that depend on login.
 Edit this file when the landing page behaviour changes. The lab itself lives in the React app (src/lab).
 Do not copy this file. Start new interactive pages in the React app instead.

@@ -6,8 +6,9 @@ template; the template parts that remain are listed below.
 ## Current ownership
 
 - User application:
-  - Landing page at `/`: `frontend/index.html` + `frontend/src/landing/` (plain JS + three.js): the big logo, the yellow
-    "Шаги как на экспериментальном туре" window where the setup assembles while the page scrolls, the draggable 3D demo
+  - Landing page at `/`: `frontend/index.html` + `frontend/src/landing/` (plain JS + three.js): the first screen with only
+    the big logo, the title and the buttons; below it the white "Шаги как на экспериментальном туре" window where the
+    setup assembles while the page scrolls, the draggable 3D demo
     ("Попробуй сам"), and "what comes next" (mechanics, electricity, thermodynamics). It is a separate Vite page, not
     part of the React app. Landing texts speak about experiments in general, not about the pendulum only.
   - React app for every other address (`frontend/app.html`, `frontend/src/main.tsx`): sign-up `/register`, login

@@ -15,7 +15,6 @@ Do not copy this file. Copy single rules from it when another static page needs 
   --blue-h: #0077ed;
   --link: #0066cc;
   --ember: #b64400;
-  --tint: #eeeedc;
   color-scheme: light;
 }
 *,
@@ -178,9 +177,17 @@ button {
   content: " ›";
 }
 
+/* The first screen shows only the logo, the title and the buttons: the steps window starts below the fold
+   and comes up when the page is scrolled a little. */
 .hero {
   text-align: center;
-  padding: 72px 16px 56px;
+  padding: 48px 16px;
+  min-height: calc(100vh - 44px);
+  min-height: calc(100svh - 44px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }
 .hero-logo {
   display: inline-flex;
@@ -429,12 +436,12 @@ input[type="range"]::-moz-range-thumb {
   height: calc(100vh - 44px);
   overflow: hidden;
 }
-/* The yellow window of the steps: the scene and the step texts live inside it while the page scrolls. */
+/* The window of the steps: the scene and the step texts live inside it while the page scrolls. White, like the page. */
 .window {
   position: absolute;
   inset: 12px max(16px, calc((100% - 1200px) / 2)) 24px;
   border-radius: 28px;
-  background: var(--tint);
+  background: #fff;
   overflow: hidden;
 }
 .window canvas {
