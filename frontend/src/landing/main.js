@@ -1,6 +1,7 @@
 /*
 This file runs the landing page: the scroll scene of the lab steps (below the first screen), the draggable 3D demo,
-the "what comes next" scene, the LaTeX formulas, and the buttons that depend on login.
+the "what comes next" scene, the LaTeX formulas, the buttons that depend on login, and the quick panel on the left
+(src/shared/quickPanel.ts) for logged-in visitors.
 Edit this file when the landing page behaviour changes. The lab itself lives in the React app (src/lab).
 Do not copy this file. Start new interactive pages in the React app instead.
 */
@@ -12,6 +13,8 @@ import 'katex/dist/katex.min.css';
 import './landing.css';
 import './report.js';
 import { renderTexIn } from '../shared/tex';
+import { mountQuickPanel } from '../shared/quickPanel';
+import { postJson } from '../shared/api';
 const $ = (id) => document.getElementById(id);
 
 const RAD = Math.PI / 180, TAU = Math.PI * 2;
@@ -436,20 +439,28 @@ if (webgl) {
   kick();
 }
 
-/* ---------- buttons for visitors who are already logged in ---------- */
-async function loggedIn() {
+/* ---------- buttons and the quick panel for visitors who are already logged in ---------- */
+async function currentUser() {
   // The backend sets this non-secret cookie on login; without it there is no session to check.
-  if (!document.cookie.split(';').some((part) => part.trim().startsWith('deltalab_session='))) return false;
+  if (!document.cookie.split(';').some((part) => part.trim().startsWith('deltalab_session='))) return null;
   const post = (path) => fetch(path, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: '{}' });
   try {
-    if ((await post('/api/auth/me')).ok) return true;
-    return (await post('/api/auth/refresh')).ok;
+    let response = await post('/api/auth/me');
+    if (!response.ok && (await post('/api/auth/refresh')).ok) response = await post('/api/auth/me');
+    return response.ok ? (await response.json()).data.user : null;
   } catch {
-    return false;
+    return null;
   }
 }
-loggedIn().then((yes) => {
-  if (!yes) return;
+currentUser().then((user) => {
+  if (!user) return;
   document.querySelectorAll('[data-guest]').forEach((el) => { el.hidden = true; });
   document.querySelectorAll('[data-user]').forEach((el) => { el.hidden = false; });
+  mountQuickPanel($('qpHost'), {
+    user,
+    onLogout: async () => {
+      await postJson('/auth/logout').catch(() => undefined);
+      location.reload();
+    },
+  });
 });

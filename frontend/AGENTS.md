@@ -9,6 +9,8 @@
 - The React app: `src/app/` (routes, auth, the "Мой аккаунт" drop-down `AccountMenu.tsx`), `src/pages/` (Login,
   Register, Projects, Lab, Settings, the admin panel: Admin + Reports with `AdminTabs.tsx`, NotFound), `src/shared/`
   (api, types, icons, roles, LaTeX), `src/app.css` (all app styles, no Tailwind).
+- The quick panel on the left (`src/shared/quickPanel.ts`, `quickPanel.css`, React mount `src/app/QuickPanel.tsx`) is
+  shared by the landing page and the app. When you add, rename, or remove a page, update `quickSections()` too.
 - Formulas and physics symbols are LaTeX drawn by KaTeX: `src/shared/tex.ts` (helpers, `renderTexIn` for the
   landing page `data-tex` attributes), `src/shared/Tex.tsx` (`<Tex tex=…>`, `<TexText text="… $…$ …">`). Numbers from
   `fmt`/`withError` go into LaTeX through `numTex`. The downloaded report uses MathML only (no KaTeX CSS there).

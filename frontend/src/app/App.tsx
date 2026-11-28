@@ -20,6 +20,7 @@ import { AccountMenu } from "./AccountMenu";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { LogoFull } from "../shared/icons";
 import { ProblemReport } from "../shared/ProblemReport";
+import { QuickPanel } from "./QuickPanel";
 
 // The lab brings three.js (about 0.5 MB), so it is loaded only when a project is opened.
 const LabPage = lazy(() => import("../pages/LabPage").then((module) => ({ default: module.LabPage })));
@@ -41,10 +42,14 @@ function Layout({ children }: { children: React.ReactNode }) {
     <>
       <header className="topnav">
         <div className="topnav-in">
-          {/* The landing page is a separate HTML page, so this is a normal link, not a router link. */}
-          <a className="logo" href="/">
-            <LogoFull className="logo-full" />
-          </a>
+          <div className="topnav-left">
+            {/* The quick panel on the left: account, project names, admin panel (src/shared/quickPanel.ts). */}
+            <QuickPanel />
+            {/* The landing page is a separate HTML page, so this is a normal link, not a router link. */}
+            <a className="logo" href="/">
+              <LogoFull className="logo-full" />
+            </a>
+          </div>
           <nav aria-label="Основная навигация">
             {user ? (
               <AccountMenu onLogout={() => void onLogout()} />

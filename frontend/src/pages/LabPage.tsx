@@ -19,6 +19,7 @@ import { MeasurePanel } from "../lab/ui/MeasurePanel";
 import { Journal } from "../lab/ui/Journal";
 import { GraphPanel } from "../lab/ui/GraphPanel";
 import { ReportPanel } from "../lab/ui/ReportPanel";
+import { QuickPanel } from "../app/QuickPanel";
 
 type SaveStatus = "saved" | "saving" | "error";
 
@@ -213,6 +214,7 @@ export function LabPage() {
     <div className="lab">
       <header className="labbar">
         <div className="labbar-left">
+          <QuickPanel />
           <Link to="/projects" className="logo" title="К моим проектам" aria-label="К моим проектам">
             <Logo />
           </Link>

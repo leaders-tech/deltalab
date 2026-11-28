@@ -129,6 +129,10 @@ button {
   opacity: 1;
   text-decoration: none;
 }
+.nav-left {
+  display: flex;
+  align-items: center;
+}
 .logo {
   display: inline-flex;
   align-items: center;
@@ -155,6 +159,10 @@ button {
 .pill:hover {
   background: var(--blue-h);
   text-decoration: none;
+}
+/* ".nav a" paints every top-bar link dark; the blue button in the top bar keeps white text. */
+.nav .pill {
+  color: #fff;
 }
 .pill.sm {
   font-size: 12px;
@@ -227,12 +235,13 @@ button {
   transform: translate(calc(var(--dl-s) * -0.866px), calc(var(--dl-s) * -0.5px));
   animation: dl-show 0.2s 0.5s both;
 }
+/* The words start together with the triangle (same 0.5s delay), not after it. */
 .hero-logo .dl-w {
-  animation: dl-word 0.8s 0.9s both cubic-bezier(0.2, 0.8, 0.3, 1);
+  animation: dl-word 0.8s 0.5s both cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 @keyframes dl-magnet {
   0.0% {
-    --dl-s: 30.0;
+    --dl-s: 30;
   }
   6.8% {
     --dl-s: 23.4;

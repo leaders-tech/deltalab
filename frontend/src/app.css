@@ -376,6 +376,11 @@ input[type="range"]:disabled {
   text-decoration: none;
 }
 
+.topnav-left {
+  display: flex;
+  align-items: center;
+}
+
 .logo svg {
   width: 18px;
   height: 18px;
