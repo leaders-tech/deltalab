@@ -4,6 +4,8 @@ Edit this file when the pendulum model, the bobs, or the stand sizes change. Eve
 Copy the pattern here (pure functions + one small class, SI units) when you add the physics of another experiment.
 */
 
+import { t } from "../shared/i18n";
+
 // SI units everywhere: metres, kilograms, seconds, radians.
 export const G = 9.81;
 const AIR_DENSITY = 1.2; // kg/m³
@@ -34,10 +36,15 @@ export type Bob = {
   roughness: number;
 };
 
+/** What is stamped on a ball, in the units of the site language: "Ø 30 мм · 110 г". */
+function bobLabel(diameterMm: number, massG: number): string {
+  return `Ø ${diameterMm} ${t("unit.mm")} · ${massG} ${t("unit.g")}`;
+}
+
 export const BOBS: Record<BobId, Bob> = {
-  steel30: { id: "steel30", name: "Стальной шар", label: "Ø 30 мм · 110 г", diameter: 0.03, mass: 0.11, color: "#b8bec6", metalness: 0.9, roughness: 0.25 },
-  brass20: { id: "brass20", name: "Латунный шар", label: "Ø 20 мм · 36 г", diameter: 0.02, mass: 0.036, color: "#c9a443", metalness: 0.85, roughness: 0.3 },
-  wood30: { id: "wood30", name: "Деревянный шар", label: "Ø 30 мм · 10 г", diameter: 0.03, mass: 0.01, color: "#c99a62", metalness: 0, roughness: 0.75 },
+  steel30: { id: "steel30", name: t("bob.steel30"), label: bobLabel(30, 110), diameter: 0.03, mass: 0.11, color: "#b8bec6", metalness: 0.9, roughness: 0.25 },
+  brass20: { id: "brass20", name: t("bob.brass20"), label: bobLabel(20, 36), diameter: 0.02, mass: 0.036, color: "#c9a443", metalness: 0.85, roughness: 0.3 },
+  wood30: { id: "wood30", name: t("bob.wood30"), label: bobLabel(30, 10), diameter: 0.03, mass: 0.01, color: "#c99a62", metalness: 0, roughness: 0.75 },
 };
 
 export const BOB_IDS = Object.keys(BOBS) as BobId[];

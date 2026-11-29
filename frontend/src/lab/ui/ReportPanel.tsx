@@ -10,6 +10,7 @@ import { computeG } from "../series";
 import type { LabState } from "../state";
 import { Tex, TexText } from "../../shared/Tex";
 import { numTex } from "../../shared/tex";
+import { t } from "../../shared/i18n";
 
 type Props = {
   title: string;
@@ -18,28 +19,10 @@ type Props = {
   update: (change: (state: LabState) => LabState) => void;
 };
 
-const QUESTIONS = [
-  {
-    q: "Зачем засекать время 10 колебаний, а не одного?",
-    a: "Секундомер вы нажимаете сами, и ошибка нажатия примерно одна и та же (порядка 0,1–0,2 с) при любом числе колебаний. Если поделить её на 10 колебаний, ошибка периода станет в 10 раз меньше.",
-  },
-  {
-    q: "Зависит ли период от массы груза?",
-    a: "Проверьте сами: повторите серию со стальным и деревянным шаром одинакового диаметра при той же длине. Сравните средние периоды с учётом их погрешностей.",
-  },
-  {
-    q: "Как влияет начальный угол?",
-    a: "Сделайте опыты при 5° и при 40° с одной длиной. Формула $T = 2\\pi\\sqrt{l/g}$ верна для малых углов; при больших период немного больше.",
-  },
-  {
-    q: "Почему $g$ считают по наклону, а не по одной точке?",
-    a: "Наклон прямой $T^2(l)$ не меняется, если все длины измерены с одинаковой постоянной ошибкой (например, не до центра шара). А по одной точке такая ошибка сразу испортит результат.",
-  },
-  {
-    q: "Почему деревянный шар затухает быстрее?",
-    a: "Сила сопротивления воздуха зависит от размера шара, а не от массы. У лёгкого шара той же величины она даёт большее замедление.",
-  },
-];
+const QUESTIONS = ([1, 2, 3, 4, 5] as const).map((n) => ({
+  q: t(`report.q${n}`),
+  a: t(`report.a${n}`),
+}));
 
 export function ReportPanel({ title, username, state, update }: Props) {
   const { graph } = state;
@@ -50,7 +33,7 @@ export function ReportPanel({ title, username, state, update }: Props) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `${safeFileName(title)} — отчёт.html`;
+    link.download = `${safeFileName(title)} — ${t("report.fileSuffix")}.html`;
     document.body.append(link);
     link.click();
     link.remove();
@@ -60,30 +43,30 @@ export function ReportPanel({ title, username, state, update }: Props) {
   return (
     <div className="report-grid">
       <section className="panel">
-        <h2>Ваш вывод</h2>
-        <p className="lead">Что получилось, совпало ли с табличным значением, откуда погрешность и что бы вы улучшили.</p>
+        <h2>{t("report.yours")}</h2>
+        <p className="lead">{t("report.yoursLead")}</p>
         <div className="panel-body">
           <textarea
             className="input"
             style={{ minHeight: 260 }}
             maxLength={20000}
             value={state.conclusion}
-            placeholder="Например: по наклону графика T²(l) получили g = … ± … м/с². Это совпадает / не совпадает с табличным 9,81 м/с², потому что…"
+            placeholder={t("report.placeholder")}
             onChange={(event) => {
               const value = event.target.value;
               update((s) => ({ ...s, conclusion: value }));
             }}
-            aria-label="Вывод"
+            aria-label={t("report.conclusion")}
           />
           <div className="btn-row">
             <button type="button" className="btn lg" onClick={download}>
-              Скачать отчёт
+              {t("report.download")}
             </button>
           </div>
-          <p className="small muted">Отчёт — HTML-файл: откройте его в браузере и распечатайте или сохраните в PDF.</p>
+          <p className="small muted">{t("report.downloadNote")}</p>
         </div>
 
-        <h2 style={{ marginTop: 26 }}>Проверьте себя</h2>
+        <h2 style={{ marginTop: 26 }}>{t("report.checkYourself")}</h2>
         <ul className="questions panel-body">
           {QUESTIONS.map((item) => (
             <li key={item.q}>
@@ -102,11 +85,11 @@ export function ReportPanel({ title, username, state, update }: Props) {
 
       <aside className="side">
         <section className="panel">
-          <h2>Итог опыта</h2>
+          <h2>{t("report.summary")}</h2>
           <div className="panel-body">
             {result.ok ? (
               <p className="result-big">
-                <Tex tex={`g = ${numTex(withError(result.g, result.sg))}\\ \\text{м/с}^2`} />
+                <Tex tex={`g = ${numTex(withError(result.g, result.sg))}\\ \\text{${t("unit.m")}/${t("unit.s")}}^2`} />
               </p>
             ) : (
               <p className="hint warn">{result.reason}</p>

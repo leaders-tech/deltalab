@@ -5,6 +5,7 @@ Copy the helper pattern here when you add another shared browser API helper.
 */
 
 import type { ApiResponse } from "./types";
+import { t } from "./i18n";
 
 export class ApiError extends Error {
   status: number;
@@ -31,13 +32,13 @@ const apiBasePath = getApiBasePath();
 async function readApiPayload<T>(response: Response): Promise<ApiResponse<T>> {
   const text = await response.text();
   if (!text) {
-    throw new ApiError(response.status, "empty_response", "Сервер вернул пустой ответ.");
+    throw new ApiError(response.status, "empty_response", t("api.empty"));
   }
 
   try {
     return JSON.parse(text) as ApiResponse<T>;
   } catch {
-    throw new ApiError(response.status, "invalid_json", "Сервер недоступен или вернул ошибку. Попробуйте позже.");
+    throw new ApiError(response.status, "invalid_json", t("api.invalidJson"));
   }
 }
 
@@ -52,7 +53,7 @@ async function sendPost(path: string, body: unknown): Promise<Response> {
       body: isForm ? body : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, "network_error", "Нет связи с сервером. Проверьте интернет и попробуйте снова.");
+    throw new ApiError(0, "network_error", t("api.network"));
   }
 }
 
@@ -87,7 +88,7 @@ export async function postForFile(path: string, body: unknown = {}): Promise<{ b
   if (!response.ok) {
     const payload = await readApiPayload<unknown>(response);
     throw payload.ok
-      ? new ApiError(response.status, "bad_response", "Сервер вернул ошибку.")
+      ? new ApiError(response.status, "bad_response", t("api.badResponse"))
       : new ApiError(response.status, payload.error.code, payload.error.message);
   }
   const disposition = response.headers.get("Content-Disposition") ?? "";

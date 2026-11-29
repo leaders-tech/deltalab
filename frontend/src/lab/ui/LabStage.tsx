@@ -8,6 +8,7 @@ Copy this file as a starting point when another experiment needs its own 3D wind
 import { useEffect, useRef, useState } from "react";
 import { LabEngine } from "../engine";
 import { placeItem, removeItem, type Setup } from "../state";
+import { t } from "../../shared/i18n";
 
 type Props = {
   setup: Setup;
@@ -87,18 +88,12 @@ export function LabStage({ setup, hidden, onEngine, tip, assembling, onSetupChan
 
   return (
     <div className={hidden ? "stage3d hidden" : "stage3d"}>
-      <canvas
-        ref={canvasRef}
-        role="img"
-        aria-label="3D-модель лабораторного стола с оборудованием. Приборы можно перетаскивать мышью, шар — оттянуть и отпустить."
-      />
-      {failed ? (
-        <p className="no3d">3D-сцена не запустилась: браузер не поддерживает WebGL. Откройте DeltaLab в свежем Chrome, Edge, Firefox или Safari.</p>
-      ) : null}
+      <canvas ref={canvasRef} role="img" aria-label={t("lab.scene")} />
+      {failed ? <p className="no3d">{t("lab.noWebgl")}</p> : null}
       {!failed && engine ? (
         <div className="stage-tools">
           <button type="button" className="btn secondary sm" onClick={() => engine.scene.resetView()}>
-            {assembling ? "Весь стол" : "Вид спереди"}
+            {assembling ? t("lab.wholeTable") : t("lab.frontView")}
           </button>
         </div>
       ) : null}

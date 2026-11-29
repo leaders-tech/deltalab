@@ -63,5 +63,5 @@ def clean_filename(raw: str | None, index: int) -> str:
     return name
 
 
-def size_text(size: int) -> str:
-    return f"{size / (1024 * 1024):.0f} МБ".replace(".", ",")
+def size_mb(size: int) -> int:
+    return round(size / (1024 * 1024))

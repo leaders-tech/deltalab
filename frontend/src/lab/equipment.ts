@@ -8,6 +8,7 @@ Copy one build function as a starting point when another experiment needs a new 
 import * as THREE from "three";
 import { ARM_LENGTH, BOBS, HOOK, ROD_HEIGHT, type BobId } from "./physics";
 import type { Setup, SetupItemId } from "./state";
+import { t } from "../shared/i18n";
 
 // The table top is y = 0. The suspension point is (0, clampHeight, 0); the pendulum swings in the plane z = 0.
 export const ROD_Z = -ARM_LENGTH; // the rod stands behind the swing plane
@@ -41,7 +42,14 @@ export function isInstalled(setup: Setup, id: PartId): boolean {
 
 export function partName(id: PartId): string {
   if (id === "steel30" || id === "brass20" || id === "wood30") return `${BOBS[id].name}, ${BOBS[id].label}`;
-  return { stand: "Штатив", clamp: "Муфта с лапкой", string: "Нить", tape: "Рулетка", protractor: "Транспортир", stopwatch: "Секундомер" }[id];
+  return {
+    stand: t("eq.stand"),
+    clamp: t("eq.clamp"),
+    string: t("eq.string"),
+    tape: t("eq.tape"),
+    protractor: t("eq.protractor"),
+    stopwatch: t("eq.stopwatch"),
+  }[id];
 }
 
 export function dragMode(id: PartId): DragMode {

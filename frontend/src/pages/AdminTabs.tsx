@@ -5,15 +5,16 @@ Copy a tab line here when you add another admin page.
 */
 
 import { NavLink } from "react-router-dom";
+import { t } from "../shared/i18n";
 
 export function AdminTabs() {
   return (
-    <nav className="admin-tabs" aria-label="Панель админа">
-      <span className="label">Панель админа</span>
+    <nav className="admin-tabs" aria-label={t("common.adminPanel")}>
+      <span className="label">{t("common.adminPanel")}</span>
       <NavLink to="/admin" end>
-        Пользователи
+        {t("common.users")}
       </NavLink>
-      <NavLink to="/admin/reports">Репорты</NavLink>
+      <NavLink to="/admin/reports">{t("common.reports")}</NavLink>
     </nav>
   );
 }

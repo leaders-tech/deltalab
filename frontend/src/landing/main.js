@@ -13,6 +13,8 @@ import 'katex/dist/katex.min.css';
 import './landing.css';
 import './report.js';
 import { renderTexIn } from '../shared/tex';
+import { applyI18n, DECIMAL, t } from '../shared/i18n';
+import { createLangSelect } from '../shared/langSelect';
 import { mountQuickPanel } from '../shared/quickPanel';
 import { postJson } from '../shared/api';
 const $ = (id) => document.getElementById(id);
@@ -23,7 +25,8 @@ const sat = (t) => clamp(t, 0, 1);
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (t) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const soft = (t) => { const c = .9, c3 = c + 1; return 1 + c3 * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
-const ru = (n, d = 2) => n.toFixed(d).replace('.', ',');
+// Numbers as the language writes them: 9,81 (9.81 in English).
+const ru = (n, d = 2) => n.toFixed(d).replace('.', DECIMAL);
 const follow = (cur, target, dt, speed = 4.5) => (cur === null || reduced ? target : cur + (target - cur) * (1 - Math.exp(-dt * speed)));
 const progressOf = (el) => { const r = el.getBoundingClientRect(); return sat(-r.top / Math.max(1, r.height - innerHeight)); };
 // Shrink an object; hide it completely when it is almost gone, otherwise a 0.001-sized mesh still shows as a dot.
@@ -40,8 +43,8 @@ let hero = null;
 
 function readouts() { $('periodValue').textContent = period === null ? '—' : ru(period); $('timeValue').textContent = ru(model.time, 1); }
 function syncLabels() {
-  $('lengthValue').textContent = Math.round(model.length * 100) + ' см';
-  $('angleValue').textContent = ru(Math.abs(angle) / RAD, 1).replace(/,0$/, '') + '°';
+  $('lengthValue').textContent = Math.round(model.length * 100) + ' ' + t('unit.cm');
+  $('angleValue').textContent = ru(Math.abs(angle) / RAD, 1).replace(/[.,]0$/, '') + '°';
   angleControl.value = (Math.abs(angle) / RAD).toFixed(1);
 }
 function clearRun() { period = null; lastCross = null; }
@@ -62,7 +65,7 @@ function reset(fromAngle) {
   model.reset({ length: clamp(Number(lengthControl.value), 40, 120) / 100, amplitude: angle });
   clearRun(); syncLabels(); readouts(); if (hero) hero.sync(true); kick();
 }
-function setPlaying(v) { playing = v; playBtn.textContent = v ? 'Пауза' : 'Пуск'; playBtn.setAttribute('aria-pressed', String(v)); kick(); }
+function setPlaying(v) { playing = v; playBtn.textContent = v ? t('landing.pause') : t('landing.play'); playBtn.setAttribute('aria-pressed', String(v)); kick(); }
 lengthControl.addEventListener('input', () => reset(false));
 angleControl.addEventListener('input', () => reset(true));
 $('resetBtn').addEventListener('click', () => reset(false));
@@ -74,6 +77,14 @@ document.addEventListener('keydown', (e) => {
 });
 new IntersectionObserver((en) => { heroVisible = en[0].isIntersecting; if (heroVisible) kick(); }).observe(document.querySelector('.stage'));
 
+// Texts in the chosen language first (data-i18n), then the formulas: some texts hold <span data-tex> formulas.
+applyI18n(document);
+$('gUnit').dataset.tex = `\\text{${t('unit.m')}/${t('unit.s')}}^2`;
+$('gValue').textContent = ru(9.81);
+$('mechKind').textContent = t('landing.soon') + ' · ' + t('landing.mech.kind1');
+$('mechName').textContent = t('landing.mech.name1');
+$('mechText').textContent = t('landing.mech.text1');
+$('langHost').replaceWith(createLangSelect());
 // Every formula on the page is written in LaTeX (data-tex) and drawn by KaTeX.
 renderTexIn(document);
 
@@ -392,15 +403,15 @@ if (webgl) {
 
     const groups = [spring, circuit, heat];
     const texts = [
-      ['Механика', 'Пружины', 'Растягиваешь пружину, меряешь жёсткость и период колебаний груза.'],
-      ['Электричество', 'Электрические цепи', 'Собираешь цепь из источника, лампы и амперметра. Меряешь ток и напряжение и проверяешь закон Ома.'],
-      ['Термодинамика', 'Нагрев и теплоёмкость', 'Нагреваешь воду, следишь за термометром и по графику температуры находишь удельную теплоёмкость.'],
+      [t('landing.mech.kind1'), t('landing.mech.name1'), t('landing.mech.text1')],
+      [t('landing.mech.kind2'), t('landing.mech.name2'), t('landing.mech.text2')],
+      [t('landing.mech.kind3'), t('landing.mech.name3'), t('landing.mech.text3')],
     ];
     const label = $('mechLabel'), dots = [...document.querySelectorAll('#next .dots i')];
     let shown = 0, swapTimer = null;
     function showLabel(i) {
       if (i === shown) return; shown = i; label.classList.add('out'); clearTimeout(swapTimer);
-      swapTimer = setTimeout(() => { $('mechKind').textContent = 'Скоро · ' + texts[i][0]; $('mechName').textContent = texts[i][1]; $('mechText').textContent = texts[i][2]; label.classList.remove('out'); }, 320);
+      swapTimer = setTimeout(() => { $('mechKind').textContent = t('landing.soon') + ' · ' + texts[i][0]; $('mechName').textContent = texts[i][1]; $('mechText').textContent = texts[i][2]; label.classList.remove('out'); }, 320);
       dots.forEach((d, k) => d.classList.toggle('on', k === i));
     }
     let sp = null;

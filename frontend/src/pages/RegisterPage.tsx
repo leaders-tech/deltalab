@@ -8,6 +8,7 @@ import { useActionState, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../app/auth";
 import { checkSignUp, safeNext } from "../shared/authRules";
+import { t } from "../shared/i18n";
 
 export function RegisterPage() {
   const { user, register } = useAuth();
@@ -27,7 +28,7 @@ export function RegisterPage() {
       navigate(next, { replace: true });
       return "";
     } catch (submitError) {
-      return submitError instanceof Error ? submitError.message : "Не удалось зарегистрироваться.";
+      return submitError instanceof Error ? submitError.message : t("register.failed");
     }
   }, "");
 
@@ -38,12 +39,12 @@ export function RegisterPage() {
   return (
     <div className="auth-wrap">
       <section className="auth-card">
-        <h1>Регистрация</h1>
-        <p className="lead">Нужны только логин и пароль. Email и настоящее имя мы не спрашиваем.</p>
+        <h1>{t("register.title")}</h1>
+        <p className="lead">{t("register.lead")}</p>
         <form action={registerAction} noValidate>
           <div className="field">
             <label className="field">
-              <span>Логин</span>
+              <span>{t("common.username")}</span>
               <input
                 className="input"
                 autoComplete="username"
@@ -57,12 +58,12 @@ export function RegisterPage() {
               />
             </label>
             <small id="username-hint" className="muted small">
-              Латинские буквы, цифры, точка, дефис или _
+              {t("register.usernameHint")}
             </small>
           </div>
           <div className="field">
             <label className="field">
-              <span>Пароль</span>
+              <span>{t("common.password")}</span>
               <input
                 className="input"
                 autoComplete="new-password"
@@ -74,11 +75,11 @@ export function RegisterPage() {
               />
             </label>
             <small id="password-hint" className="muted small">
-              Не короче 8 символов
+              {t("register.passwordHint")}
             </small>
           </div>
           <label className="field">
-            <span>Пароль ещё раз</span>
+            <span>{t("register.repeat")}</span>
             <input
               className="input"
               autoComplete="new-password"
@@ -94,11 +95,11 @@ export function RegisterPage() {
             </p>
           ) : null}
           <button className="btn lg block" disabled={busy} type="submit">
-            {busy ? "Создаём аккаунт…" : "Создать аккаунт"}
+            {busy ? t("register.busy") : t("register.submit")}
           </button>
         </form>
         <p className="auth-foot">
-          Уже есть аккаунт? <Link to={`/login${params.get("next") ? `?next=${encodeURIComponent(next)}` : ""}`}>Войти</Link>
+          {t("register.haveAccount")} <Link to={`/login${params.get("next") ? `?next=${encodeURIComponent(next)}` : ""}`}>{t("common.login")}</Link>
         </p>
       </section>
     </div>

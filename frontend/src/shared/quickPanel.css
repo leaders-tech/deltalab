@@ -153,3 +153,31 @@
     animation: none;
   }
 }
+
+/* Language buttons in the quick panel: small pills in a row. */
+.qp-langs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.qp-langs h2 {
+  flex-basis: 100%;
+  margin-left: 0;
+}
+.qp-langs button {
+  padding: 5px 10px;
+  border: 1px solid #d2d2d7;
+  border-radius: 980px;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  color: #1d1d1f;
+  cursor: pointer;
+}
+.qp-langs button[aria-pressed="true"] {
+  background: #1d1d1f;
+  border-color: #1d1d1f;
+  color: #fff;
+}

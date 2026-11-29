@@ -35,6 +35,8 @@ const uvCacheDir = path.join(os.tmpdir(), "deltalab-uv-cache");
 export default defineConfig({
   testDir: "./tests/e2e",
   use: {
+    // The site follows the browser language; the tests read the Russian texts.
+    locale: "ru-RU",
     baseURL: frontendUrl,
     // The lab draws in 3D. Headless browsers need software WebGL for that.
     launchOptions: { args: ["--enable-unsafe-swiftshader"] },

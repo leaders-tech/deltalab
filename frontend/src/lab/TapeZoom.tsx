@@ -6,6 +6,7 @@ Copy this file as a starting point for another magnified instrument scale.
 
 import { useEffect, useRef, useState } from "react";
 import { BOBS, HOOK, type BobId } from "./physics";
+import { t } from "../shared/i18n";
 
 const VIEW_MM = 56; // height of the magnified window in millimetres
 const HEIGHT = 300;
@@ -81,7 +82,7 @@ export function TapeZoom({ stringLength, bob }: Props) {
     }
     ctx.font = "500 11px Inter, system-ui, sans-serif";
     ctx.fillStyle = "rgba(29,29,31,.55)";
-    ctx.fillText("см", tapeLeft + 8, 12);
+    ctx.fillText(t("unit.cm"), tapeLeft + 8, 12);
 
     // String, hook and ball. The ball touches the tick marks so its edges can be compared with them.
     const r = (diameterMm / 2) * px;
@@ -108,13 +109,5 @@ export function TapeZoom({ stringLength, bob }: Props) {
     ctx.stroke();
   }, [stringLength, bob, width]);
 
-  return (
-    <canvas
-      ref={canvasRef}
-      className="tape-zoom"
-      style={{ height: HEIGHT }}
-      role="img"
-      aria-label="Увеличенный участок рулетки рядом с шаром. Ноль рулетки — в точке подвеса."
-    />
-  );
+  return <canvas ref={canvasRef} className="tape-zoom" style={{ height: HEIGHT }} role="img" aria-label={t("lab.tapeZoom")} />;
 }

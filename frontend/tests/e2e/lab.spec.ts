@@ -58,7 +58,7 @@ test("student signs up, builds a pendulum, measures, and the project is saved", 
   await expect(page.getByText("Введите длину маятника")).toBeVisible();
   await page.getByLabel("Длина l, см").fill("62,2");
   await page.getByRole("button", { name: "Записать в журнал" }).click();
-  await expect(page.getByText(/Записано: T = t \/ N/)).toBeVisible();
+  await expect(page.getByText(/Записано:/)).toBeVisible();
   await expect(page.getByRole("table").getByText("62,2")).toBeVisible();
 
   await page.getByRole("button", { name: "3. График" }).click();

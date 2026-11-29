@@ -13,11 +13,15 @@ from aiohttp import web
 
 
 class AppError(Exception):
-    def __init__(self, status: int, code: str, message: str) -> None:
-        super().__init__(message)
+    """`message` is the Russian text from backend/i18n.py; `params` fill its `{name}` parts after translating."""
+
+    def __init__(self, status: int, code: str, message: str, **params: Any) -> None:
         self.status = status
         self.code = code
-        self.message = message
+        self.template = message
+        self.params = params
+        self.message = message.format(**params) if params else message
+        super().__init__(self.message)
 
 
 def ok(data: Any, status: int = 200) -> web.Response:

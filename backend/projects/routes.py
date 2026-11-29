@@ -16,6 +16,7 @@ from backend.auth.access import require_user
 from backend.db.projects import count_projects, create_project, delete_project, get_project, list_projects, rename_project, save_project_state
 from backend.http.json_api import AppError, ok, read_json
 from backend.http.middleware import require_allowed_origin
+from backend.i18n import request_lang, translate
 
 # Lab templates a project can start from. Only the pendulum exists for now.
 TEMPLATES = {"pendulum": "Математический маятник"}
@@ -39,7 +40,7 @@ def read_title(payload: dict[str, Any], default: str | None = None) -> str:
     if not title:
         raise AppError(400, "bad_request", "Введите название проекта.")
     if len(title) > MAX_TITLE_LENGTH:
-        raise AppError(400, "bad_request", f"Название длиннее {MAX_TITLE_LENGTH} символов.")
+        raise AppError(400, "bad_request", "Название длиннее {n} символов.", n=MAX_TITLE_LENGTH)
     return title
 
 
@@ -73,10 +74,10 @@ async def projects_create(request: web.Request) -> web.Response:
     template = payload.get("template")
     if template not in TEMPLATES:
         raise AppError(400, "bad_request", "Такого шаблона нет.")
-    title = read_title(payload, TEMPLATES[template])
+    title = read_title(payload, translate(TEMPLATES[template], request_lang(request)))
     db = request.app[DB]
     if await count_projects(db, user["id"]) >= MAX_PROJECTS_PER_USER:
-        raise AppError(400, "too_many", f"Можно создать не больше {MAX_PROJECTS_PER_USER} проектов.")
+        raise AppError(400, "too_many", "Можно создать не больше {n} проектов.", n=MAX_PROJECTS_PER_USER)
     project = await create_project(db, user["id"], title, template, "{}")
     return ok({"project": project_for_client(project)})
 

@@ -20,6 +20,7 @@ import { Journal } from "../lab/ui/Journal";
 import { GraphPanel } from "../lab/ui/GraphPanel";
 import { ReportPanel } from "../lab/ui/ReportPanel";
 import { QuickPanel } from "../app/QuickPanel";
+import { t } from "../shared/i18n";
 
 type SaveStatus = "saved" | "saving" | "error";
 
@@ -92,12 +93,12 @@ function useAutosave(projectId: number, state: LabState | null) {
 
 /** The next step of the assembly, shown at the bottom of the 3D window in stage 1. */
 function assemblyTip(setup: Setup): string {
-  if (!setup.stand) return "Перетащите штатив со стола на синюю разметку";
-  if (!setup.clamp) return "Перетащите муфту с лапкой на стойку штатива";
-  if (!setup.string) return "Перетащите моток нити к кольцу на лапке";
-  if (!setup.bob) return "Перетащите шар к концу нити";
-  if (!setup.tape || !setup.stopwatch) return "Добавьте рулетку и секундомер — тоже перетаскиванием";
-  return "Потяни шар и отпусти";
+  if (!setup.stand) return t("lab.tip.stand");
+  if (!setup.clamp) return t("lab.tip.clamp");
+  if (!setup.string) return t("lab.tip.string");
+  if (!setup.bob) return t("lab.tip.bob");
+  if (!setup.tape || !setup.stopwatch) return t("lab.tip.instruments");
+  return t("lab.tip.pull");
 }
 
 function TitleEditor({ project, onRenamed }: { project: Project; onRenamed: (title: string) => void }) {
@@ -116,7 +117,7 @@ function TitleEditor({ project, onRenamed }: { project: Project; onRenamed: (tit
       setError("");
     } catch (renameError) {
       setValue(project.title);
-      setError(renameError instanceof Error ? renameError.message : "Не удалось переименовать.");
+      setError(renameError instanceof Error ? renameError.message : t("projects.renameFailed"));
     }
   };
 
@@ -125,8 +126,8 @@ function TitleEditor({ project, onRenamed }: { project: Project; onRenamed: (tit
       className="title-input"
       value={value}
       maxLength={80}
-      aria-label="Название проекта"
-      title={error || "Название проекта — нажмите, чтобы изменить"}
+      aria-label={t("projects.titleLabel")}
+      title={error || t("lab.titleHint")}
       aria-invalid={error ? true : undefined}
       onChange={(event) => setValue(event.target.value)}
       onBlur={() => void commit()}
@@ -161,7 +162,7 @@ export function LabPage() {
         setState(normalizeState(data.project.state));
       })
       .catch((loadError) => {
-        setError(loadError instanceof ApiError && loadError.status === 404 ? "Проект не найден или принадлежит другому пользователю." : loadError.message);
+        setError(loadError instanceof ApiError && loadError.status === 404 ? t("lab.notFoundOther") : loadError.message);
       });
   }, [id, validId]);
 
@@ -183,10 +184,10 @@ export function LabPage() {
       <div className="lab">
         <div className="auth-wrap">
           <section className="auth-card" style={{ textAlign: "center" }}>
-            <h1>Не получилось открыть</h1>
-            <p className="lead">{error || "Проект не найден."}</p>
+            <h1>{t("lab.openFailed")}</h1>
+            <p className="lead">{error || t("lab.notFound")}</p>
             <Link className="btn lg" style={{ marginTop: 24 }} to="/projects">
-              К моим проектам
+              {t("common.toMyProjects")}
             </Link>
           </section>
         </div>
@@ -195,35 +196,28 @@ export function LabPage() {
   }
 
   if (!project || !state) {
-    return <p className="center-note">Открываем лабораторию…</p>;
+    return <p className="center-note">{t("lab.opening")}</p>;
   }
 
   const stage = state.stage;
   const show3d = stage === "setup" || stage === "measure";
   const ready = pendulumReady(state.setup);
-  const tip =
-    stage === "setup"
-      ? assemblyTip(state.setup)
-      : !state.setup.stand
-        ? null
-        : !ready
-          ? "Мышью можно вращать и приближать стол"
-          : "Потяни шар и отпусти · колёсико — приблизить";
+  const tip = stage === "setup" ? assemblyTip(state.setup) : !state.setup.stand ? null : !ready ? t("lab.tip.orbit") : t("lab.tip.pullZoom");
 
   return (
     <div className="lab">
       <header className="labbar">
         <div className="labbar-left">
           <QuickPanel />
-          <Link to="/projects" className="logo" title="К моим проектам" aria-label="К моим проектам">
+          <Link to="/projects" className="logo" title={t("common.toMyProjects")} aria-label={t("common.toMyProjects")}>
             <Logo />
           </Link>
           <Link to="/projects" className="btn ghost sm">
-            ← Проекты
+            {t("lab.backToProjects")}
           </Link>
           <TitleEditor key={project.title} project={project} onRenamed={(title) => setProject({ ...project, title })} />
         </div>
-        <nav className="stages" aria-label="Этапы работы">
+        <nav className="stages" aria-label={t("lab.stages")}>
           {STAGES.map((item, index) => (
             <button
               key={item.id}
@@ -239,7 +233,7 @@ export function LabPage() {
         </nav>
         <div className="labbar-right" aria-live="polite">
           <span className={`save-dot ${saveStatus === "saved" ? "" : saveStatus}`} aria-hidden="true" />
-          <span>{saveStatus === "saved" ? "Сохранено" : saveStatus === "saving" ? "Сохраняем…" : "Нет связи — повторим"}</span>
+          <span>{saveStatus === "saved" ? t("lab.saved") : saveStatus === "saving" ? t("common.saving") : t("lab.saveOffline")}</span>
         </div>
       </header>
 

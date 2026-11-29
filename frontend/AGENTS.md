@@ -30,7 +30,10 @@
 - Keep components small and readable — one file, one job.
 - Use plain React state and small hooks. Do not add state managers (no Redux, Zustand, Jotai, etc.).
 - Do not add a UI component library (no MUI, Ant Design, etc.). Styles are plain CSS in `src/app.css`.
-- Keep all user-facing text in clear, simple Russian. Numbers use a decimal comma (`fmt` in `src/lab/analysis.ts`).
+- Every user-facing text goes through `t()` / `tn()` from `src/shared/i18n.ts`; the texts are in `src/shared/locales/`
+  for all five languages (see the root `AGENTS.md`). The landing page HTML uses `data-i18n` / `data-i18n-attr`.
+  Numbers use `DECIMAL` from `i18n.ts` (`fmt` in `src/lab/analysis.ts`): a point in English, a comma otherwise.
+- Check long German and Kazakh texts in the top bar, buttons and lab panels on a phone width too.
 - Keep browser API calls POST-based in this template — that is a deliberate teaching choice.
 - Student-facing frontend config belongs in the root `.env` and `.docker.env` files, not in frontend-only env files.
 - Keep frontend JSON calls on `/api/...` so same-origin production routing stays simple.

@@ -13,6 +13,7 @@ import type { User } from "../shared/types";
 import { formatDate } from "../shared/projects";
 import { AdminTabs } from "./AdminTabs";
 import { roleName } from "../shared/roles";
+import { t } from "../shared/i18n";
 
 export { roleName };
 
@@ -28,7 +29,7 @@ export function AdminPage() {
       const data = await postJson<{ users: User[] }>("/admin/users/list");
       setUsers(data.users);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Не удалось загрузить пользователей.");
+      setError(loadError instanceof Error ? loadError.message : t("admin.loadFailed"));
     }
   }, []);
 
@@ -37,7 +38,7 @@ export function AdminPage() {
   }, [load]);
 
   const setAdmin = async (target: User, isAdmin: boolean) => {
-    if (!isAdmin && !window.confirm(`Забрать админку у ${target.username}?`)) {
+    if (!isAdmin && !window.confirm(t("admin.revokeConfirm", { name: target.username }))) {
       return;
     }
     setError("");
@@ -46,7 +47,7 @@ export function AdminPage() {
       const data = await postJson<{ user: User }>("/admin/users/set-admin", { id: target.id, is_admin: isAdmin });
       setUsers((current) => current.map((item) => (item.id === target.id ? { ...item, ...data.user } : item)));
     } catch (actionError) {
-      setError(actionError instanceof Error ? actionError.message : "Не удалось изменить роль.");
+      setError(actionError instanceof Error ? actionError.message : t("admin.roleFailed"));
     } finally {
       setBusyId(null);
     }
@@ -59,17 +60,11 @@ export function AdminPage() {
       <AdminTabs />
       <div className="page-head">
         <div>
-          <h1>Пользователи</h1>
-          <p>
-            Всего: {users.length}, из них админов: {admins}. Пароли хранятся только в виде хеша.
-          </p>
+          <h1>{t("common.users")}</h1>
+          <p>{t("admin.total", { total: users.length, admins })}</p>
         </div>
       </div>
-      <p className="admin-roles-note">
-        {canManage
-          ? "Админы видят пользователей и репорты и отмечают репорты исправленными. Назначать админов и удалять можете только вы как главный админ."
-          : "Вы админ: можете смотреть пользователей и репорты. Назначать админов и удалять может только главный админ."}
-      </p>
+      <p className="admin-roles-note">{canManage ? t("admin.ownerNote") : t("admin.adminNote")}</p>
       {error ? (
         <p role="alert" className="alert">
           {error}
@@ -79,11 +74,11 @@ export function AdminPage() {
         <table className="data">
           <thead>
             <tr>
-              <th>Логин</th>
-              <th>Роль</th>
-              <th>Проектов</th>
-              <th>Зарегистрирован</th>
-              {canManage ? <th>Права</th> : null}
+              <th>{t("common.username")}</th>
+              <th>{t("common.role")}</th>
+              <th>{t("admin.projects")}</th>
+              <th>{t("common.registered")}</th>
+              {canManage ? <th>{t("admin.rights")}</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -100,20 +95,20 @@ export function AdminPage() {
                         className="btn secondary sm"
                         type="button"
                         disabled={busyId === user.id}
-                        aria-label={`Забрать админку у ${user.username}`}
+                        aria-label={t("admin.revokeNamed", { name: user.username })}
                         onClick={() => void setAdmin(user, false)}
                       >
-                        Забрать админку
+                        {t("admin.revoke")}
                       </button>
                     ) : (
                       <button
                         className="btn sm"
                         type="button"
                         disabled={busyId === user.id}
-                        aria-label={`Сделать админом ${user.username}`}
+                        aria-label={t("admin.grantNamed", { name: user.username })}
                         onClick={() => void setAdmin(user, true)}
                       >
-                        Сделать админом
+                        {t("admin.grant")}
                       </button>
                     )}
                   </td>

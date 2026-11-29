@@ -12,7 +12,9 @@ import { BOBS } from "../physics";
 import type { LabState, Measurement } from "../state";
 import { TapeZoom } from "../TapeZoom";
 import { useSnapshot } from "../useSnapshot";
-import { Tex } from "../../shared/Tex";
+import { Tex, TexText } from "../../shared/Tex";
+import { numTex } from "../../shared/tex";
+import { lowerNoun, t } from "../../shared/i18n";
 
 const RAD = Math.PI / 180;
 
@@ -80,18 +82,18 @@ export function MeasurePanel({ engine, state, update, goToSetup }: Props) {
     const measurement: Measurement = { ...result, id: crypto.randomUUID(), at: new Date().toISOString() };
     update((s) => ({ ...s, measurements: [...s.measurements, measurement] }));
     engine.resetStopwatch();
-    setMessage({ kind: "ok", text: `Записано: T = t / N = ${fmt(measurement.t / measurement.N, 3)} с.` });
+    setMessage({ kind: "ok", text: t("measure.written", { value: numTex(fmt(measurement.t / measurement.N, 3)), s: t("unit.s") }) });
   };
 
   if (!ready) {
     return (
       <aside className="side">
         <section className="panel">
-          <h2>Установка не готова</h2>
-          <p className="lead">Чтобы измерять, нужен собранный маятник: штатив, муфта с лапкой, нить и груз.</p>
+          <h2>{t("measure.notReady")}</h2>
+          <p className="lead">{t("measure.notReadyText")}</p>
           <div className="panel-body">
             <button type="button" className="btn" onClick={goToSetup}>
-              ← К установке
+              {t("measure.toSetup")}
             </button>
           </div>
         </section>
@@ -100,48 +102,47 @@ export function MeasurePanel({ engine, state, update, goToSetup }: Props) {
   }
 
   return (
-    <aside className="side" aria-label="Измерения">
+    <aside className="side" aria-label={t("measure.aside")}>
       <section className="panel">
         <h2>
-          <span className="step">1</span>Длина маятника
+          <span className="step">1</span>
+          {t("measure.lengthTitle")}
         </h2>
-        <p className="lead">От точки подвеса до центра шара. Ноль рулетки — в точке подвеса.</p>
+        <p className="lead">{t("measure.lengthLead")}</p>
         <div className="panel-body">
           {setup.tape && setup.bob ? (
             <div className="tape-wrap">
               <TapeZoom stringLength={setup.stringLength} bob={setup.bob} />
               {!atRest ? (
                 <div className="tape-cover">
-                  <span>{held ? "Шар отклонён" : "Шар движется"} — к нему не приложить рулетку.</span>
+                  <span>
+                    {held ? t("measure.held") : t("measure.moving")} {t("measure.noTapeOnMoving")}
+                  </span>
                   <button type="button" className="btn secondary sm" onClick={() => engine?.stop()}>
-                    Остановить маятник
+                    {t("measure.stopPendulum")}
                   </button>
                 </div>
               ) : null}
             </div>
           ) : (
             <p className="hint warn">
-              Без рулетки длину не измерить.{" "}
+              {t("measure.noTape")}{" "}
               <button type="button" className="btn ghost sm" onClick={goToSetup}>
-                Поставить рулетку
+                {t("measure.addTape")}
               </button>
             </p>
           )}
-          {setup.bob ? (
-            <p className="small muted">
-              На шаре выбито: {BOBS[setup.bob].name.toLowerCase()}, {BOBS[setup.bob].label}.
-            </p>
-          ) : null}
+          {setup.bob ? <p className="small muted">{t("measure.stamped", { name: lowerNoun(BOBS[setup.bob].name), label: BOBS[setup.bob].label })}</p> : null}
           <div className="inline-field">
             <label htmlFor="length-input">
               <Tex tex="l =" />
             </label>
             <input
               id="length-input"
-              aria-label="Длина l, см"
+              aria-label={t("measure.lengthInput")}
               className="input"
               inputMode="decimal"
-              placeholder="например, 62,4"
+              placeholder={t("measure.lengthPlaceholder")}
               value={state.lengthInput}
               maxLength={12}
               onChange={(event) => {
@@ -149,31 +150,35 @@ export function MeasurePanel({ engine, state, update, goToSetup }: Props) {
                 update((s) => ({ ...s, lengthInput: value }));
               }}
             />
-            <span className="unit">см</span>
+            <span className="unit">{t("unit.cm")}</span>
           </div>
         </div>
       </section>
 
       <section className="panel">
         <h2>
-          <span className="step">2</span>Отклонение
+          <span className="step">2</span>
+          {t("measure.angleTitle")}
         </h2>
-        <p className="lead">Оттяните шар мышью в 3D-окне или ползунком и отпустите. Так же можно поймать качающийся шар.</p>
+        <p className="lead">{t("measure.angleLead")}</p>
         <div className="panel-body">
           <div className="reading" aria-live="polite">
             {setup.protractor ? (
               <>
                 {snapshot?.protractor ?? <span className="muted">··</span>}
-                <small>° по транспортиру{snapshot?.protractor == null ? " (шар движется)" : ""}</small>
+                <small>
+                  {t("measure.byProtractor")}
+                  {snapshot?.protractor == null ? t("measure.ballMovingParen") : ""}
+                </small>
               </>
             ) : (
-              <small>Транспортира нет — угол не узнать</small>
+              <small>{t("measure.noProtractor")}</small>
             )}
           </div>
           <label className="slider-row">
             <span className="labels">
-              <span>Оттянуть шар</span>
-              <span className="value">{held ? "держим" : swinging ? "качается" : "висит"}</span>
+              <span>{t("measure.pullBall")}</span>
+              <span className="value">{held ? t("measure.holding") : swinging ? t("measure.swinging") : t("measure.hangs")}</span>
             </span>
             <input
               type="range"
@@ -183,21 +188,25 @@ export function MeasurePanel({ engine, state, update, goToSetup }: Props) {
               value={held ? Math.round(snapshot!.heldAngle * 2) / 2 : 0}
               onChange={(event) => engine?.hold(Number(event.target.value) * RAD)}
               aria-valuetext={
-                !setup.protractor ? "без транспортира угол неизвестен" : snapshot?.protractor == null ? "шар движется" : `${snapshot.protractor} градусов`
+                !setup.protractor
+                  ? t("measure.angleUnknown")
+                  : snapshot?.protractor == null
+                    ? t("measure.ballMoving")
+                    : t("measure.degrees", { n: snapshot.protractor })
               }
             />
           </label>
           <div className="btn-row">
             <button type="button" className="btn" disabled={!held} onClick={() => engine?.release()}>
-              Отпустить
+              {t("measure.release")}
             </button>
             <button type="button" className="btn secondary" disabled={!swinging && !held} onClick={() => engine?.stop()}>
-              Остановить
+              {t("measure.stop")}
             </button>
           </div>
           {state.counter ? (
             <p className="counter-note" aria-live="polite">
-              Полных колебаний после отпускания: <strong>{snapshot?.oscillations ?? 0}</strong>
+              {t("measure.fullSwings")} <strong>{snapshot?.oscillations ?? 0}</strong>
             </p>
           ) : null}
         </div>
@@ -205,34 +214,44 @@ export function MeasurePanel({ engine, state, update, goToSetup }: Props) {
 
       <section className="panel">
         <h2>
-          <span className="step">3</span>Время
+          <span className="step">3</span>
+          {t("measure.timeTitle")}
         </h2>
-        <p className="lead">Засеките время N полных колебаний. Пробел — старт/стоп.</p>
+        <p className="lead">
+          <TexText text={t("measure.timeLead")} />
+        </p>
         <div className="panel-body">
           {setup.stopwatch ? (
             <>
-              <div ref={stopwatchRef} className={snapshot?.stopwatchRunning ? "stopwatch running" : "stopwatch"} role="timer" aria-label="Секундомер">
-                0:00,00
+              <div
+                ref={stopwatchRef}
+                className={snapshot?.stopwatchRunning ? "stopwatch running" : "stopwatch"}
+                role="timer"
+                aria-label={t("measure.stopwatch")}
+              >
+                {formatStopwatch(0)}
               </div>
               <div className="btn-row">
                 <button type="button" className="btn" onClick={() => engine?.toggleStopwatch()}>
-                  {snapshot?.stopwatchRunning ? "Стоп" : "Старт"}
+                  {snapshot?.stopwatchRunning ? t("measure.stopShort") : t("measure.start")}
                 </button>
                 <button type="button" className="btn secondary" onClick={() => engine?.resetStopwatch()} disabled={snapshot?.stopwatchRunning}>
-                  Сброс
+                  {t("measure.reset")}
                 </button>
               </div>
             </>
           ) : (
             <p className="hint warn">
-              Без секундомера время не измерить.{" "}
+              {t("measure.noStopwatch")}{" "}
               <button type="button" className="btn ghost sm" onClick={goToSetup}>
-                Поставить секундомер
+                {t("measure.addStopwatch")}
               </button>
             </p>
           )}
           <div className="inline-field">
-            <label htmlFor="n-input">Число колебаний N =</label>
+            <label htmlFor="n-input">
+              <TexText text={t("measure.oscillations")} />
+            </label>
             <input
               id="n-input"
               className="input"
@@ -249,16 +268,16 @@ export function MeasurePanel({ engine, state, update, goToSetup }: Props) {
             />
           </div>
           <button type="button" className="btn lg block" onClick={record} disabled={!setup.stopwatch}>
-            Записать в журнал
+            {t("measure.write")}
           </button>
           {message ? (
             <p role={message.kind === "error" ? "alert" : "status"} className={message.kind === "error" ? "alert" : "alert ok"}>
-              {message.text}
+              <TexText text={message.text} />
             </p>
           ) : null}
           <label className="check">
             <input type="checkbox" checked={state.counter} onChange={(event) => update((s) => ({ ...s, counter: event.target.checked }))} />
-            Подсказка: считать колебания за меня
+            {t("measure.countHint")}
           </label>
         </div>
       </section>

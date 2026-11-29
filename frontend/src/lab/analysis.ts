@@ -4,6 +4,8 @@ Edit this file when the data processing or the uncertainty formulas change. Upda
 Copy a function here when another experiment needs another simple statistic.
 */
 
+import { DECIMAL } from "../shared/i18n";
+
 export function mean(values: number[]): number {
   if (values.length === 0) {
     return NaN;
@@ -110,12 +112,12 @@ export function parseNumber(text: string): number {
   return Number(cleaned);
 }
 
-/** Format with a decimal comma, as in Russian school notation. */
+/** Format with the decimal sign of the site language: a comma (school notation), a point in English. */
 export function fmt(value: number, digits = 2): string {
   if (!Number.isFinite(value)) {
     return "—";
   }
-  return value.toFixed(digits).replace(".", ",").replace("-", "−");
+  return value.toFixed(digits).replace(".", DECIMAL).replace("-", "−");
 }
 
 /** Decimals for a result: the uncertainty keeps one significant digit, or two when that digit is 1 (0,013 → 3 decimals). */

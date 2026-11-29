@@ -5,15 +5,16 @@ Do not copy this file. Keep one catch-all page for unknown addresses.
 */
 
 import { Link } from "react-router-dom";
+import { t } from "../shared/i18n";
 
 export function NotFoundPage() {
   return (
     <div className="auth-wrap">
       <section className="auth-card" style={{ textAlign: "center" }}>
-        <h1>Страница не найдена</h1>
-        <p className="lead">Такого адреса в DeltaLab нет.</p>
+        <h1>{t("notFound.title")}</h1>
+        <p className="lead">{t("notFound.lead")}</p>
         <Link className="btn lg" style={{ marginTop: 24 }} to="/projects">
-          К моим проектам
+          {t("common.toMyProjects")}
         </Link>
       </section>
     </div>

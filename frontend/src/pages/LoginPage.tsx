@@ -8,6 +8,7 @@ import { useActionState, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../app/auth";
 import { safeNext } from "../shared/authRules";
+import { t } from "../shared/i18n";
 
 export function LoginPage() {
   const { user, login } = useAuth();
@@ -23,7 +24,7 @@ export function LoginPage() {
       navigate(next, { replace: true });
       return "";
     } catch (submitError) {
-      return submitError instanceof Error ? submitError.message : "Не удалось войти.";
+      return submitError instanceof Error ? submitError.message : t("login.failed");
     }
   }, "");
 
@@ -34,15 +35,15 @@ export function LoginPage() {
   return (
     <div className="auth-wrap">
       <section className="auth-card">
-        <h1>Вход</h1>
-        <p className="lead">Ваши проекты и измерения ждут вас.</p>
+        <h1>{t("login.title")}</h1>
+        <p className="lead">{t("login.lead")}</p>
         <form action={loginAction}>
           <label className="field">
-            <span>Логин</span>
+            <span>{t("common.username")}</span>
             <input className="input" autoComplete="username" autoFocus required onChange={(event) => setUsername(event.target.value)} value={username} />
           </label>
           <label className="field">
-            <span>Пароль</span>
+            <span>{t("common.password")}</span>
             <input
               className="input"
               autoComplete="current-password"
@@ -58,11 +59,11 @@ export function LoginPage() {
             </p>
           ) : null}
           <button className="btn lg block" disabled={busy} type="submit">
-            {busy ? "Входим…" : "Войти"}
+            {busy ? t("login.busy") : t("common.login")}
           </button>
         </form>
         <p className="auth-foot">
-          Нет аккаунта? <Link to={`/register${params.get("next") ? `?next=${encodeURIComponent(next)}` : ""}`}>Зарегистрироваться</Link>
+          {t("login.noAccount")} <Link to={`/register${params.get("next") ? `?next=${encodeURIComponent(next)}` : ""}`}>{t("login.toRegister")}</Link>
         </p>
       </section>
     </div>

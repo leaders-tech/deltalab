@@ -7,6 +7,7 @@ Copy this pattern when another experiment needs its own processing of the journa
 import { gFromSlope, linearFit, mean, originFit, standardError, type LineFit } from "./analysis";
 import { BOBS, type BobId } from "./physics";
 import { period, type Measurement } from "./state";
+import { t } from "../shared/i18n";
 
 export type Point = { id: string; L: number; T: number; T2: number; bob: BobId; m: Measurement };
 
@@ -56,17 +57,17 @@ export const MIN_LENGTHS = 3;
 export function computeG(measurements: Measurement[], options: { throughOrigin: boolean; bob: BobId | "all" }): GResult {
   const list = points(measurements, options.bob);
   if (list.length === 0) {
-    return { ok: false, reason: "В журнале пока нет измерений." };
+    return { ok: false, reason: t("graph.noMeasurements") };
   }
   const lengths = distinctLengths(list);
   if (lengths < MIN_LENGTHS) {
-    return { ok: false, reason: `Для прямой нужны измерения хотя бы при ${MIN_LENGTHS} разных длинах нити. Сейчас: ${lengths}.` };
+    return { ok: false, reason: t("graph.needLengths", { min: MIN_LENGTHS, n: lengths }) };
   }
   const xs = list.map((p) => p.L);
   const ys = list.map((p) => p.T2);
   const fit = options.throughOrigin ? originFit(xs, ys) : linearFit(xs, ys);
   if (!fit || !(fit.k > 0)) {
-    return { ok: false, reason: "Точки не ложатся на возрастающую прямую. Проверьте записи в журнале." };
+    return { ok: false, reason: t("graph.notLine") };
   }
   const { g, sg } = gFromSlope(fit.k, fit.sk);
   return { ok: true, fit, g, sg, n: list.length, lengths };

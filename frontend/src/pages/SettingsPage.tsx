@@ -1,5 +1,6 @@
 /*
-This file shows the settings page of any logged-in user: who you are (login, role, sign-up date) and a password change.
+This file shows the settings page of any logged-in user: who you are (login, role, sign-up date), the site language,
+and a password change.
 The account "admin" has no password form: its password comes only from the ADMIN_PASSWORD secret.
 Edit this file when a new personal setting is added.
 Copy a settings card here when you add another setting.
@@ -10,6 +11,7 @@ import { useAuth } from "../app/auth";
 import { postJson } from "../shared/api";
 import { formatDate } from "../shared/projects";
 import { roleName } from "../shared/roles";
+import { LANGS, lang, setLang, t } from "../shared/i18n";
 
 export function SettingsPage() {
   const { user } = useAuth();
@@ -28,11 +30,11 @@ export function SettingsPage() {
     setError("");
     setDone(false);
     if (next.length < 8) {
-      setError("Пароль должен быть не короче 8 символов.");
+      setError(t("rules.passwordShort"));
       return;
     }
     if (next !== repeat) {
-      setError("Новые пароли не совпадают.");
+      setError(t("settings.newDiffer"));
       return;
     }
     setBusy(true);
@@ -43,7 +45,7 @@ export function SettingsPage() {
       setRepeat("");
       setDone(true);
     } catch (changeError) {
-      setError(changeError instanceof Error ? changeError.message : "Не удалось сменить пароль.");
+      setError(changeError instanceof Error ? changeError.message : t("settings.failed"));
     } finally {
       setBusy(false);
     }
@@ -53,37 +55,56 @@ export function SettingsPage() {
     <main className="page narrow">
       <div className="page-head">
         <div>
-          <h1>Настройки</h1>
-          <p>Ваш аккаунт в DeltaLab.</p>
+          <h1>{t("common.settings")}</h1>
+          <p>{t("settings.lead")}</p>
         </div>
       </div>
 
       <section className="settings-card" aria-labelledby="account-title">
-        <h2 id="account-title">Аккаунт</h2>
+        <h2 id="account-title">{t("settings.account")}</h2>
         <dl className="settings-list">
           <div>
-            <dt>Логин</dt>
+            <dt>{t("common.username")}</dt>
             <dd>{user.username}</dd>
           </div>
           <div>
-            <dt>Роль</dt>
+            <dt>{t("common.role")}</dt>
             <dd>{roleName(user)}</dd>
           </div>
           <div>
-            <dt>Зарегистрирован</dt>
+            <dt>{t("common.registered")}</dt>
             <dd>{formatDate(user.created_at)}</dd>
           </div>
         </dl>
       </section>
 
+      <section className="settings-card" aria-labelledby="language-title">
+        <h2 id="language-title">{t("settings.language")}</h2>
+        <div className="lang-choices" role="group" aria-labelledby="language-title">
+          {LANGS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              lang={item.id}
+              className={item.id === lang ? "btn sm" : "btn secondary sm"}
+              aria-pressed={item.id === lang}
+              onClick={() => item.id !== lang && setLang(item.id)}
+            >
+              {item.name}
+            </button>
+          ))}
+        </div>
+        <p className="muted small">{t("settings.languageHint")}</p>
+      </section>
+
       <section className="settings-card" aria-labelledby="password-title">
-        <h2 id="password-title">Пароль</h2>
+        <h2 id="password-title">{t("settings.password")}</h2>
         {secretPassword ? (
-          <p className="muted">Пароль этого аккаунта задаётся секретом ADMIN_PASSWORD на tlfpaas. Здесь его сменить нельзя.</p>
+          <p className="muted">{t("settings.adminSecret")}</p>
         ) : (
           <form onSubmit={submit} noValidate>
             <label className="field">
-              <span>Текущий пароль</span>
+              <span>{t("settings.current")}</span>
               <input
                 className="input"
                 type="password"
@@ -94,7 +115,7 @@ export function SettingsPage() {
               />
             </label>
             <label className="field">
-              <span>Новый пароль</span>
+              <span>{t("settings.new")}</span>
               <input
                 className="input"
                 type="password"
@@ -105,7 +126,7 @@ export function SettingsPage() {
               />
             </label>
             <label className="field">
-              <span>Новый пароль ещё раз</span>
+              <span>{t("settings.repeat")}</span>
               <input
                 className="input"
                 type="password"
@@ -115,7 +136,7 @@ export function SettingsPage() {
                 onChange={(event) => setRepeat(event.target.value)}
               />
             </label>
-            <p className="muted small">Не короче 8 символов. На других устройствах после смены пароля нужно будет войти заново.</p>
+            <p className="muted small">{t("settings.hint")}</p>
             {error ? (
               <p role="alert" className="alert">
                 {error}
@@ -123,11 +144,11 @@ export function SettingsPage() {
             ) : null}
             {done ? (
               <p role="status" className="alert ok">
-                Пароль изменён.
+                {t("settings.changed")}
               </p>
             ) : null}
             <button className="btn" type="submit" disabled={busy}>
-              {busy ? "Сохраняем…" : "Сменить пароль"}
+              {busy ? t("common.saving") : t("settings.change")}
             </button>
           </form>
         )}

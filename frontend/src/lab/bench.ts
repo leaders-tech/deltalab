@@ -31,6 +31,7 @@ import {
   type PartId,
   type Pose,
 } from "./equipment";
+import { t } from "../shared/i18n";
 
 export type BenchEvents = {
   onPlace: (item: SetupItemId, options: PlaceOptions) => void;
@@ -329,9 +330,9 @@ export class Bench {
     const setup = this.setup!;
     const name = partName(id);
     if (!isInstalled(setup, id)) return name;
-    if (id === "clamp") return hangingOn(setup, "clamp").length ? `${name}: двигайте вверх и вниз по стойке` : `${name}: двигайте по стойке или снимите`;
+    if (id === "clamp") return hangingOn(setup, "clamp").length ? t("bench.clampHanging", { name }) : t("bench.clampFree", { name });
     if (hangingOn(setup, itemOf(id)).length) return name;
-    return `${name}: потяните, чтобы снять`;
+    return t("bench.pullToRemove", { name });
   }
 
   /**
@@ -345,7 +346,7 @@ export class Bench {
     const installed = isInstalled(setup, id);
     const hanging = installed ? hangingOn(setup, item) : [];
     if (hanging.length && id !== "clamp") {
-      this.events.onHint(id === "stand" ? "Сначала снимите со стойки муфту с лапкой." : "Сначала снимите груз: нажмите на подвешенный шар в списке справа.");
+      this.events.onHint(id === "stand" ? t("bench.removeClampFirst") : t("bench.removeBobFirst"));
       return false;
     }
     const blocked = installed ? null : missingFor(setup, item);
@@ -439,9 +440,7 @@ export class Bench {
       // A click without moving: explain how to use the piece.
       this.lifted = null;
       this.previewHeight = null;
-      this.events.onHint(
-        drag.blocked ?? (installed ? "Чтобы снять прибор, потяните его мышью в сторону." : "Зажмите кнопку мыши и перетащите на подсвеченное место."),
-      );
+      this.events.onHint(drag.blocked ?? (installed ? t("bench.dragAway") : t("bench.dragHere")));
       return;
     }
     if (drag.snapped) {

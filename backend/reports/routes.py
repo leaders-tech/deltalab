@@ -36,7 +36,7 @@ from backend.reports.files import (
     MAX_TOTAL_BYTES,
     clean_filename,
     detect_content_type,
-    size_text,
+    size_mb,
 )
 
 MIN_MESSAGE_LENGTH = 5
@@ -60,13 +60,13 @@ def read_report_id(payload: dict[str, Any]) -> int:
     return report_id
 
 
-async def read_part(part: BodyPartReader, limit: int, too_big: str) -> bytes:
+async def read_part(part: BodyPartReader, limit: int, too_big: AppError) -> bytes:
     """Read one form part in chunks and stop as soon as it grows past `limit`."""
     data = bytearray()
     while chunk := await part.read_chunk():
         data.extend(chunk)
         if len(data) > limit:
-            raise AppError(413, "too_large", too_big)
+            raise too_big
     return bytes(data)
 
 
@@ -75,7 +75,7 @@ async def read_report_form(request: web.Request) -> tuple[dict[str, str], list[d
     if request.content_type != "multipart/form-data":
         raise AppError(400, "bad_request", "Ожидалась форма с полями репорта.")
     if request.content_length is not None and request.content_length > MAX_TOTAL_BYTES + MAX_TEXT_FIELD_BYTES * 4:
-        raise AppError(413, "too_large", f"Файлы вместе больше {size_text(MAX_TOTAL_BYTES)}.")
+        raise AppError(413, "too_large", "Файлы вместе больше {mb} МБ.", mb=size_mb(MAX_TOTAL_BYTES))
     fields: dict[str, str] = {}
     files: list[dict[str, Any]] = []
     total = 0
@@ -85,24 +85,26 @@ async def read_report_form(request: web.Request) -> tuple[dict[str, str], list[d
             raise AppError(400, "bad_request", "Некорректная форма.")
         if part.name == "files" and part.filename is not None:
             if len(files) >= MAX_FILES:
-                raise AppError(400, "too_many_files", f"Можно прикрепить не больше {MAX_FILES} файлов.")
-            data = await read_part(part, MAX_FILE_BYTES, f"Файл больше {size_text(MAX_FILE_BYTES)}.")
+                raise AppError(400, "too_many_files", "Можно прикрепить не больше {n} файлов.", n=MAX_FILES)
+            too_big = AppError(413, "too_large", "Файл больше {mb} МБ.", mb=size_mb(MAX_FILE_BYTES))
+            data = await read_part(part, MAX_FILE_BYTES, too_big)
             if not data:
                 continue
             total += len(data)
             if total > MAX_TOTAL_BYTES:
-                raise AppError(413, "too_large", f"Файлы вместе больше {size_text(MAX_TOTAL_BYTES)}.")
+                raise AppError(413, "too_large", "Файлы вместе больше {mb} МБ.", mb=size_mb(MAX_TOTAL_BYTES))
             filename = clean_filename(part.filename, len(files) + 1)
             content_type = detect_content_type(data)
             if content_type is None:
                 raise AppError(
                     400,
                     "bad_file_type",
-                    f"Файл «{filename}» нельзя прикрепить. Можно картинки, PDF, видео (MP4, WebM, MOV) и текстовые файлы.",
+                    "Файл «{name}» нельзя прикрепить. Можно картинки, PDF, видео (MP4, WebM, MOV) и текстовые файлы.",
+                    name=filename,
                 )
             files.append({"filename": filename, "content_type": content_type, "data": data})
         elif part.name in TEXT_FIELDS:
-            raw = await read_part(part, MAX_TEXT_FIELD_BYTES, "Сообщение слишком длинное.")
+            raw = await read_part(part, MAX_TEXT_FIELD_BYTES, AppError(413, "too_large", "Сообщение слишком длинное."))
             try:
                 fields[part.name] = raw.decode("utf-8")
             except UnicodeDecodeError:
@@ -121,7 +123,7 @@ async def reports_create(request: web.Request) -> web.Response:
     if len(message) < MIN_MESSAGE_LENGTH:
         raise AppError(400, "bad_request", "Опишите проблему хотя бы парой слов.")
     if len(message) > MAX_MESSAGE_LENGTH:
-        raise AppError(400, "bad_request", f"Сообщение длиннее {MAX_MESSAGE_LENGTH} символов.")
+        raise AppError(400, "bad_request", "Сообщение длиннее {n} символов.", n=MAX_MESSAGE_LENGTH)
     db = request.app[DB]
     if files and await total_report_file_bytes(db) + sum(len(file["data"]) for file in files) > MAX_STORED_BYTES:
         raise AppError(400, "storage_full", "Место для файлов закончилось. Отправьте сообщение без файлов.")
@@ -180,7 +182,7 @@ async def admin_reports_archive(request: web.Request) -> web.Response:
     payload = await read_json(request)
     ids = payload.get("ids")
     if not isinstance(ids, list) or not ids or len(ids) > MAX_ARCHIVE_REPORTS or any(type(report_id) is not int or report_id <= 0 for report_id in ids):
-        raise AppError(400, "bad_request", f"Нужен список номеров репортов (от 1 до {MAX_ARCHIVE_REPORTS}).")
+        raise AppError(400, "bad_request", "Нужен список номеров репортов (от 1 до {n}).", n=MAX_ARCHIVE_REPORTS)
     text = payload.get("text")
     if not isinstance(text, str) or len(text) > MAX_ARCHIVE_TEXT_LENGTH:
         raise AppError(400, "bad_request", "Нужен текст репортов.")

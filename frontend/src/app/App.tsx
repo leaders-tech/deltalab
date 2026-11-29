@@ -21,6 +21,8 @@ import { NotFoundPage } from "../pages/NotFoundPage";
 import { LogoFull } from "../shared/icons";
 import { ProblemReport } from "../shared/ProblemReport";
 import { QuickPanel } from "./QuickPanel";
+import { t } from "../shared/i18n";
+import { LangSelect } from "../shared/LangSelect";
 
 // The lab brings three.js (about 0.5 MB), so it is loaded only when a project is opened.
 const LabPage = lazy(() => import("../pages/LabPage").then((module) => ({ default: module.LabPage })));
@@ -34,7 +36,7 @@ function Layout({ children }: { children: React.ReactNode }) {
     try {
       await logout();
     } catch (logoutError) {
-      setError(logoutError instanceof Error ? logoutError.message : "Не удалось выйти. Попробуйте ещё раз.");
+      setError(logoutError instanceof Error ? logoutError.message : t("app.logoutFailed"));
     }
   };
 
@@ -50,14 +52,15 @@ function Layout({ children }: { children: React.ReactNode }) {
               <LogoFull className="logo-full" />
             </a>
           </div>
-          <nav aria-label="Основная навигация">
+          <nav aria-label={t("common.mainNav")}>
+            <LangSelect />
             {user ? (
               <AccountMenu onLogout={() => void onLogout()} />
             ) : (
               <>
-                <NavLink to="/login">Войти</NavLink>
+                <NavLink to="/login">{t("common.login")}</NavLink>
                 <Link className="btn sm" to="/register">
-                  Регистрация
+                  {t("nav.register")}
                 </Link>
               </>
             )}
@@ -75,7 +78,7 @@ function Layout({ children }: { children: React.ReactNode }) {
 }
 
 function Loading() {
-  return <p className="center-note">Загружаем…</p>;
+  return <p className="center-note">{t("common.loading")}</p>;
 }
 
 function RequireAuth({ children }: { children: React.ReactNode }) {

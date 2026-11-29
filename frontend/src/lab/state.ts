@@ -5,13 +5,14 @@ Copy this pattern (type + defaults + normalize) when you add another lab templat
 */
 
 import { BOBS, CLAMP_MAX, CLAMP_MIN, STRING_MIN, isBobId, maxStringLength, type BobId } from "./physics";
+import { t } from "../shared/i18n";
 
 export type Stage = "setup" | "measure" | "graph" | "report";
 export const STAGES: { id: Stage; title: string }[] = [
-  { id: "setup", title: "Установка" },
-  { id: "measure", title: "Измерения" },
-  { id: "graph", title: "График" },
-  { id: "report", title: "Вывод" },
+  { id: "setup", title: t("lab.stage.setup") },
+  { id: "measure", title: t("lab.stage.measure") },
+  { id: "graph", title: t("lab.stage.graph") },
+  { id: "report", title: t("lab.stage.report") },
 ];
 
 export type Setup = {
@@ -152,11 +153,11 @@ export type SetupItemId = "stand" | "clamp" | "string" | "bob" | "tape" | "protr
 
 /** What must already stand on the table before this item can be added. */
 export function missingFor(setup: Setup, item: SetupItemId): string | null {
-  if (item === "clamp" && !setup.stand) return "Сначала поставьте штатив.";
-  if (item === "string" && !setup.clamp) return "Нить привязывают к лапке — сначала закрепите муфту с лапкой.";
-  if (item === "bob" && !setup.string) return "Груз подвешивают на нить — сначала привяжите нить.";
-  if (item === "tape" && !setup.clamp) return "Рулетку крепят к лапке у точки подвеса — сначала закрепите лапку.";
-  if (item === "protractor" && !setup.clamp) return "Транспортир крепят у точки подвеса — сначала закрепите лапку.";
+  if (item === "clamp" && !setup.stand) return t("setup.needStand");
+  if (item === "string" && !setup.clamp) return t("setup.needClampForString");
+  if (item === "bob" && !setup.string) return t("setup.needString");
+  if (item === "tape" && !setup.clamp) return t("setup.needClampForTape");
+  if (item === "protractor" && !setup.clamp) return t("setup.needClampForProtractor");
   return null;
 }
 
@@ -224,12 +225,12 @@ export function pendulumReady(setup: Setup): boolean {
 /** Problems that stop the experiment, in the order a student should fix them. */
 export function setupProblems(setup: Setup): string[] {
   const problems: string[] = [];
-  if (!setup.stand) problems.push("Нет штатива.");
-  if (!setup.clamp) problems.push("Нет муфты с лапкой — нить не к чему привязать.");
-  if (!setup.string) problems.push("Нет нити.");
-  if (!setup.bob) problems.push("Нет груза.");
+  if (!setup.stand) problems.push(t("setup.noStand"));
+  if (!setup.clamp) problems.push(t("setup.noClamp"));
+  if (!setup.string) problems.push(t("setup.noString"));
+  if (!setup.bob) problems.push(t("setup.noBob"));
   if (setup.bob && setup.stringLength > maxStringLength(setup.clampHeight, BOBS[setup.bob]) + 1e-9) {
-    problems.push("Груз касается стола: поднимите муфту или укоротите нить.");
+    problems.push(t("setup.touchesTable"));
   }
   return problems;
 }
@@ -237,8 +238,8 @@ export function setupProblems(setup: Setup): string[] {
 /** Instruments that are still missing for measurements. */
 export function missingInstruments(setup: Setup): string[] {
   const missing: string[] = [];
-  if (!setup.tape) missing.push("рулетка — измерить длину");
-  if (!setup.stopwatch) missing.push("секундомер — измерить время");
+  if (!setup.tape) missing.push(t("setup.missingTape"));
+  if (!setup.stopwatch) missing.push(t("setup.missingStopwatch"));
   return missing;
 }
 

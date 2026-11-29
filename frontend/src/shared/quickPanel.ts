@@ -11,6 +11,7 @@ import "./quickPanel.css";
 import { postJson } from "./api";
 import { roleName } from "./roles";
 import type { ProjectSummary, User } from "./types";
+import { LANGS, lang, setLang, t } from "./i18n";
 
 export type QuickLink = { label: string; href: string };
 export type QuickSection = { title: string; links: QuickLink[]; empty?: string };
@@ -19,25 +20,25 @@ export type QuickSection = { title: string; links: QuickLink[]; empty?: string }
 export function quickSections(user: User, projects: ProjectSummary[] | null): QuickSection[] {
   const sections: QuickSection[] = [
     {
-      title: "Аккаунт",
+      title: t("qp.account"),
       links: [
-        { label: "Главная", href: "/" },
-        { label: "Мои проекты", href: "/projects" },
-        { label: "Настройки", href: "/settings" },
+        { label: t("common.home"), href: "/" },
+        { label: t("common.myProjects"), href: "/projects" },
+        { label: t("common.settings"), href: "/settings" },
       ],
     },
     {
-      title: "Проекты",
+      title: t("qp.projects"),
       links: (projects ?? []).map((project) => ({ label: project.title, href: `/projects/${project.id}` })),
-      empty: projects === null ? "Загружаем…" : "Проектов пока нет.",
+      empty: projects === null ? t("common.loading") : t("qp.noProjects"),
     },
   ];
   if (user.is_admin) {
     sections.push({
-      title: "Панель админа",
+      title: t("common.adminPanel"),
       links: [
-        { label: "Пользователи", href: "/admin" },
-        { label: "Репорты", href: "/admin/reports" },
+        { label: t("common.users"), href: "/admin" },
+        { label: t("common.reports"), href: "/admin/reports" },
       ],
     });
   }
@@ -58,7 +59,7 @@ export function mountQuickPanel(host: HTMLElement, options: Options): { destroy:
   const button = document.createElement("button");
   button.type = "button";
   button.className = "qp-open";
-  button.setAttribute("aria-label", "Быстрая панель");
+  button.setAttribute("aria-label", t("qp.open"));
   button.setAttribute("aria-expanded", "false");
   button.setAttribute("aria-controls", PANEL_ID);
   button.innerHTML =
@@ -71,7 +72,7 @@ export function mountQuickPanel(host: HTMLElement, options: Options): { destroy:
   const panel = document.createElement("aside");
   panel.className = "qp";
   panel.id = PANEL_ID;
-  panel.setAttribute("aria-label", "Быстрая панель");
+  panel.setAttribute("aria-label", t("qp.open"));
   panel.hidden = true;
   document.body.append(backdrop, panel);
 
@@ -94,7 +95,7 @@ export function mountQuickPanel(host: HTMLElement, options: Options): { destroy:
     const close = document.createElement("button");
     close.type = "button";
     close.className = "qp-close";
-    close.setAttribute("aria-label", "Закрыть панель");
+    close.setAttribute("aria-label", t("qp.close"));
     close.textContent = "×";
     close.addEventListener("click", () => setOpen(false));
     head.append(avatar, who, close);
@@ -131,10 +132,31 @@ export function mountQuickPanel(host: HTMLElement, options: Options): { destroy:
       panel.append(nav);
     }
 
+    // Language: one button per language; the current one is marked. A new choice reloads the page.
+    const langs = document.createElement("div");
+    langs.className = "qp-section qp-langs";
+    langs.setAttribute("role", "group");
+    langs.setAttribute("aria-label", t("lang.label"));
+    const langTitle = document.createElement("h2");
+    langTitle.textContent = t("lang.label");
+    langs.append(langTitle);
+    for (const item of LANGS) {
+      const choice = document.createElement("button");
+      choice.type = "button";
+      choice.lang = item.id;
+      choice.textContent = item.name;
+      choice.setAttribute("aria-pressed", String(item.id === lang));
+      choice.addEventListener("click", () => {
+        if (item.id !== lang) setLang(item.id);
+      });
+      langs.append(choice);
+    }
+    panel.append(langs);
+
     const logout = document.createElement("button");
     logout.type = "button";
     logout.className = "qp-logout";
-    logout.textContent = "Выйти";
+    logout.textContent = t("common.logout");
     logout.addEventListener("click", () => {
       setOpen(false);
       void options.onLogout();

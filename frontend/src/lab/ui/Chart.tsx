@@ -11,6 +11,7 @@ import { SERIES, SERIES_HEX, type Point } from "../series";
 import { niceTicks } from "../ticks";
 import { Tex } from "../../shared/Tex";
 import { numTex } from "../../shared/tex";
+import { lowerNoun, t } from "../../shared/i18n";
 
 const W = 720;
 const H = 430;
@@ -70,12 +71,12 @@ export function Chart({ points, kind, fit, interactive = true, hex = false }: Pr
     fitPath = parts.join("");
   }
 
-  const yTitle = kind === "T2" ? "T², с²" : "T, с";
+  const yTitle = kind === "T2" ? `T², ${t("unit.s")}²` : `T, ${t("unit.s")}`;
 
   return (
     <div className="chart-wrap">
       {bobsShown.length > 1 ? (
-        <div className="legend" aria-label="Легенда">
+        <div className="legend" aria-label={t("chart.legend")}>
           {bobsShown.map((bob) => (
             <span key={bob}>
               <svg width="14" height="14" aria-hidden="true">
@@ -89,7 +90,7 @@ export function Chart({ points, kind, fit, interactive = true, hex = false }: Pr
               <svg width="22" height="10" aria-hidden="true">
                 <path d="M1 5h20" stroke="#474747" strokeWidth="2" />
               </svg>
-              прямая по МНК
+              {t("chart.fit")}
             </span>
           ) : null}
         </div>
@@ -98,7 +99,7 @@ export function Chart({ points, kind, fit, interactive = true, hex = false }: Pr
         <svg
           viewBox={`0 0 ${W} ${H}`}
           role="img"
-          aria-label={`График ${yTitle} от длины маятника, точек: ${points.length}`}
+          aria-label={t("chart.label", { y: yTitle, n: points.length })}
           style={{ fontFamily: "Inter, system-ui, sans-serif" }}
         >
           {yTicks.map((t) => (
@@ -136,7 +137,7 @@ export function Chart({ points, kind, fit, interactive = true, hex = false }: Pr
                     fill="transparent"
                     tabIndex={0}
                     role="button"
-                    aria-label={`l = ${fmt(p.L * 100, 1)} см, ${kind === "T2" ? "T²" : "T"} = ${fmt(value(p), 3)}`}
+                    aria-label={`l = ${fmt(p.L * 100, 1)} ${t("unit.cm")}, ${kind === "T2" ? "T²" : "T"} = ${fmt(value(p), 3)}`}
                     onPointerEnter={() => setHover(p)}
                     onPointerLeave={() => setHover(null)}
                     onFocus={() => setHover(p)}
@@ -148,25 +149,26 @@ export function Chart({ points, kind, fit, interactive = true, hex = false }: Pr
           })}
           {points.length === 0 ? (
             <text x={(M.left + W - M.right) / 2} y={(M.top + H - M.bottom) / 2} textAnchor="middle" fontSize="15" fill="#6e6e73">
-              Точки появятся, когда в журнале будут измерения
+              {t("chart.empty")}
             </text>
           ) : null}
         </svg>
         {/* Axis titles are HTML on top of the picture, so they can be drawn as LaTeX. */}
         <span className="axis-title y" style={{ left: `${(M.left / W) * 100}%` }}>
-          <Tex mathml={hex} tex={kind === "T2" ? String.raw`T^2,\ \text{с}^2` : String.raw`T,\ \text{с}`} />
+          <Tex mathml={hex} tex={kind === "T2" ? `T^2,\\ \\text{${t("unit.s")}}^2` : `T,\\ \\text{${t("unit.s")}}`} />
         </span>
         <span className="axis-title x" style={{ right: `${(M.right / W) * 100}%` }}>
-          <Tex mathml={hex} tex={String.raw`l,\ \text{м}`} />
+          <Tex mathml={hex} tex={`l,\\ \\text{${t("unit.m")}}`} />
         </span>
         {interactive && hover ? (
           <div className="chart-tip" style={{ left: `${(px(hover.L) / W) * 100}%`, top: `${(py(value(hover)) / H) * 100}%` }}>
             <strong>
-              <Tex tex={`${kind === "T2" ? "T^2" : "T"} = ${numTex(fmt(value(hover), 3))}\\ ${kind === "T2" ? "\\text{с}^2" : "\\text{с}"}`} />
+              <Tex tex={`${kind === "T2" ? "T^2" : "T"} = ${numTex(fmt(value(hover), 3))}\\ \\text{${t("unit.s")}}${kind === "T2" ? "^2" : ""}`} />
             </strong>
             <br />
             <span className="muted">
-              <Tex tex={`l = ${numTex(fmt(hover.L * 100, 1))}\\ \\text{см}`} /> · {BOBS[hover.bob].name.toLowerCase()} · <Tex tex={`N = ${hover.m.N}`} />
+              <Tex tex={`l = ${numTex(fmt(hover.L * 100, 1))}\\ \\text{${t("unit.cm")}}`} /> · {lowerNoun(BOBS[hover.bob].name)} ·{" "}
+              <Tex tex={`N = ${hover.m.N}`} />
             </span>
           </div>
         ) : null}

@@ -9,6 +9,7 @@ import { useState } from "react";
 import { BOBS, BOB_IDS, CLAMP_MAX, CLAMP_MIN, STRING_MIN, maxStringLength, type BobId } from "../physics";
 import { fitString, missingInstruments, pendulumReady, placeItem, removeItem, setupProblems, type Setup, type SetupItemId } from "../state";
 import { BallIcon, ClampIcon, ProtractorIcon, StandIcon, StopwatchIcon, StringIcon, TapeIcon } from "../../shared/icons";
+import { t } from "../../shared/i18n";
 
 type Props = {
   setup: Setup;
@@ -19,18 +20,13 @@ type Props = {
 type ItemInfo = { id: SetupItemId; name: string; text: string; icon: React.ReactNode };
 
 const ITEMS: ItemInfo[] = [
-  { id: "stand", name: "Штатив лабораторный", text: "Стойка 125 см на тяжёлом основании.", icon: <StandIcon /> },
-  { id: "clamp", name: "Муфта с лапкой", text: "Крепится к стойке. Кольцо на конце лапки — точка подвеса.", icon: <ClampIcon /> },
-  { id: "string", name: "Нить", text: "Тонкая, почти нерастяжимая. Длину можно менять.", icon: <StringIcon /> },
-  { id: "bob", name: "Груз", text: "Шар с крючком. Масса и диаметр выбиты на шаре.", icon: <BallIcon /> },
-  { id: "tape", name: "Рулетка", text: "Цена деления 1 мм. Ноль совпадает с точкой подвеса.", icon: <TapeIcon /> },
-  { id: "protractor", name: "Транспортир", text: "Цена деления 1°. Крепится у точки подвеса.", icon: <ProtractorIcon /> },
-  {
-    id: "stopwatch",
-    name: "Секундомер",
-    text: "Показывает сотые доли секунды. Нажимаете вы сами — время реакции войдёт в погрешность.",
-    icon: <StopwatchIcon />,
-  },
+  { id: "stand", name: t("setup.standName"), text: t("setup.standText"), icon: <StandIcon /> },
+  { id: "clamp", name: t("eq.clamp"), text: t("setup.clampText"), icon: <ClampIcon /> },
+  { id: "string", name: t("eq.string"), text: t("setup.stringText"), icon: <StringIcon /> },
+  { id: "bob", name: t("eq.bob"), text: t("setup.bobText"), icon: <BallIcon /> },
+  { id: "tape", name: t("eq.tape"), text: t("setup.tapeText"), icon: <TapeIcon /> },
+  { id: "protractor", name: t("eq.protractor"), text: t("setup.protractorText"), icon: <ProtractorIcon /> },
+  { id: "stopwatch", name: t("eq.stopwatch"), text: t("setup.stopwatchText"), icon: <StopwatchIcon /> },
 ];
 
 function installed(setup: Setup, id: SetupItemId): boolean {
@@ -61,13 +57,10 @@ export function SetupPanel({ setup, onChange, onNext }: Props) {
   };
 
   return (
-    <aside className="side" aria-label="Сборка установки">
+    <aside className="side" aria-label={t("setup.aside")}>
       <section className="panel">
-        <h2>Оборудование</h2>
-        <p className="lead">
-          Берите оборудование со стола мышью и перетаскивайте на подсвеченное место. Порядок: штатив → муфта с лапкой → нить → груз, потом приборы. Снять прибор
-          — потянуть его обратно на стол.
-        </p>
+        <h2>{t("setup.title")}</h2>
+        <p className="lead">{t("setup.lead")}</p>
         <div className="panel-body equip">
           {ITEMS.map((item) => {
             const on = installed(setup, item.id);
@@ -77,17 +70,17 @@ export function SetupPanel({ setup, onChange, onNext }: Props) {
                   <span className="equip-icon">{item.id === "bob" && bob ? <BallIcon color={bob.color} /> : item.icon}</span>
                   <span className="equip-text">
                     <strong>
-                      {item.name} <em className={on ? "equip-state on" : "equip-state"}>{on ? "на месте" : "на столе"}</em>
+                      {item.name} <em className={on ? "equip-state on" : "equip-state"}>{on ? t("setup.inPlace") : t("setup.onTable")}</em>
                     </strong>
                     <span>{item.text}</span>
                   </span>
                   {item.id === "bob" ? null : on ? (
-                    <button type="button" className="btn secondary sm" onClick={() => remove(item.id)} aria-label={`Убрать: ${item.name}`}>
-                      Убрать
+                    <button type="button" className="btn secondary sm" onClick={() => remove(item.id)} aria-label={t("setup.removeNamed", { name: item.name })}>
+                      {t("setup.remove")}
                     </button>
                   ) : (
-                    <button type="button" className="btn secondary sm" onClick={() => add(item.id)} aria-label={`Поставить: ${item.name}`}>
-                      Поставить
+                    <button type="button" className="btn secondary sm" onClick={() => add(item.id)} aria-label={t("setup.addNamed", { name: item.name })}>
+                      {t("setup.add")}
                     </button>
                   )}
                 </div>
@@ -101,8 +94,10 @@ export function SetupPanel({ setup, onChange, onNext }: Props) {
                 {item.id === "clamp" && setup.clamp ? (
                   <label className="slider-row">
                     <span className="labels">
-                      <span>Высота точки подвеса над столом</span>
-                      <span className="value">{Math.round(setup.clampHeight * 100)} см</span>
+                      <span>{t("setup.height")}</span>
+                      <span className="value">
+                        {Math.round(setup.clampHeight * 100)} {t("unit.cm")}
+                      </span>
                     </span>
                     <input
                       type="range"
@@ -118,8 +113,8 @@ export function SetupPanel({ setup, onChange, onNext }: Props) {
                 {item.id === "string" && setup.string ? (
                   <label className="slider-row">
                     <span className="labels">
-                      <span>Длина нити</span>
-                      <span className="value">измерьте рулеткой</span>
+                      <span>{t("setup.stringLength")}</span>
+                      <span className="value">{t("setup.measureWithTape")}</span>
                     </span>
                     <input
                       type="range"
@@ -128,17 +123,17 @@ export function SetupPanel({ setup, onChange, onNext }: Props) {
                       step={0.005}
                       value={Math.min(setup.stringLength, maxString)}
                       onChange={(event) => onChange({ ...setup, stringLength: Number(event.target.value) })}
-                      aria-valuetext="длина нити — измерьте её рулеткой"
+                      aria-valuetext={t("setup.stringValueText")}
                     />
                     <span className="ends">
-                      <span>короче</span>
-                      <span>длиннее</span>
+                      <span>{t("setup.shorter")}</span>
+                      <span>{t("setup.longer")}</span>
                     </span>
                   </label>
                 ) : null}
 
                 {item.id === "bob" ? (
-                  <div className="bobs" role="group" aria-label="Выбор груза">
+                  <div className="bobs" role="group" aria-label={t("setup.chooseBob")}>
                     {BOB_IDS.map((id) => {
                       const b = BOBS[id];
                       return (
@@ -154,7 +149,7 @@ export function SetupPanel({ setup, onChange, onNext }: Props) {
                             <strong style={{ display: "block", fontSize: 14, color: "var(--ink)", fontWeight: 500 }}>{b.name}</strong>
                             {b.label}
                           </span>
-                          <span>{setup.bob === id ? "подвешен · снять" : "подвесить"}</span>
+                          <span>{setup.bob === id ? t("setup.hanging") : t("setup.hang")}</span>
                         </button>
                       );
                     })}
@@ -167,7 +162,7 @@ export function SetupPanel({ setup, onChange, onNext }: Props) {
       </section>
 
       <section className="panel" aria-live="polite">
-        <h2>Проверка установки</h2>
+        <h2>{t("setup.check")}</h2>
         <div className="panel-body">
           {problems.length > 0 ? (
             <ul className="status-list">
@@ -179,12 +174,12 @@ export function SetupPanel({ setup, onChange, onNext }: Props) {
               ))}
             </ul>
           ) : (
-            <p className="alert ok">Маятник собран. Шар можно оттянуть мышью прямо в 3D-окне.</p>
+            <p className="alert ok">{t("setup.ready")}</p>
           )}
-          {ready && instruments.length > 0 ? <p className="hint warn">Для измерений ещё нужны: {instruments.join("; ")}.</p> : null}
-          {ready && !setup.protractor ? <p className="hint">Транспортир не обязателен, но без него вы не узнаете начальный угол.</p> : null}
+          {ready && instruments.length > 0 ? <p className="hint warn">{t("setup.stillNeed", { list: instruments.join("; ") })}</p> : null}
+          {ready && !setup.protractor ? <p className="hint">{t("setup.noProtractor")}</p> : null}
           <button type="button" className="btn lg block" disabled={!ready} onClick={onNext}>
-            К измерениям →
+            {t("setup.toMeasure")}
           </button>
         </div>
       </section>

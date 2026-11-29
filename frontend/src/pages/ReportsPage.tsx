@@ -15,20 +15,21 @@ import type { Report, ReportFile, ReportStatus } from "../shared/types";
 import { formatDate } from "../shared/projects";
 import { AdminTabs } from "./AdminTabs";
 import { FIX_PROMPT } from "./reportPrompt";
+import { DECIMAL, t } from "../shared/i18n";
 
 type Filter = ReportStatus | "all";
 
 const FILTERS: { id: Filter; label: string }[] = [
-  { id: "new", label: "Новые" },
-  { id: "done", label: "Исправленные" },
-  { id: "all", label: "Все" },
+  { id: "new", label: t("reports.new") },
+  { id: "done", label: t("reports.done") },
+  { id: "all", label: t("reports.all") },
 ];
 
 export function sizeText(bytes: number): string {
   if (bytes < 1024 * 1024) {
-    return `${Math.max(1, Math.round(bytes / 1024))} КБ`;
+    return `${Math.max(1, Math.round(bytes / 1024))} ${t("unit.kb")}`;
   }
-  return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} МБ`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", DECIMAL)} ${t("unit.mb")}`;
 }
 
 export function fileUrl(file: ReportFile): string {
@@ -65,6 +66,7 @@ function quote(text: string): string {
 
 /**
  * The reports as Markdown, ready for Claude: the fixing instructions (FIX_PROMPT) and then one section per report.
+ * Always in Russian, whatever the site language: it is a task for Claude, not a page text.
  * The same text goes to the clipboard and into reports.md in the zip, where the files lie in folders report-<id>.
  */
 export function reportsToMarkdown(reports: Report[]): string {
@@ -127,7 +129,7 @@ export function ReportsPage() {
       const data = await postJson<{ reports: Report[] }>("/admin/reports/list", which === "all" ? {} : { status: which });
       setReports(data.reports);
     } catch (loadError) {
-      setError(errorText(loadError, "Не удалось загрузить репорты."));
+      setError(errorText(loadError, t("reports.loadFailed")));
     } finally {
       setLoaded(true);
     }
@@ -143,12 +145,12 @@ export function ReportsPage() {
       await postJson("/admin/reports/status", { id: report.id, status });
       await load(filter);
     } catch (actionError) {
-      setError(errorText(actionError, "Не удалось изменить статус."));
+      setError(errorText(actionError, t("reports.statusFailed")));
     }
   };
 
   const remove = async (report: Report) => {
-    if (!window.confirm(`Удалить репорт #${report.id} насовсем?`)) {
+    if (!window.confirm(t("reports.deleteConfirm", { id: report.id }))) {
       return;
     }
     setError("");
@@ -156,7 +158,7 @@ export function ReportsPage() {
       await postJson("/admin/reports/delete", { id: report.id });
       await load(filter);
     } catch (actionError) {
-      setError(errorText(actionError, "Не удалось удалить репорт."));
+      setError(errorText(actionError, t("reports.deleteFailed")));
     }
   };
 
@@ -178,14 +180,11 @@ export function ReportsPage() {
     try {
       const zip = await postForFile("/admin/reports/archive", { ids: reports.map((report) => report.id), text });
       saveFile(zip.blob, zip.filename);
-      setNotice(
-        `${copied ? `Скопировано репортов: ${reports.length}. ` : ""}Скачан архив ${zip.filename}: в нём reports.md с заданием и репортами и все файлы. ` +
-          "Приложите его в чат с Claude.",
-      );
+      setNotice(`${copied ? t("reports.copied", { n: reports.length }) : ""}${t("reports.zipDone", { file: zip.filename })}`);
     } catch (zipError) {
-      setError(errorText(zipError, "Не удалось скачать архив."));
+      setError(errorText(zipError, t("reports.zipFailed")));
       if (copied) {
-        setNotice(`Скопировано репортов: ${reports.length}, но архив с файлами не скачался.`);
+        setNotice(t("reports.copiedNoZip", { n: reports.length }));
       }
     } finally {
       setZipping(false);
@@ -197,15 +196,15 @@ export function ReportsPage() {
       <AdminTabs />
       <div className="page-head">
         <div>
-          <h1>Репорты</h1>
-          <p>Сообщения о проблемах от пользователей. Показано: {reports.length}.</p>
+          <h1>{t("common.reports")}</h1>
+          <p>{t("reports.lead", { n: reports.length })}</p>
         </div>
         <button className="btn" type="button" onClick={() => void copyAll()} disabled={reports.length === 0 || zipping}>
-          {zipping ? "Собираем архив…" : "Скопировать для Claude"}
+          {zipping ? t("reports.zipping") : t("reports.copy")}
         </button>
       </div>
 
-      <div className="report-filters" role="group" aria-label="Какие репорты показать">
+      <div className="report-filters" role="group" aria-label={t("reports.filter")}>
         {FILTERS.map((item) => (
           <button
             key={item.id}
@@ -227,12 +226,12 @@ export function ReportsPage() {
       {notice ? <p className="report-notice">{notice}</p> : null}
       {copyText ? (
         <label className="report-copy">
-          Браузер не дал скопировать автоматически. Выделите текст и скопируйте его:
+          {t("reports.manualCopy")}
           <textarea readOnly value={copyText} rows={10} onFocus={(event) => event.currentTarget.select()} />
         </label>
       ) : null}
 
-      {loaded && reports.length === 0 && !error ? <p className="center-note">Здесь пусто.</p> : null}
+      {loaded && reports.length === 0 && !error ? <p className="center-note">{t("reports.empty")}</p> : null}
 
       <ul className="report-list">
         {reports.map((report) => (
@@ -240,13 +239,13 @@ export function ReportsPage() {
             <div className="report-meta">
               <strong>#{report.id}</strong>
               <span>{formatDate(report.created_at)}</span>
-              <span>{report.username ?? "удалённый пользователь"}</span>
-              {report.contact ? <span>Контакт: {report.contact}</span> : null}
+              <span>{report.username ?? t("reports.deletedUser")}</span>
+              {report.contact ? <span>{t("reports.contact", { contact: report.contact })}</span> : null}
               {report.page ? <span className="report-page">{report.page}</span> : null}
             </div>
             <p className="report-message">{report.message}</p>
             {report.files.length > 0 ? (
-              <ul className="report-files" aria-label={`Файлы репорта #${report.id}`}>
+              <ul className="report-files" aria-label={t("reports.files", { id: report.id })}>
                 {report.files.map((file) => (
                   <li key={file.id}>
                     <a href={fileUrl(file)} target="_blank" rel="noreferrer" title={file.filename}>
@@ -262,16 +261,16 @@ export function ReportsPage() {
             <div className="report-actions">
               {report.status === "new" ? (
                 <button className="btn sm" type="button" onClick={() => void setStatus(report, "done")}>
-                  Исправлено
+                  {t("reports.markDone")}
                 </button>
               ) : (
                 <button className="btn secondary sm" type="button" onClick={() => void setStatus(report, "new")}>
-                  Вернуть в новые
+                  {t("reports.markNew")}
                 </button>
               )}
               {canDelete ? (
                 <button className="btn danger sm" type="button" onClick={() => void remove(report)}>
-                  Удалить
+                  {t("common.delete")}
                 </button>
               ) : null}
             </div>

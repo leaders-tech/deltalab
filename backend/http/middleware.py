@@ -13,6 +13,7 @@ from aiohttp import web
 
 from backend.app_keys import CURRENT_USER, SETTINGS
 from backend.http.json_api import AppError, fail
+from backend.i18n import request_lang, translate
 
 ERROR_LOGGER = logging.getLogger("backend.error")
 REQUEST_LOGGER = logging.getLogger("backend.request")
@@ -36,14 +37,18 @@ async def error_middleware(request: web.Request, handler):
     try:
         return await handler(request)
     except AppError as error:
-        return add_cors_headers(request, fail(error.status, error.code, error.message))
+        message = translate(error.template, request_lang(request), **error.params)
+        return add_cors_headers(request, fail(error.status, error.code, message))
     except web.HTTPException as error:
         if error.status >= 400:
-            return add_cors_headers(request, fail(error.status, "http_error", error.reason or "Запрос не удался."))
+            # aiohttp reasons are English ("Not Found"); keep them only for English visitors.
+            lang = request_lang(request)
+            message = error.reason if lang == "en" and error.reason else translate("Запрос не удался.", lang)
+            return add_cors_headers(request, fail(error.status, "http_error", message))
         raise
     except Exception:
         ERROR_LOGGER.exception("Unhandled backend error while handling %s %s", request.method, request.path)
-        return add_cors_headers(request, fail(500, "server_error", "Ошибка сервера."))
+        return add_cors_headers(request, fail(500, "server_error", translate("Ошибка сервера.", request_lang(request))))
 
 
 @web.middleware

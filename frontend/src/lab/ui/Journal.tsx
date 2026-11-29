@@ -9,6 +9,7 @@ import { BOBS } from "../physics";
 import { groups, SERIES_HEX } from "../series";
 import { period, type LabState } from "../state";
 import { Tex } from "../../shared/Tex";
+import { t } from "../../shared/i18n";
 
 type Props = {
   state: LabState;
@@ -32,10 +33,8 @@ export function Journal({ state, onDelete }: Props) {
   return (
     <section className="journal" aria-labelledby="journal-title">
       <div className="journal-head">
-        <h2 id="journal-title">Журнал измерений</h2>
-        <span className="muted small">
-          {rows.length === 0 ? "Пока пусто — запишите первое измерение." : `Записей: ${rows.length}, серий: ${series.length}`}
-        </span>
+        <h2 id="journal-title">{t("journal.title")}</h2>
+        <span className="muted small">{rows.length === 0 ? t("journal.empty") : t("journal.count", { rows: rows.length, series: series.length })}</span>
       </div>
       {rows.length > 0 ? (
         <div className="table-scroll">
@@ -43,9 +42,9 @@ export function Journal({ state, onDelete }: Props) {
             <thead>
               <tr>
                 <th>№</th>
-                <th className="left">Груз</th>
+                <th className="left">{t("journal.bob")}</th>
                 <th>
-                  <Tex tex="l" />, см
+                  <Tex tex="l" />, {t("unit.cm")}
                 </th>
                 <th>
                   <Tex tex="\theta_0" />, °
@@ -54,15 +53,15 @@ export function Journal({ state, onDelete }: Props) {
                   <Tex tex="N" />
                 </th>
                 <th>
-                  <Tex tex="t" />, с
+                  <Tex tex="t" />, {t("unit.s")}
                 </th>
                 <th>
-                  <Tex tex="T = t/N" />, с
+                  <Tex tex="T = t/N" />, {t("unit.s")}
                 </th>
                 <th>
-                  <Tex tex="T^2" />, <Tex tex="\text{с}^2" />
+                  <Tex tex="T^2" />, <Tex tex={`\\text{${t("unit.s")}}^2`} />
                 </th>
-                {onDelete ? <th aria-label="Удалить" /> : null}
+                {onDelete ? <th aria-label={t("common.delete")} /> : null}
               </tr>
             </thead>
             <tbody>
@@ -82,7 +81,13 @@ export function Journal({ state, onDelete }: Props) {
                     <td>{fmt(T * T, 3)}</td>
                     {onDelete ? (
                       <td>
-                        <button type="button" className="row-del" aria-label={`Удалить измерение ${index + 1}`} title="Удалить" onClick={() => onDelete(m.id)}>
+                        <button
+                          type="button"
+                          className="row-del"
+                          aria-label={t("journal.deleteRow", { n: index + 1 })}
+                          title={t("common.delete")}
+                          onClick={() => onDelete(m.id)}
+                        >
                           ×
                         </button>
                       </td>
@@ -97,21 +102,21 @@ export function Journal({ state, onDelete }: Props) {
 
       {series.some((s) => s.n > 1) ? (
         <>
-          <h3 style={{ fontSize: 15, fontWeight: 600, margin: "18px 0 6px" }}>Средние по сериям</h3>
+          <h3 style={{ fontSize: 15, fontWeight: 600, margin: "18px 0 6px" }}>{t("journal.means")}</h3>
           <div className="table-scroll">
             <table className="data">
               <thead>
                 <tr>
-                  <th className="left">Груз</th>
+                  <th className="left">{t("journal.bob")}</th>
                   <th>
-                    <Tex tex="l" />, см
+                    <Tex tex="l" />, {t("unit.cm")}
                   </th>
-                  <th>Опытов</th>
+                  <th>{t("journal.runs")}</th>
                   <th>
-                    <Tex tex="\langle T \rangle" />, с
+                    <Tex tex="\langle T \rangle" />, {t("unit.s")}
                   </th>
                   <th>
-                    <Tex tex="\Delta T" /> (ст. ошибка), с
+                    <Tex tex="\Delta T" /> {t("journal.stdError")}, {t("unit.s")}
                   </th>
                 </tr>
               </thead>

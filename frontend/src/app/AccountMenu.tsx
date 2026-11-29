@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "./auth";
 import { roleName } from "../shared/roles";
+import { t } from "../shared/i18n";
 
 export function AccountMenu({ onLogout }: { onLogout: () => void }) {
   const { user } = useAuth();
@@ -49,7 +50,7 @@ export function AccountMenu({ onLogout }: { onLogout: () => void }) {
         <span className="avatar" aria-hidden="true">
           {user.username.slice(0, 1).toUpperCase()}
         </span>
-        Мой аккаунт
+        {t("account.button")}
         <svg className="chev" viewBox="0 0 12 12" aria-hidden="true">
           <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -61,13 +62,13 @@ export function AccountMenu({ onLogout }: { onLogout: () => void }) {
             <span>{roleName(user)}</span>
           </div>
           <NavLink to="/projects" end>
-            Мои проекты
+            {t("common.myProjects")}
           </NavLink>
-          <NavLink to="/settings">Настройки</NavLink>
-          {user.is_admin ? <NavLink to="/admin">Панель админа</NavLink> : null}
+          <NavLink to="/settings">{t("common.settings")}</NavLink>
+          {user.is_admin ? <NavLink to="/admin">{t("common.adminPanel")}</NavLink> : null}
           <hr />
           <button type="button" onClick={onLogout}>
-            Выйти
+            {t("common.logout")}
           </button>
         </div>
       ) : null}

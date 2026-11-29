@@ -7,6 +7,7 @@ The React app has the same form in src/shared/ProblemReport.tsx; keep the two fo
 Do not copy this file. React pages send requests (also with files) through postJson from src/shared/api.ts instead.
 */
 
+import { t } from "../shared/i18n";
 import { addFiles, MIN_MESSAGE_LENGTH, namePastedFiles, sizeText } from "../shared/reportFiles";
 
 const dialog = document.getElementById("reportDialog");
@@ -33,7 +34,7 @@ function renderFiles() {
       const remove = document.createElement("button");
       remove.type = "button";
       remove.textContent = "×";
-      remove.setAttribute("aria-label", `Убрать файл ${file.name}`);
+      remove.setAttribute("aria-label", t("problem.removeFile", { name: file.name }));
       remove.addEventListener("click", () => {
         files.splice(index, 1);
         renderFiles();
@@ -84,12 +85,12 @@ async function sendReport() {
       if (refresh.ok) response = await post("/api/reports/create", buildForm());
     }
   } catch {
-    throw new Error("Нет связи с сервером. Проверьте интернет и попробуйте снова.");
+    throw new Error(t("api.network"));
   }
-  if (response.status === 401) throw new Error("Войдите в аккаунт, чтобы отправить сообщение.");
-  if (response.status === 413) throw new Error("Файлы слишком большие. Уберите часть файлов.");
+  if (response.status === 401) throw new Error(t("problem.needLogin"));
+  if (response.status === 413) throw new Error(t("problem.tooBig"));
   const payload = await response.json().catch(() => null);
-  if (!payload || !payload.ok) throw new Error(payload?.error?.message || "Не удалось отправить. Попробуйте позже.");
+  if (!payload || !payload.ok) throw new Error(payload?.error?.message || t("problem.failed"));
 }
 
 document.getElementById("reportOpen").addEventListener("click", () => {
@@ -105,17 +106,17 @@ dialog.addEventListener("click", (e) => {
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (message.value.trim().length < MIN_MESSAGE_LENGTH) {
-    setStatus("Опишите проблему хотя бы парой слов.", "error");
+    setStatus(t("problem.empty"), "error");
     return;
   }
   submit.disabled = true;
-  setStatus(files.length ? "Отправляем сообщение и файлы…" : "Отправляем…");
+  setStatus(files.length ? t("problem.sendingFiles") : t("problem.sending"));
   try {
     await sendReport();
     message.value = "";
     files = [];
     renderFiles();
-    setStatus("Спасибо! Мы получили сообщение и посмотрим.", "ok");
+    setStatus(t("problem.thanks"), "ok");
     setTimeout(() => dialog.open && dialog.close(), 1800);
   } catch (error) {
     setStatus(error.message, "error");

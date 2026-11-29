@@ -7,6 +7,7 @@ Copy the provider and hook pattern here when you add another small shared fronte
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, postJson } from "../shared/api";
 import type { User } from "../shared/types";
+import { t } from "../shared/i18n";
 
 type AuthContextValue = {
   user: User | null;
@@ -60,7 +61,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     didLoadSession.current = true;
     loadCurrentUser()
       .then(setUser)
-      .catch((loadError) => setError(loadError instanceof Error ? loadError.message : "Не удалось загрузить сессию. Обновите страницу."))
+      .catch((loadError) => setError(loadError instanceof Error ? loadError.message : t("auth.sessionLoadFailed")))
       .finally(() => setLoading(false));
   }, []);
 

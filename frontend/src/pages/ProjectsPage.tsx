@@ -10,13 +10,14 @@ import { useAuth } from "../app/auth";
 import { postJson } from "../shared/api";
 import { PencilIcon, PendulumArt, TrashIcon } from "../shared/icons";
 import type { Project, ProjectSummary } from "../shared/types";
-import { TEMPLATES, formatDate, measurementsLabel, type Template } from "../shared/projects";
+import { TEMPLATES, formatDate, measurementsLabel, templateName, type Template } from "../shared/projects";
 import { TexText } from "../shared/Tex";
+import { lowerNoun, t } from "../shared/i18n";
 
 function CreateDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const [template, setTemplate] = useState("pendulum");
-  const [title, setTitle] = useState("Математический маятник");
+  const [title, setTitle] = useState(t("tpl.pendulum.name"));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const titleTouched = useRef(false);
@@ -34,7 +35,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
       const data = await postJson<{ project: Project }>("/projects/create", { template, title: title.trim() });
       navigate(`/projects/${data.project.id}`);
     } catch (createError) {
-      setError(createError instanceof Error ? createError.message : "Не удалось создать проект.");
+      setError(createError instanceof Error ? createError.message : t("projects.createFailed"));
       setBusy(false);
     }
   };
@@ -42,14 +43,14 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal onClose={onClose} labelledBy="create-title">
       <form onSubmit={create}>
-        <h2 id="create-title">Новый проект</h2>
+        <h2 id="create-title">{t("projects.createTitle")}</h2>
         <p className="muted" style={{ marginTop: 6 }}>
-          Выберите шаблон установки. Пока доступен один — остальные появятся позже.
+          {t("projects.createLead")}
         </p>
-        <div className="templates" role="group" aria-label="Шаблон">
+        <div className="templates" role="group" aria-label={t("projects.template")}>
           {TEMPLATES.map((item) => (
             <button key={item.id} type="button" className="template" aria-pressed={template === item.id} disabled={!item.ready} onClick={() => pick(item)}>
-              {item.ready ? <span className="badge blue">Доступно</span> : <span className="badge">Скоро</span>}
+              {item.ready ? <span className="badge blue">{t("projects.available")}</span> : <span className="badge">{t("projects.soon")}</span>}
               <span className="t-name">{item.name}</span>
               <span className="t-desc">
                 <TexText text={item.description} />
@@ -58,7 +59,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
           ))}
         </div>
         <label className="field">
-          <span>Название проекта</span>
+          <span>{t("projects.titleLabel")}</span>
           <input
             className="input"
             maxLength={80}
@@ -76,10 +77,10 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
         ) : null}
         <div className="modal-foot">
           <button type="button" className="btn secondary" onClick={onClose}>
-            Отмена
+            {t("common.cancel")}
           </button>
           <button type="submit" className="btn" disabled={busy || !title.trim()}>
-            {busy ? "Создаём…" : "Создать"}
+            {busy ? t("projects.creating") : t("projects.create")}
           </button>
         </div>
       </form>
@@ -119,15 +120,15 @@ function RenameDialog({ project, onClose, onDone }: { project: ProjectSummary; o
       const data = await postJson<{ title: string }>("/projects/rename", { id: project.id, title: title.trim() });
       onDone(data.title);
     } catch (renameError) {
-      setError(renameError instanceof Error ? renameError.message : "Не удалось переименовать.");
+      setError(renameError instanceof Error ? renameError.message : t("projects.renameFailed"));
     }
   };
   return (
     <Modal onClose={onClose} labelledBy="rename-title" narrow>
       <form onSubmit={save}>
-        <h2 id="rename-title">Переименовать</h2>
+        <h2 id="rename-title">{t("projects.rename")}</h2>
         <label className="field" style={{ marginTop: 16 }}>
-          <span>Название проекта</span>
+          <span>{t("projects.titleLabel")}</span>
           <input className="input" autoFocus maxLength={80} value={title} onChange={(event) => setTitle(event.target.value)} />
         </label>
         {error ? (
@@ -137,10 +138,10 @@ function RenameDialog({ project, onClose, onDone }: { project: ProjectSummary; o
         ) : null}
         <div className="modal-foot">
           <button type="button" className="btn secondary" onClick={onClose}>
-            Отмена
+            {t("common.cancel")}
           </button>
           <button type="submit" className="btn" disabled={!title.trim()}>
-            Сохранить
+            {t("common.save")}
           </button>
         </div>
       </form>
@@ -155,14 +156,17 @@ function DeleteDialog({ project, onClose, onDone }: { project: ProjectSummary; o
       await postJson("/projects/delete", { id: project.id });
       onDone();
     } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : "Не удалось удалить.");
+      setError(deleteError instanceof Error ? deleteError.message : t("projects.deleteFailed"));
     }
   };
   return (
     <Modal onClose={onClose} labelledBy="delete-title" narrow>
-      <h2 id="delete-title">Удалить проект?</h2>
+      <h2 id="delete-title">{t("projects.deleteTitle")}</h2>
       <p style={{ marginTop: 10 }}>
-        «{project.title}» и {measurementsLabel(project.measurement_count).toLowerCase()} будут удалены навсегда.
+        {t("projects.deleteText", {
+          title: project.title,
+          measurements: lowerNoun(measurementsLabel(project.measurement_count)),
+        })}
       </p>
       {error ? (
         <p role="alert" className="alert" style={{ marginTop: 12 }}>
@@ -171,10 +175,10 @@ function DeleteDialog({ project, onClose, onDone }: { project: ProjectSummary; o
       ) : null}
       <div className="modal-foot">
         <button type="button" className="btn secondary" onClick={onClose}>
-          Отмена
+          {t("common.cancel")}
         </button>
         <button type="button" className="btn danger" onClick={() => void remove()}>
-          Удалить
+          {t("common.delete")}
         </button>
       </div>
     </Modal>
@@ -192,15 +196,15 @@ export function ProjectsPage() {
   useEffect(() => {
     postJson<{ projects: ProjectSummary[] }>("/projects/list")
       .then((data) => setProjects(data.projects))
-      .catch((loadError) => setError(loadError instanceof Error ? loadError.message : "Не удалось загрузить проекты."));
+      .catch((loadError) => setError(loadError instanceof Error ? loadError.message : t("projects.loadFailed")));
   }, []);
 
   return (
     <main className="page">
       <div className="page-head">
         <div>
-          <h1>Мои проекты</h1>
-          <p>Привет, {user?.username}! Здесь хранятся ваши установки и измерения.</p>
+          <h1>{t("common.myProjects")}</h1>
+          <p>{t("projects.hello", { name: user?.username ?? "" })}</p>
         </div>
       </div>
 
@@ -210,15 +214,15 @@ export function ProjectsPage() {
         </p>
       ) : null}
 
-      {projects === null && !error ? <p className="center-note">Загружаем проекты…</p> : null}
+      {projects === null && !error ? <p className="center-note">{t("projects.loading")}</p> : null}
 
       {projects?.length === 0 ? (
         <section className="empty">
           <PendulumArt />
-          <h2>Пока нет ни одного проекта</h2>
-          <p>Создайте первый: выберите эксперимент, соберите установку и снимите показания приборами.</p>
+          <h2>{t("projects.emptyTitle")}</h2>
+          <p>{t("projects.emptyText")}</p>
           <button className="btn lg" type="button" onClick={() => setCreating(true)}>
-            Создать новый проект
+            {t("projects.createNew")}
           </button>
         </section>
       ) : null}
@@ -229,14 +233,14 @@ export function ProjectsPage() {
             <span className="plus" aria-hidden="true">
               +
             </span>
-            Новый проект
+            {t("projects.new")}
           </button>
           {projects.map((project) => (
             <article key={project.id} className="project-card">
               <div className="thumb">
                 <PendulumArt />
               </div>
-              <span className="badge blue">{project.template_name}</span>
+              <span className="badge blue">{templateName(project.template, project.template_name)}</span>
               <h3>
                 {/* The link stretches over the whole card (see .card-link in app.css). */}
                 <Link className="card-link" to={`/projects/${project.id}`}>
@@ -251,13 +255,19 @@ export function ProjectsPage() {
                 <button
                   type="button"
                   className="icon-btn"
-                  aria-label={`Переименовать «${project.title}»`}
-                  title="Переименовать"
+                  aria-label={t("projects.renameNamed", { title: project.title })}
+                  title={t("projects.rename")}
                   onClick={() => setRenaming(project)}
                 >
                   <PencilIcon />
                 </button>
-                <button type="button" className="icon-btn" aria-label={`Удалить «${project.title}»`} title="Удалить" onClick={() => setDeleting(project)}>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={t("projects.deleteNamed", { title: project.title })}
+                  title={t("common.delete")}
+                  onClick={() => setDeleting(project)}
+                >
                   <TrashIcon />
                 </button>
               </div>

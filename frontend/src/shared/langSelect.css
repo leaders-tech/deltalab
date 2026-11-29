@@ -1,0 +1,43 @@
+/* The language menu in the top bars (langSelect.ts on the landing page, LangSelect.tsx in the app).
+   A small globe and the short language code over an invisible select.
+   Edit this file when the look of the language menu changes. Do not copy it. */
+
+.lang-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 4px 0 8px;
+  border-radius: 8px;
+  color: #1d1d1f;
+  cursor: pointer;
+}
+.lang-select:hover,
+.lang-select:focus-within {
+  background: rgba(0, 0, 0, 0.06);
+}
+.lang-select svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.lang-select > span {
+  font-size: 13px;
+  font-weight: 500;
+}
+/* The real select lies over the whole button, invisible: a click opens the native list of full language names. */
+.lang-select {
+  position: relative;
+}
+.lang-select select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+}
+.lang-select:focus-within {
+  outline: 2px solid #0071e3;
+  outline-offset: 1px;
+}

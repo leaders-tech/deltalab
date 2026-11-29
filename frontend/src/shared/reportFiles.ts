@@ -5,6 +5,8 @@ Edit this file when the attachment limits change. Keep the numbers in sync with 
 Do not copy this file; import it.
 */
 
+import { DECIMAL, t } from "./i18n";
+
 export const MAX_FILES = 5;
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const MAX_TOTAL_BYTES = 10 * 1024 * 1024;
@@ -13,10 +15,10 @@ export const MIN_MESSAGE_LENGTH = 5;
 /** File types the file picker offers. The backend checks the real type again by the first bytes. */
 export const ACCEPT_FILES = "image/png,image/jpeg,image/gif,image/webp,application/pdf,video/mp4,video/webm,video/quicktime,.txt,.log,.json,.csv";
 
-/** File size in simple Russian: "12 КБ" or "1,5 МБ". */
+/** File size in the site language: "12 КБ" or "1,5 МБ" ("1.5 MB" in English). */
 export function sizeText(bytes: number): string {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} КБ`;
-  return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} МБ`;
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} ${t("unit.kb")}`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", DECIMAL)} ${t("unit.mb")}`;
 }
 
 /**
@@ -26,10 +28,10 @@ export function sizeText(bytes: number): string {
 export function addFiles(current: File[], newFiles: File[]): { files: File[]; error: string } {
   const files = [...current];
   for (const file of newFiles) {
-    if (files.length >= MAX_FILES) return { files, error: `Можно прикрепить не больше ${MAX_FILES} файлов.` };
-    if (file.size > MAX_FILE_BYTES) return { files, error: `Файл «${file.name}» больше 5 МБ.` };
+    if (files.length >= MAX_FILES) return { files, error: t("problem.tooMany", { n: MAX_FILES }) };
+    if (file.size > MAX_FILE_BYTES) return { files, error: t("problem.fileTooBig", { name: file.name }) };
     const total = files.reduce((sum, f) => sum + f.size, 0) + file.size;
-    if (total > MAX_TOTAL_BYTES) return { files, error: "Файлы вместе больше 10 МБ." };
+    if (total > MAX_TOTAL_BYTES) return { files, error: t("problem.totalTooBig") };
     files.push(file);
   }
   return { files, error: "" };
@@ -39,6 +41,6 @@ export function addFiles(current: File[], newFiles: File[]): { files: File[]; er
 export function namePastedFiles(pasted: File[], now = new Date()): File[] {
   const stamp = now.toTimeString().slice(0, 8).replaceAll(":", "-");
   return pasted.map((file, i) =>
-    file.name && file.name !== "image.png" ? file : new File([file], `скриншот-${stamp}${i ? `-${i + 1}` : ""}.png`, { type: file.type }),
+    file.name && file.name !== "image.png" ? file : new File([file], `${t("problem.screenshot")}-${stamp}${i ? `-${i + 1}` : ""}.png`, { type: file.type }),
   );
 }

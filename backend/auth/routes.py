@@ -24,6 +24,7 @@ from backend.db.seed import ADMIN_USERNAME
 from backend.db.users import create_user, get_user_by_id, get_user_by_username, row_to_user, set_user_password
 from backend.http.json_api import AppError, fail, ok, read_json
 from backend.http.middleware import require_allowed_origin
+from backend.i18n import request_lang, translate
 
 
 def _set_auth_cookies(response: web.StreamResponse, settings: Settings, user: dict[str, Any], refresh_cookie_value: str) -> None:
@@ -81,9 +82,9 @@ MAX_PASSWORD_LENGTH = 128
 def check_new_password(username: str, password: str) -> None:
     """The same password rules for sign-up and for a password change."""
     if len(password) < MIN_PASSWORD_LENGTH:
-        raise AppError(400, "weak_password", f"Пароль должен быть не короче {MIN_PASSWORD_LENGTH} символов.")
+        raise AppError(400, "weak_password", "Пароль должен быть не короче {n} символов.", n=MIN_PASSWORD_LENGTH)
     if len(password) > MAX_PASSWORD_LENGTH:
-        raise AppError(400, "weak_password", f"Пароль должен быть не длиннее {MAX_PASSWORD_LENGTH} символов.")
+        raise AppError(400, "weak_password", "Пароль должен быть не длиннее {n} символов.", n=MAX_PASSWORD_LENGTH)
     if password.lower() == username.lower():
         raise AppError(400, "weak_password", "Пароль не должен совпадать с логином.")
 
@@ -141,10 +142,10 @@ async def register(request: web.Request) -> web.Response:
     return await _start_session(request, user_row)
 
 
-def _logged_out(settings: Settings, message: str) -> web.Response:
+def _logged_out(request: web.Request, message: str) -> web.Response:
     """A failed refresh also removes the login cookies, so the pages stop asking for a session that is gone."""
-    response = fail(401, "not_authenticated", message)
-    clear_auth_cookies(response, settings)
+    response = fail(401, "not_authenticated", translate(message, request_lang(request)))
+    clear_auth_cookies(response, request.app[SETTINGS])
     return response
 
 
@@ -153,25 +154,25 @@ async def refresh(request: web.Request) -> web.Response:
     settings = request.app[SETTINGS]
     parsed_cookie = _parse_refresh_cookie(request.cookies.get(settings.refresh_cookie_name))
     if parsed_cookie is None:
-        return _logged_out(settings, "Нужно войти.")
+        return _logged_out(request, "Нужно войти.")
 
     session_id, raw_token = parsed_cookie
     db = request.app[DB]
     session = await get_session(db, session_id)
     if session is None:
-        return _logged_out(settings, "Сессия недействительна. Войдите снова.")
+        return _logged_out(request, "Сессия недействительна. Войдите снова.")
     if not hmac.compare_digest(session["token_hash"], hash_refresh_token(settings, raw_token)):
         await delete_session(db, session_id)
-        return _logged_out(settings, "Сессия недействительна. Войдите снова.")
+        return _logged_out(request, "Сессия недействительна. Войдите снова.")
 
     if datetime.fromisoformat(session["expires_at"]) <= datetime.now(tz=UTC):
         await delete_session(db, session_id)
-        return _logged_out(settings, "Сессия истекла. Войдите снова.")
+        return _logged_out(request, "Сессия истекла. Войдите снова.")
 
     user_row = await get_user_by_id(db, session["user_id"])
     if user_row is None:
         await delete_session(db, session_id)
-        return _logged_out(settings, "Пользователь не найден.")
+        return _logged_out(request, "Пользователь не найден.")
 
     _, new_raw_token = create_refresh_token_pair()
     expires_at = (datetime.now(tz=UTC) + timedelta(seconds=settings.refresh_ttl_seconds)).isoformat(timespec="seconds")

@@ -4,6 +4,8 @@ Edit this file when the sign-up rules change (keep them the same as in backend/a
 Copy a helper here when another form needs a shared check.
 */
 
+import { t } from "./i18n";
+
 /** Only allow redirects inside the app, never to another site. */
 export function safeNext(raw: string | null): string {
   if (raw && raw.startsWith("/") && !raw.startsWith("//") && !raw.startsWith("/\\")) {
@@ -17,16 +19,16 @@ const USERNAME = /^[A-Za-z0-9_.-]{3,32}$/;
 /** The same rules as the backend, checked first in the browser for a quick answer. */
 export function checkSignUp(username: string, password: string, repeat: string): string {
   if (!USERNAME.test(username)) {
-    return "Логин: от 3 до 32 символов — латинские буквы, цифры, точка, дефис или _.";
+    return t("rules.username");
   }
   if (password.length < 8) {
-    return "Пароль должен быть не короче 8 символов.";
+    return t("rules.passwordShort");
   }
   if (password.toLowerCase() === username.toLowerCase()) {
-    return "Пароль не должен совпадать с логином.";
+    return t("rules.passwordIsLogin");
   }
   if (password !== repeat) {
-    return "Пароли не совпадают.";
+    return t("rules.passwordsDiffer");
   }
   return "";
 }

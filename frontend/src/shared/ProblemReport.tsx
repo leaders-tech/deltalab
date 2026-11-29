@@ -10,17 +10,18 @@ import { createPortal } from "react-dom";
 import { useAuth } from "../app/auth";
 import { ApiError, postJson } from "./api";
 import { ACCEPT_FILES, addFiles, MIN_MESSAGE_LENGTH, namePastedFiles, sizeText } from "./reportFiles";
+import { t } from "./i18n";
 
 type Status = { text: string; kind: "" | "error" | "ok" };
 
 /** Turn an error from the server into a clear message for the student. */
 export function reportErrorText(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.status === 401) return "Войдите в аккаунт, чтобы отправить сообщение.";
-    if (error.status === 413) return "Файлы слишком большие. Уберите часть файлов.";
+    if (error.status === 401) return t("problem.needLogin");
+    if (error.status === 413) return t("problem.tooBig");
     return error.message;
   }
-  return "Не удалось отправить. Попробуйте позже.";
+  return t("problem.failed");
 }
 
 function ReportForm({ onClose }: { onClose: () => void }) {
@@ -52,7 +53,7 @@ function ReportForm({ onClose }: { onClose: () => void }) {
   const send = async (event: React.FormEvent) => {
     event.preventDefault();
     if (message.trim().length < MIN_MESSAGE_LENGTH) {
-      setStatus({ text: "Опишите проблему хотя бы парой слов.", kind: "error" });
+      setStatus({ text: t("problem.empty"), kind: "error" });
       return;
     }
     const form = new FormData();
@@ -62,12 +63,12 @@ function ReportForm({ onClose }: { onClose: () => void }) {
     files.forEach((file) => form.append("files", file, file.name));
 
     setSending(true);
-    setStatus({ text: files.length ? "Отправляем сообщение и файлы…" : "Отправляем…", kind: "" });
+    setStatus({ text: files.length ? t("problem.sendingFiles") : t("problem.sending"), kind: "" });
     try {
       await postJson("/reports/create", form);
       setMessage("");
       setFiles([]);
-      setStatus({ text: "Спасибо! Мы получили сообщение и посмотрим.", kind: "ok" });
+      setStatus({ text: t("problem.thanks"), kind: "ok" });
       closeTimer.current = window.setTimeout(onClose, 1800);
     } catch (sendError) {
       setStatus({ text: reportErrorText(sendError), kind: "error" });
@@ -85,16 +86,16 @@ function ReportForm({ onClose }: { onClose: () => void }) {
     >
       <div className="modal narrow report-modal" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`}>
         <form onSubmit={(event) => void send(event)} noValidate>
-          <h2 id={`${id}-title`}>Что-то не так?</h2>
-          <p className="report-hint">Опишите, что сломалось или неудобно: что вы делали и что увидели. Мы прочитаем каждое сообщение.</p>
+          <h2 id={`${id}-title`}>{t("problem.title")}</h2>
+          <p className="report-hint">{t("problem.hint")}</p>
           <label className="field">
-            <span>Сообщение</span>
+            <span>{t("problem.message")}</span>
             <textarea
               className="input"
               rows={5}
               maxLength={3000}
               autoFocus
-              placeholder="Например: шар не перетаскивается на телефоне"
+              placeholder={t("problem.placeholder")}
               value={message}
               onChange={(event) => setMessage(event.target.value)}
               onPaste={(event) => {
@@ -108,20 +109,20 @@ function ReportForm({ onClose }: { onClose: () => void }) {
           </label>
           <label className="field" style={{ marginTop: 12 }}>
             <span>
-              Как с вами связаться <em className="muted">(необязательно)</em>
+              {t("problem.contact")} <em className="muted">{t("problem.optional")}</em>
             </span>
             <input
               className="input"
               maxLength={120}
               autoComplete="off"
-              placeholder="Telegram или почта"
+              placeholder={t("problem.contactPlaceholder")}
               value={contact}
               onChange={(event) => setContact(event.target.value)}
             />
           </label>
           <div className="report-attach-row">
             <label className="btn secondary sm report-attach">
-              Прикрепить файлы
+              {t("problem.attach")}
               <input
                 className="report-file-input"
                 type="file"
@@ -133,15 +134,19 @@ function ReportForm({ onClose }: { onClose: () => void }) {
                 }}
               />
             </label>
-            <span>Скриншоты, видео, PDF, текст. До 5 файлов, каждый до 5 МБ. Скриншот можно вставить прямо в сообщение.</span>
+            <span>{t("problem.attachHint")}</span>
           </div>
-          <ul className="report-picked" aria-label="Прикреплённые файлы">
+          <ul className="report-picked" aria-label={t("problem.attached")}>
             {files.map((file, index) => (
               <li key={`${index}-${file.name}`}>
                 <span>
                   {file.name} · {sizeText(file.size)}
                 </span>
-                <button type="button" aria-label={`Убрать файл ${file.name}`} onClick={() => setFiles((current) => current.filter((_, i) => i !== index))}>
+                <button
+                  type="button"
+                  aria-label={t("problem.removeFile", { name: file.name })}
+                  onClick={() => setFiles((current) => current.filter((_, i) => i !== index))}
+                >
                   ×
                 </button>
               </li>
@@ -152,10 +157,10 @@ function ReportForm({ onClose }: { onClose: () => void }) {
           </p>
           <div className="report-btns">
             <button type="button" className="btn secondary" onClick={onClose}>
-              Закрыть
+              {t("common.close")}
             </button>
             <button type="submit" className="btn" disabled={sending}>
-              Отправить
+              {t("problem.send")}
             </button>
           </div>
         </form>
@@ -173,7 +178,7 @@ export function ProblemReport() {
   return (
     <>
       <button type="button" className="report-open" onClick={() => setOpen(true)}>
-        Сообщить о проблеме
+        {t("problem.open")}
       </button>
       {/* The form goes straight into <body>, above everything else on the page. */}
       {open ? createPortal(<ReportForm onClose={close} />, document.body) : null}
