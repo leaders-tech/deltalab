@@ -675,7 +675,7 @@ input[type="range"]::-moz-range-thumb {
 
 .cards {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
 }
 .card {
@@ -691,6 +691,8 @@ input[type="range"]::-moz-range-thumb {
   font-weight: 600;
   letter-spacing: 0.007em;
   line-height: 1.14;
+  overflow-wrap: break-word;
+  hyphens: manual;
 }
 .card p {
   margin-top: auto;
@@ -748,7 +750,7 @@ footer .wrap {
     grid-template-columns: 1fr;
   }
   .cards {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .card {
     min-height: 0;
