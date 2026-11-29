@@ -8,13 +8,11 @@ Edit this file when a language is added or the way of choosing it changes. The t
 Do not copy this file.
 */
 
-import { de } from "./locales/de";
 import { en } from "./locales/en";
 import { kk } from "./locales/kk";
 import { ru, type Key, type Messages, type Plural } from "./locales/ru";
-import { tt } from "./locales/tt";
 
-export type Lang = "ru" | "en" | "kk" | "tt" | "de";
+export type Lang = "ru" | "en" | "kk";
 export type { Key };
 
 /** The languages in the order of the language menu. `name` is written in that language itself. */
@@ -22,11 +20,9 @@ export const LANGS: { id: Lang; name: string; short: string; locale: string }[] 
   { id: "ru", name: "Русский", short: "RU", locale: "ru-RU" },
   { id: "en", name: "English", short: "EN", locale: "en-GB" },
   { id: "kk", name: "Қазақша", short: "KK", locale: "kk-KZ" },
-  { id: "tt", name: "Татарча", short: "TT", locale: "tt-RU" },
-  { id: "de", name: "Deutsch", short: "DE", locale: "de-DE" },
 ];
 
-const MESSAGES: Record<Lang, Messages> = { ru, en, kk, tt, de };
+const MESSAGES: Record<Lang, Messages> = { ru, en, kk };
 const STORAGE_KEY = "deltalab_lang";
 const COOKIE = "deltalab_lang";
 
@@ -68,30 +64,17 @@ if (typeof document !== "undefined") {
   rememberCookie(lang);
 }
 
-/** A noun inside a sentence: lower case, except in German, where nouns keep their capital letter. */
+/** A noun inside a sentence, in lower case. */
 export function lowerNoun(text: string): string {
-  return lang === "de" ? text : text.toLowerCase();
+  return text.toLowerCase();
 }
 
-// Browsers often have no date names for Kazakh and Tatar (Chrome writes "М11"), so these two are written by hand.
+// Browsers often have no Kazakh date names (Chrome writes "М11"), so Kazakh months are written by hand.
 const KK_MONTHS = ["қаңтар", "ақпан", "наурыз", "сәуір", "мамыр", "маусым", "шілде", "тамыз", "қыркүйек", "қазан", "қараша", "желтоқсан"];
-const MONTHS: Partial<Record<Lang, { name: string[]; ofYear: string[]; year: string }>> = {
-  kk: {
-    name: KK_MONTHS,
-    ofYear: KK_MONTHS,
-    year: "{y} жылғы",
-  },
-  tt: {
-    name: ["гыйнвар", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"],
-    ofYear: ["гыйнвары", "феврале", "марты", "апреле", "мае", "июне", "июле", "августы", "сентябре", "октябре", "ноябре", "декабре"],
-    year: "{y} елның",
-  },
-};
 
 /** A date with time in the site language: "29 ноября, 16:05"; withYear adds the year ("29 ноября 2026 г., 16:05"). */
 export function formatDateTime(date: Date, withYear = false, language: Lang = lang): string {
-  const months = MONTHS[language];
-  if (!months) {
+  if (language !== "kk") {
     const localeOf = LANGS.find((item) => item.id === language)!.locale;
     const options: Intl.DateTimeFormatOptions = withYear
       ? { dateStyle: "long", timeStyle: "short" }
@@ -99,9 +82,8 @@ export function formatDateTime(date: Date, withYear = false, language: Lang = la
     return new Intl.DateTimeFormat(localeOf, options).format(date);
   }
   const time = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
-  const day = date.getDate();
-  if (!withYear) return `${day} ${months.name[date.getMonth()]}, ${time}`;
-  return `${fill(months.year, { y: date.getFullYear() })} ${day} ${months.ofYear[date.getMonth()]}, ${time}`;
+  const day = `${date.getDate()} ${KK_MONTHS[date.getMonth()]}`;
+  return withYear ? `${date.getFullYear()} жылғы ${day}, ${time}` : `${day}, ${time}`;
 }
 
 /** Save a new language and reload the page with it. */

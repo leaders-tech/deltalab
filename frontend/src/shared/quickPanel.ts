@@ -9,6 +9,7 @@ Do not copy this file. Add new links to quickSections() below.
 
 import "./quickPanel.css";
 import { postJson } from "./api";
+import { flagHtml } from "./flags";
 import { roleName } from "./roles";
 import type { ProjectSummary, User } from "./types";
 import { LANGS, lang, setLang, t } from "./i18n";
@@ -144,7 +145,8 @@ export function mountQuickPanel(host: HTMLElement, options: Options): { destroy:
       const choice = document.createElement("button");
       choice.type = "button";
       choice.lang = item.id;
-      choice.textContent = item.name;
+      choice.innerHTML = flagHtml(item.id);
+      choice.append(item.name);
       choice.setAttribute("aria-pressed", String(item.id === lang));
       choice.addEventListener("click", () => {
         if (item.id !== lang) setLang(item.id);

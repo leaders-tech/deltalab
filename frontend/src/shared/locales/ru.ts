@@ -1,6 +1,6 @@
 /*
-This file holds every text of the site in Russian, the main language. The other languages (en.ts, kk.ts, tt.ts,
-de.ts) must have exactly the same keys: TypeScript stops the build when a key is missing there.
+This file holds every text of the site in Russian, the main language. The other languages (en.ts, kk.ts) must
+have exactly the same keys: TypeScript stops the build when a key is missing there.
 Edit this file when a text on the site is added or changed, then add the same key to every other language file.
 Do not copy this file. Texts may hold $…$ (LaTeX, drawn by TexText) or {name} (filled in by t()).
 Landing texts (landing.*) may hold small HTML: <span data-tex="…"> for formulas, <em>, <strong>.

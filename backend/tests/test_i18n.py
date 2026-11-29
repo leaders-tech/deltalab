@@ -51,12 +51,12 @@ def test_translations_are_complete(text: str) -> None:
         translated = MESSAGES[text][lang]
         assert translated.strip()
         assert set(PLACEHOLDER.findall(translated)) == set(PLACEHOLDER.findall(text))
-        if lang in {"en", "de"}:
+        if lang == "en":
             assert not CYRILLIC.search(translated)
 
 
 def test_translate_fills_params_and_falls_back() -> None:
-    assert translate("Название длиннее {n} символов.", "de", n=80) == "Der Name ist länger als 80 Zeichen."
+    assert translate("Название длиннее {n} символов.", "kk", n=80) == "Атауы 80 таңбадан ұзын."
     assert translate("Название длиннее {n} символов.", "ru", n=80) == "Название длиннее 80 символов."
     assert translate("Неизвестный текст.", "en") == "Неизвестный текст."
     # Braces inside a param stay as they are.
@@ -71,8 +71,8 @@ def test_translate_fills_params_and_falls_back() -> None:
         ("ru", "Неверный логин или пароль."),
         ("en", "Wrong username or password."),
         ("kk", "Логин немесе құпиясөз қате."),
-        ("tt", "Логин яки серсүз дөрес түгел."),
-        ("de", "Benutzername oder Passwort ist falsch."),
+        ("tt", "Неверный логин или пароль."),
+        ("de", "Неверный логин или пароль."),
         ("xx", "Неверный логин или пароль."),
     ],
 )
@@ -94,17 +94,17 @@ async def test_message_with_number_and_logged_out_refresh(client, create_user, a
     assert (await response.json())["error"]["message"] == "The password must be at least 8 characters long."
 
     client.session.cookie_jar.clear()
-    client.session.cookie_jar.update_cookies({"deltalab_lang": "tt"})
+    client.session.cookie_jar.update_cookies({"deltalab_lang": "kk"})
     refreshed = await client.post("/api/auth/refresh", json={}, headers=auth_headers)
     assert refreshed.status == 401
-    assert (await refreshed.json())["error"]["message"] == "Керергә кирәк."
+    assert (await refreshed.json())["error"]["message"] == "Кіру керек."
 
 
 @pytest.mark.asyncio
 async def test_unknown_route_is_translated(client) -> None:
-    response = await client.post("/api/no-such-route", json={}, headers={"Cookie": "deltalab_lang=de"})
+    response = await client.post("/api/no-such-route", json={}, headers={"Cookie": "deltalab_lang=kk"})
     assert response.status == 404
-    assert (await response.json())["error"]["message"] == "Die Anfrage ist fehlgeschlagen."
+    assert (await response.json())["error"]["message"] == "Сұрау орындалмады."
 
 
 @pytest.mark.asyncio

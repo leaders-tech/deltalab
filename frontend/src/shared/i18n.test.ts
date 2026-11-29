@@ -7,13 +7,11 @@ Copy a test pattern here when you add another language check.
 
 import { describe, expect, it } from "vitest";
 import { applyI18n, detectLang, formatDateTime, LANGS, translate, type Lang } from "./i18n";
-import { de } from "./locales/de";
 import { en } from "./locales/en";
 import { kk } from "./locales/kk";
 import { ru, type Key, type Plural } from "./locales/ru";
-import { tt } from "./locales/tt";
 
-const ALL = { ru, en, kk, tt, de } as const;
+const ALL = { ru, en, kk } as const;
 const KEYS = Object.keys(ru) as Key[];
 
 function params(text: string): string[] {
@@ -30,7 +28,7 @@ function forms(value: string | Plural): string[] {
 
 describe("detectLang", () => {
   it("prefers the saved choice, then the cookie, then the browser, then Russian", () => {
-    expect(detectLang("de", "deltalab_lang=en", ["kk-KZ"])).toBe("de");
+    expect(detectLang("kk", "deltalab_lang=en", ["ru-RU"])).toBe("kk");
     expect(detectLang(null, "a=1; deltalab_lang=en", ["kk-KZ"])).toBe("en");
     expect(detectLang(null, "", ["fr-FR", "kk-KZ"])).toBe("kk");
     expect(detectLang(null, "", ["en-US"])).toBe("en");
@@ -40,8 +38,13 @@ describe("detectLang", () => {
 });
 
 describe("locales", () => {
-  it("lists five languages, each with its own name", () => {
-    expect(LANGS.map((item) => item.id)).toEqual(["ru", "en", "kk", "tt", "de"]);
+  it("lists three languages, each with its own name", () => {
+    expect(LANGS.map((item) => item.id)).toEqual(["ru", "en", "kk"]);
+  });
+
+  it("forgets Tatar and German chosen before they were removed", () => {
+    expect(detectLang("tt", "deltalab_lang=de", ["de-DE"])).toBe("ru");
+    expect(detectLang("de", "", ["tt-RU", "en-US"])).toBe("en");
   });
 
   for (const [id, messages] of Object.entries(ALL)) {
@@ -60,18 +63,13 @@ describe("locales", () => {
     });
   }
 
-  it("Tatar is written with the Tatar letters, not plain Russian Cyrillic", () => {
-    const text = KEYS.flatMap((key) => forms(tt[key])).join(" ");
-    for (const letter of ["ә", "ө", "ү", "җ", "ң", "һ"]) expect(text).toContain(letter);
-  });
-
   it("Kazakh uses the Kazakh letters", () => {
     const text = KEYS.flatMap((key) => forms(kk[key])).join(" ");
     for (const letter of ["ә", "ғ", "қ", "ң", "ө", "ұ", "ү", "і"]) expect(text).toContain(letter);
   });
 
-  it("English and German have no Cyrillic outside the language names", () => {
-    for (const messages of [en, de]) {
+  it("English has no Cyrillic outside the language names", () => {
+    for (const messages of [en]) {
       for (const key of KEYS.filter((key) => !key.startsWith("lang."))) {
         for (const text of forms(messages[key])) expect(text, key).not.toMatch(/[а-яё]/i);
       }
@@ -91,12 +89,9 @@ describe("translate", () => {
       ["ru", 5, "5 измерений"],
       ["en", 1, "1 measurement"],
       ["en", 2, "2 measurements"],
-      ["de", 1, "1 Messung"],
-      ["de", 7, "7 Messungen"],
     ];
     for (const [language, n, text] of cases) expect(translate(language, "projects.measurements", { n })).toBe(text);
     expect(translate("kk", "projects.measurements", { n: 4 })).toContain("4");
-    expect(translate("tt", "projects.measurements", { n: 4 })).toContain("4");
   });
 });
 
@@ -113,16 +108,14 @@ describe("applyI18n", () => {
 describe("formatDateTime", () => {
   const date = new Date(2026, 10, 29, 9, 5);
 
-  it("writes Kazakh and Tatar month names by hand", () => {
+  it("writes Kazakh month names by hand", () => {
     expect(formatDateTime(date, false, "kk")).toBe("29 қараша, 09:05");
     expect(formatDateTime(date, true, "kk")).toBe("2026 жылғы 29 қараша, 09:05");
-    expect(formatDateTime(date, false, "tt")).toBe("29 ноябрь, 09:05");
-    expect(formatDateTime(date, true, "tt")).toBe("2026 елның 29 ноябре, 09:05");
   });
 
   it("uses the browser dates for the other languages", () => {
     expect(formatDateTime(date, false, "ru")).toContain("ноября");
     expect(formatDateTime(date, false, "en")).toContain("November");
-    expect(formatDateTime(date, true, "de")).toContain("2026");
+    expect(formatDateTime(date, true, "en")).toContain("2026");
   });
 });

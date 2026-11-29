@@ -9,6 +9,7 @@ Copy a settings card here when you add another setting.
 import { useState } from "react";
 import { useAuth } from "../app/auth";
 import { postJson } from "../shared/api";
+import { FLAG_SVG } from "../shared/flags";
 import { formatDate } from "../shared/projects";
 import { roleName } from "../shared/roles";
 import { LANGS, lang, setLang, t } from "../shared/i18n";
@@ -90,6 +91,7 @@ export function SettingsPage() {
               aria-pressed={item.id === lang}
               onClick={() => item.id !== lang && setLang(item.id)}
             >
+              <span className="flag" aria-hidden="true" dangerouslySetInnerHTML={{ __html: FLAG_SVG[item.id] }} />
               {item.name}
             </button>
           ))}

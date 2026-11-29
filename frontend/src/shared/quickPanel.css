@@ -154,7 +154,7 @@
   }
 }
 
-/* Language buttons in the quick panel: small pills in a row. */
+/* Language buttons in the quick panel: small pills in a row, each with its round flag. */
 .qp-langs {
   display: flex;
   flex-wrap: wrap;
@@ -167,7 +167,10 @@
   margin-left: 0;
 }
 .qp-langs button {
-  padding: 5px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 4px;
   border: 1px solid #d2d2d7;
   border-radius: 980px;
   background: #fff;

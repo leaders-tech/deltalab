@@ -70,14 +70,14 @@ template; the template parts that remain are listed below.
   - JSON endpoints live under `/api/...`;
   - websocket stays at `/ws`;
   - reverse proxy should send `/api` and `/ws` to backend and everything else to frontend.
-- The site has five languages: Russian (the source), English, Kazakh, Tatar and German. Keep every text clear and
-  simple in each of them.
+- The site has three languages: Russian (the source), English and Kazakh. Keep every text clear and simple in each
+  of them.
   - Frontend texts live in `frontend/src/shared/locales/<lang>.ts` and are read with `t("key")` / `tn("key", n)` from
     `frontend/src/shared/i18n.ts`. Never write a user-facing string straight into a component: add the key to `ru.ts`
-    first, then to `en.ts`, `kk.ts`, `tt.ts` and `de.ts` (TypeScript and `i18n.test.ts` fail if one is missing).
+    first, then to `en.ts` and `kk.ts` (TypeScript and `i18n.test.ts` fail if one is missing).
   - Backend error messages stay Russian in the code and get their translations in `backend/i18n.py`
     (`test_i18n.py` fails if a Russian text has none). Put numbers into `{name}` params, not into f-strings.
-  - Tatar is written in the Tatar Cyrillic alphabet (ә ө ү җ ң һ), with Tatar school terms, not Russian words.
+  - Kazakh is written in Cyrillic with the Kazakh letters (ә ғ қ ң ө ұ ү һ і), with Kazakh school terms.
   - Formulas stay LaTeX inside `$…$` in every language. English writes `9.81`, the other languages `9,81`.
   - The text copied for Claude on the reports page stays Russian on purpose.
 - When adding backend DB code, place SQL only under `backend/db`.

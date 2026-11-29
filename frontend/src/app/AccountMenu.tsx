@@ -46,11 +46,19 @@ export function AccountMenu({ onLogout }: { onLogout: () => void }) {
 
   return (
     <div className="account" ref={box}>
-      <button ref={button} type="button" className="account-btn" aria-expanded={open} aria-controls="account-list" onClick={() => setOpen((value) => !value)}>
+      <button
+        ref={button}
+        type="button"
+        className="account-btn"
+        aria-label={t("account.button")}
+        aria-expanded={open}
+        aria-controls="account-list"
+        onClick={() => setOpen((value) => !value)}
+      >
         <span className="avatar" aria-hidden="true">
           {user.username.slice(0, 1).toUpperCase()}
         </span>
-        {t("account.button")}
+        <span className="account-label">{t("account.button")}</span>
         <svg className="chev" viewBox="0 0 12 12" aria-hidden="true">
           <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>

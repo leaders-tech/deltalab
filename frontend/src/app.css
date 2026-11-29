@@ -1890,6 +1890,7 @@ dl.kv dd {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  white-space: nowrap;
   padding: 4px 12px 4px 4px;
   border: 1px solid var(--hair);
   border-radius: 980px;
@@ -1919,6 +1920,15 @@ dl.kv dd {
 }
 .account-btn[aria-expanded="true"] .chev {
   transform: rotate(180deg);
+}
+/* On the narrowest phones only the avatar and the arrow fit next to the language flag. */
+@media (max-width: 359px) {
+  .account-label {
+    display: none;
+  }
+  .account-btn {
+    padding-right: 8px;
+  }
 }
 .account-list {
   position: absolute;
@@ -2054,4 +2064,7 @@ dl.kv dd {
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 10px;
+}
+.lang-choices .btn {
+  padding-left: 6px;
 }
