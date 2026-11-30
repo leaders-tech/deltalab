@@ -44,3 +44,22 @@ export function namePastedFiles(pasted: File[], now = new Date()): File[] {
     file.name && file.name !== "image.png" ? file : new File([file], `${t("problem.screenshot")}-${stamp}${i ? `-${i + 1}` : ""}.png`, { type: file.type }),
   );
 }
+
+/** Which preview a file gets in the report form: the picture itself, a frame of the video, or a type badge. */
+export function previewKind(file: File): "image" | "video" | "other" {
+  if (file.type.startsWith("image/")) return "image";
+  if (file.type.startsWith("video/")) return "video";
+  return "other";
+}
+
+/** A short type badge for a file without a picture: PDF, TXT, LOG… */
+export function fileBadge(file: File): string {
+  const dot = file.name.lastIndexOf(".");
+  const kind = dot > 0 ? file.name.slice(dot + 1) : file.type.split("/")[1] || "?";
+  return kind.slice(0, 4).toUpperCase();
+}
+
+/** True when a drag carries files from the computer (not selected text or a link). */
+export function dragHasFiles(event: { dataTransfer: DataTransfer | null }): boolean {
+  return [...(event.dataTransfer?.types ?? [])].includes("Files");
+}

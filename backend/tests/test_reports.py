@@ -204,12 +204,12 @@ async def test_storage_limit(student, auth_headers, monkeypatch) -> None:
 
 @pytest.mark.asyncio
 async def test_only_admin_reads_reports(client, create_user, auth_headers) -> None:
-    for path in ["list", "status", "delete"]:
+    for path in ["list", "status", "update", "delete"]:
         response = await client.post(f"/api/admin/reports/{path}", json={}, headers=auth_headers)
         assert response.status == 401, path
     await create_user("student", "student-pass")
     await login(client, "student", "student-pass", auth_headers)
-    for path in ["list", "status", "delete"]:
+    for path in ["list", "status", "update", "delete"]:
         response = await client.post(f"/api/admin/reports/{path}", json={}, headers=auth_headers)
         assert response.status == 403, path
 
@@ -255,6 +255,44 @@ async def test_admin_reads_and_marks_but_cannot_delete(admin, auth_headers, db) 
     assert (await deleted.json())["error"]["message"] == "Это может только главный админ."
     cursor = await db.execute("SELECT COUNT(*) FROM reports")
     assert (await cursor.fetchone())[0] == 1
+
+
+@pytest.mark.asyncio
+async def test_admin_edits_report_text_and_contact(admin, auth_headers, db) -> None:
+    """Report #25: an admin can fix or clarify a report; its files, author and status stay."""
+    _, sent = await send(admin, auth_headers, message="Окна не сворачиваются", contact="@old", files=[("a.png", PNG)])
+    report_id = sent["data"]["id"]
+    body = {"id": report_id, "message": "  Панель лаборатории (v2) не сворачивается  ", "contact": " @new "}
+    response = await admin.post("/api/admin/reports/update", json=body, headers=auth_headers)
+    assert response.status == 200
+    assert (await response.json())["data"] == {"id": report_id, "message": "Панель лаборатории (v2) не сворачивается", "contact": "@new"}
+    [report] = await list_all(admin, auth_headers)
+    assert report["message"] == "Панель лаборатории (v2) не сворачивается"
+    assert report["contact"] == "@new"
+    assert report["username"] == "boss"
+    assert report["status"] == "new"
+    assert len(report["files"]) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("body", "status", "message"),
+    [
+        ({"id": 1, "message": "ой"}, 400, "Опишите проблему хотя бы парой слов."),
+        ({"id": 1, "message": "я" * 3001}, 400, "Сообщение длиннее 3000 символов."),
+        ({"id": 1, "message": 5}, 400, "Поля репорта должны быть текстом."),
+        ({"id": 1, "message": "Нормальный текст", "contact": ["x"]}, 400, "Поля репорта должны быть текстом."),
+        ({"id": 999, "message": "Нормальный текст"}, 404, "Репорт не найден."),
+        ({"message": "Нормальный текст"}, 400, "Нужен номер репорта."),
+    ],
+)
+async def test_report_edit_checks_input(admin, auth_headers, body, status, message) -> None:
+    await send(admin, auth_headers)
+    response = await admin.post("/api/admin/reports/update", json=body, headers=auth_headers)
+    assert response.status == status
+    assert (await response.json())["error"]["message"] == message
+    other_site = await admin.post("/api/admin/reports/update", json={"id": 1, "message": "Текст"}, headers={"Origin": "https://evil.example"})
+    assert other_site.status == 403
 
 
 @pytest.mark.asyncio

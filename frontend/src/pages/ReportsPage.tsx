@@ -122,6 +122,9 @@ export function ReportsPage() {
   const [notice, setNotice] = useState("");
   const [copyText, setCopyText] = useState("");
   const [zipping, setZipping] = useState(false);
+  // Report #25: an admin can fix or clarify the text of a report (and its contact) before copying it for Claude.
+  const [editing, setEditing] = useState<{ id: number; message: string; contact: string } | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const load = useCallback(async (which: Filter) => {
     setError("");
@@ -146,6 +149,22 @@ export function ReportsPage() {
       await load(filter);
     } catch (actionError) {
       setError(errorText(actionError, t("reports.statusFailed")));
+    }
+  };
+
+  const saveEdit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!editing) return;
+    setError("");
+    setSavingEdit(true);
+    try {
+      await postJson("/admin/reports/update", editing);
+      setEditing(null);
+      await load(filter);
+    } catch (actionError) {
+      setError(errorText(actionError, t("reports.editFailed")));
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -243,7 +262,40 @@ export function ReportsPage() {
               {report.contact ? <span>{t("reports.contact", { contact: report.contact })}</span> : null}
               {report.page ? <span className="report-page">{report.page}</span> : null}
             </div>
-            <p className="report-message">{report.message}</p>
+            {editing?.id === report.id ? (
+              <form className="report-edit" onSubmit={(event) => void saveEdit(event)}>
+                <label className="field">
+                  <span>{t("reports.editMessage")}</span>
+                  <textarea
+                    className="input"
+                    rows={5}
+                    maxLength={3000}
+                    autoFocus
+                    value={editing.message}
+                    onChange={(event) => setEditing({ ...editing, message: event.target.value })}
+                  />
+                </label>
+                <label className="field">
+                  <span>{t("reports.editContact")}</span>
+                  <input
+                    className="input"
+                    maxLength={120}
+                    value={editing.contact}
+                    onChange={(event) => setEditing({ ...editing, contact: event.target.value })}
+                  />
+                </label>
+                <div className="report-actions">
+                  <button className="btn sm" type="submit" disabled={savingEdit}>
+                    {t("common.save")}
+                  </button>
+                  <button className="btn secondary sm" type="button" onClick={() => setEditing(null)}>
+                    {t("common.cancel")}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <p className="report-message">{report.message}</p>
+            )}
             {report.files.length > 0 ? (
               <ul className="report-files" aria-label={t("reports.files", { id: report.id })}>
                 {report.files.map((file) => (
@@ -268,6 +320,16 @@ export function ReportsPage() {
                   {t("reports.markNew")}
                 </button>
               )}
+              {editing?.id !== report.id ? (
+                <button
+                  className="btn secondary sm"
+                  type="button"
+                  aria-label={t("reports.editNamed", { id: report.id })}
+                  onClick={() => setEditing({ id: report.id, message: report.message, contact: report.contact })}
+                >
+                  {t("reports.edit")}
+                </button>
+              ) : null}
               {canDelete ? (
                 <button className="btn danger sm" type="button" onClick={() => void remove(report)}>
                   {t("common.delete")}

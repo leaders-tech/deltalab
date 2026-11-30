@@ -118,6 +118,13 @@ async def set_report_status(db: aiosqlite.Connection, report_id: int, status: st
     return cursor.rowcount > 0
 
 
+async def update_report_text(db: aiosqlite.Connection, report_id: int, message: str, contact: str) -> bool:
+    """Change the text and the contact of a report (an admin fixes or clarifies it); files and status stay."""
+    cursor = await db.execute("UPDATE reports SET message = ?, contact = ? WHERE id = ?", (message, contact, report_id))
+    await db.commit()
+    return cursor.rowcount > 0
+
+
 async def delete_report(db: aiosqlite.Connection, report_id: int) -> bool:
     """Delete a report. Its files go with it (ON DELETE CASCADE)."""
     cursor = await db.execute("DELETE FROM reports WHERE id = ?", (report_id,))

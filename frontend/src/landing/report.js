@@ -1,6 +1,7 @@
 /*
 This file runs the "Сообщить о проблеме" button on the landing page: it opens the form, collects attached files
-(chosen with the button or pasted as a screenshot), and sends the report to the backend as multipart form data.
+(chosen with the button, pasted as a screenshot, or dragged onto the form; each gets a small preview), and sends the
+report to the backend as multipart form data.
 Only logged-in users see the button (main.js shows every [data-user] element after login). The admin reads reports at /admin/reports.
 Edit this file when the report form on the landing page changes. The file limits live in src/shared/reportFiles.ts.
 The React app has the same form in src/shared/ProblemReport.tsx; keep the two forms alike.
@@ -8,7 +9,7 @@ Do not copy this file. React pages send requests (also with files) through postJ
 */
 
 import { t } from "../shared/i18n";
-import { addFiles, MIN_MESSAGE_LENGTH, namePastedFiles, sizeText } from "../shared/reportFiles";
+import { addFiles, dragHasFiles, fileBadge, MIN_MESSAGE_LENGTH, namePastedFiles, previewKind, sizeText } from "../shared/reportFiles";
 
 const dialog = document.getElementById("reportDialog");
 const form = document.getElementById("reportForm");
@@ -19,17 +20,45 @@ const fileList = document.getElementById("reportFileList");
 const status = document.getElementById("reportStatus");
 const submit = document.getElementById("reportSubmit");
 let files = [];
+let previewUrls = [];
 
 function setStatus(text, kind) {
   status.textContent = text;
   status.dataset.kind = kind || "";
 }
 
+/** A small picture of an attached file: the screenshot itself, the first frame of a video, or its type. */
+function thumb(file) {
+  const kind = previewKind(file);
+  if (kind === "other") {
+    const badge = document.createElement("span");
+    badge.className = "report-thumb report-badge";
+    badge.setAttribute("aria-hidden", "true");
+    badge.textContent = fileBadge(file);
+    return badge;
+  }
+  const url = URL.createObjectURL(file);
+  previewUrls.push(url);
+  const media = document.createElement(kind === "image" ? "img" : "video");
+  media.className = "report-thumb";
+  media.src = url;
+  if (kind === "image") media.alt = t("problem.preview", { name: file.name });
+  else {
+    media.muted = true;
+    media.preload = "metadata";
+    media.setAttribute("aria-label", t("problem.preview", { name: file.name }));
+  }
+  return media;
+}
+
 function renderFiles() {
+  previewUrls.forEach((url) => URL.revokeObjectURL(url));
+  previewUrls = [];
   fileList.replaceChildren(
     ...files.map((file, index) => {
       const item = document.createElement("li");
       const name = document.createElement("span");
+      name.className = "report-file-name";
       name.textContent = `${file.name} · ${sizeText(file.size)}`;
       const remove = document.createElement("button");
       remove.type = "button";
@@ -39,7 +68,7 @@ function renderFiles() {
         files.splice(index, 1);
         renderFiles();
       });
-      item.append(name, remove);
+      item.append(thumb(file), name, remove);
       return item;
     }),
   );
@@ -63,6 +92,33 @@ message.addEventListener("paste", (e) => {
   if (!pasted.length) return;
   e.preventDefault();
   pick(namePastedFiles(pasted));
+});
+
+// Files dropped anywhere while the form is open are attached (the browser would otherwise open them).
+// dragenter/dragleave fire for every child element; count them so the hint does not blink.
+let dragDepth = 0;
+dialog.dataset.dropText = t("problem.dropHere");
+dialog.addEventListener("dragenter", (e) => {
+  if (!dragHasFiles(e)) return;
+  e.preventDefault();
+  dragDepth += 1;
+  dialog.classList.add("dragging");
+});
+dialog.addEventListener("dragover", (e) => {
+  if (!dragHasFiles(e)) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "copy";
+});
+dialog.addEventListener("dragleave", () => {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (!dragDepth) dialog.classList.remove("dragging");
+});
+dialog.addEventListener("drop", (e) => {
+  if (!dragHasFiles(e)) return;
+  e.preventDefault();
+  dragDepth = 0;
+  dialog.classList.remove("dragging");
+  pick([...e.dataTransfer.files]);
 });
 
 function buildForm() {

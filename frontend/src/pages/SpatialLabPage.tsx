@@ -7,7 +7,9 @@ import { t, type Key } from "../shared/i18n";
 import { Tex, TexText } from "../shared/TexView";
 import type { Project } from "../shared/types";
 import { SpatialStage } from "../lab/spatial/SpatialStage";
-import { importWorkspace, uid, type Field, type Workspace } from "../lab/spatial/workspace";
+import { QuickPanel } from "../app/QuickPanel";
+import { LogoFull } from "../shared/icons";
+import { importWorkspace, uid, unitLabel, type Field, type Workspace } from "../lab/spatial/workspace";
 import { ManualChart, ManualChartPlot } from "../lab/spatial/ManualChart";
 import "./SpatialLabPage.css";
 
@@ -80,13 +82,25 @@ export function SpatialLabPage({ project }: { project: Project }) {
     return () => window.clearInterval(timer);
   }, [started]);
   const [panelTarget, setPanelTarget] = useState<HTMLDivElement | null>(null);
+  // Report #19: the panel over the 3D scene folds away into a small button and comes back with an animation.
+  const [collapsed, setCollapsed] = useState(false);
+  const collapseButton = useRef<HTMLButtonElement>(null);
+  const expandButton = useRef<HTMLButtonElement>(null);
+  const firstFold = useRef(true);
+  useEffect(() => {
+    if (firstFold.current) {
+      firstFold.current = false;
+      return;
+    }
+    (collapsed ? expandButton : collapseButton).current?.focus();
+  }, [collapsed]);
   const [column, setColumn] = useState<Field>("length");
   const status = useSave(project.id, state);
   const update = useCallback((next: Workspace) => setState(next), []);
   const stageChange = useCallback((stage: unknown) => setState((s) => (JSON.stringify(s.stage) === JSON.stringify(stage) ? s : { ...s, stage })), []);
   const setRows = (rows: Workspace["rows"]) => update({ ...state, rows, measurements: state.legacy !== undefined ? state.measurements : rows });
   const exportReport = () => {
-    const table = `<table border="1"><thead><tr>${state.columns.map((c) => `<th>${escapeHtml(fieldLabel(c.field))} (${escapeHtml(c.unit)})</th>`).join("")}</tr></thead><tbody>${state.rows.map((r) => `<tr>${state.columns.map((c) => `<td>${escapeHtml(r[c.id] ?? "")}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    const table = `<table border="1"><thead><tr>${state.columns.map((c) => `<th>${escapeHtml(fieldLabel(c.field))}${c.unit ? `, ${escapeHtml(unitLabel(c.unit))}` : ""}</th>`).join("")}</tr></thead><tbody>${state.rows.map((r) => `<tr>${state.columns.map((c) => `<td>${escapeHtml(r[c.id] ?? "")}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
     const html = `<!doctype html><html lang="${document.documentElement.lang}"><meta charset="utf-8"><style>body{font:16px system-ui;margin:40px;max-width:900px}table{border-collapse:collapse}td,th{padding:6px}svg{max-width:100%;height:auto}</style><title>${escapeHtml(project.title)}</title><h1>${escapeHtml(project.title)}</h1><h2>${escapeHtml(t("v2.table"))}</h2>${table}<h2>${escapeHtml(t("v2.graph"))}</h2><p>${escapeHtml(fieldLabel(state.graph.x))} / ${escapeHtml(fieldLabel(state.graph.y))}</p>${renderToStaticMarkup(<ManualChartPlot state={state} />)}<ul>${state.graph.points.map((p) => `<li>${escapeHtml(p.x)}, ${escapeHtml(p.y)}</li>`).join("")}</ul><p>${escapeHtml(t("v2.anchors"))}: ${state.graph.anchors.map((p) => `${escapeHtml(p.x)}, ${escapeHtml(p.y)}`).join("; ")}</p><h2>${escapeHtml(t("v2.conclusion"))}</h2><p>${escapeHtml(state.conclusion.value)} ${escapeHtml(state.conclusion.unit)}</p><p>${escapeHtml(state.conclusion.text).replace(/\n/g, "<br>")}</p></html>`;
     const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
     const a = document.createElement("a");
@@ -98,9 +112,14 @@ export function SpatialLabPage({ project }: { project: Project }) {
   return (
     <div className="v2-lab">
       <header className="v2-header">
-        <Link to="/projects">← {t("v2.back")}</Link>
-        <strong>Δ DeltaLab</strong>
-        <span>{project.title}</span>
+        <QuickPanel />
+        <Link to="/projects" className="logo" title={t("common.toMyProjects")} aria-label={t("common.toMyProjects")}>
+          <LogoFull className="logo-full" />
+        </Link>
+        <Link to="/projects" className="v2-back">
+          ← {t("v2.back")}
+        </Link>
+        <span className="v2-title">{project.title}</span>
         <span className="v2-save">{t(status === "saved" ? "v2.saved" : status === "saving" ? "v2.saving" : "v2.error")}</span>
       </header>
       {tab !== "assignment" && (
@@ -163,9 +182,28 @@ export function SpatialLabPage({ project }: { project: Project }) {
             />
           </div>
           <aside
-            className={`v2-panel ${tab === "measurements" ? "v2-panel-measure" : ""} ${tab === "table" || tab === "graph" || tab === "conclusion" ? "v2-panel-wide" : ""}`}
+            id="v2-panel"
+            className={`v2-panel ${tab === "measurements" ? "v2-panel-measure" : ""} ${tab === "table" || tab === "graph" || tab === "conclusion" ? "v2-panel-wide" : ""} ${collapsed ? "collapsed" : ""}`}
+            aria-hidden={collapsed || undefined}
+            inert={collapsed || undefined}
           >
-            <h1>{t(`v2.${tab}` as Key)}</h1>
+            <div className="v2-panel-head">
+              <h1>{t(`v2.${tab}` as Key)}</h1>
+              <button
+                ref={collapseButton}
+                type="button"
+                className="v2-collapse"
+                aria-expanded="true"
+                aria-controls="v2-panel"
+                title={t("v2.collapse")}
+                aria-label={t("v2.collapse")}
+                onClick={() => setCollapsed(true)}
+              >
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M3 8h10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                </svg>
+              </button>
+            </div>
             {tab === "equipment" && <div ref={setPanelTarget} />}
             {tab === "measurements" && (
               <>
@@ -224,7 +262,7 @@ export function SpatialLabPage({ project }: { project: Project }) {
                             >
                               {units[c.field].map((u) => (
                                 <option key={u} value={u}>
-                                  {u || "—"}
+                                  {u ? unitLabel(u) : "—"}
                                 </option>
                               ))}
                             </select>
@@ -332,6 +370,21 @@ export function SpatialLabPage({ project }: { project: Project }) {
               </>
             )}
           </aside>
+          <button
+            ref={expandButton}
+            type="button"
+            className={`v2-expand ${collapsed ? "shown" : ""}`}
+            aria-expanded="false"
+            aria-controls="v2-panel"
+            tabIndex={collapsed ? 0 : -1}
+            aria-hidden={!collapsed || undefined}
+            onClick={() => setCollapsed(false)}
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3 4h10M3 8h10M3 12h10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
+            {t("v2.expand", { name: t(`v2.${tab}` as Key) })}
+          </button>
         </main>
       )}
     </div>

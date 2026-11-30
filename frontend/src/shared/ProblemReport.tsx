@@ -1,6 +1,7 @@
 /*
 This file is the "Сообщить о проблеме" corner button and form for every page of the React app (the lab included).
 It sends the message, an optional contact, the page address, and up to 5 files to /api/reports/create.
+Files come from the button, a pasted screenshot, or drag and drop anywhere on the form; each shows a small preview.
 Only logged-in users see it. The landing page has the same form in plain JS (src/landing/report.js); keep them alike.
 Edit this file when the report form changes. Do not copy it; App.tsx already shows it on every page.
 */
@@ -9,7 +10,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "../app/auth";
 import { ApiError, postJson } from "./api";
-import { ACCEPT_FILES, addFiles, MIN_MESSAGE_LENGTH, namePastedFiles, sizeText } from "./reportFiles";
+import { ACCEPT_FILES, addFiles, dragHasFiles, fileBadge, MIN_MESSAGE_LENGTH, namePastedFiles, previewKind, sizeText } from "./reportFiles";
 import { t } from "./i18n";
 
 type Status = { text: string; kind: "" | "error" | "ok" };
@@ -24,6 +25,26 @@ export function reportErrorText(error: unknown): string {
   return t("problem.failed");
 }
 
+/** A small picture of an attached file: the screenshot itself, the first frame of a video, or its type. */
+function FileThumb({ file }: { file: File }) {
+  const kind = previewKind(file);
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    if (kind === "other") return;
+    const objectUrl = URL.createObjectURL(file);
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file, kind]);
+  if (kind === "image" && url) return <img className="report-thumb" src={url} alt={t("problem.preview", { name: file.name })} />;
+  if (kind === "video" && url)
+    return <video className="report-thumb" src={url} muted preload="metadata" aria-label={t("problem.preview", { name: file.name })} />;
+  return (
+    <span className="report-thumb report-badge" aria-hidden="true">
+      {fileBadge(file)}
+    </span>
+  );
+}
+
 function ReportForm({ onClose }: { onClose: () => void }) {
   const [message, setMessage] = useState("");
   const [contact, setContact] = useState("");
@@ -31,6 +52,9 @@ function ReportForm({ onClose }: { onClose: () => void }) {
   const [status, setStatus] = useState<Status>({ text: "", kind: "" });
   const [sending, setSending] = useState(false);
   const closeTimer = useRef<number | undefined>(undefined);
+  const [dragging, setDragging] = useState(false);
+  // dragenter/dragleave fire for every child element; count them so the hint does not blink.
+  const dragDepth = useRef(0);
   const id = useId();
 
   useEffect(() => {
@@ -83,8 +107,37 @@ function ReportForm({ onClose }: { onClose: () => void }) {
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
+      // Files dropped anywhere while the form is open are attached (the browser would otherwise open them).
+      onDragEnter={(event) => {
+        if (!dragHasFiles(event)) return;
+        event.preventDefault();
+        dragDepth.current += 1;
+        setDragging(true);
+      }}
+      onDragOver={(event) => {
+        if (!dragHasFiles(event)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "copy";
+      }}
+      onDragLeave={() => {
+        dragDepth.current = Math.max(0, dragDepth.current - 1);
+        if (dragDepth.current === 0) setDragging(false);
+      }}
+      onDrop={(event) => {
+        if (!dragHasFiles(event)) return;
+        event.preventDefault();
+        dragDepth.current = 0;
+        setDragging(false);
+        pick([...event.dataTransfer.files]);
+      }}
     >
-      <div className="modal narrow report-modal" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`}>
+      <div
+        className={`modal narrow report-modal ${dragging ? "dragging" : ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`${id}-title`}
+        data-drop-text={t("problem.dropHere")}
+      >
         <form onSubmit={(event) => void send(event)} noValidate>
           <h2 id={`${id}-title`}>{t("problem.title")}</h2>
           <p className="report-hint">{t("problem.hint")}</p>
@@ -139,7 +192,8 @@ function ReportForm({ onClose }: { onClose: () => void }) {
           <ul className="report-picked" aria-label={t("problem.attached")}>
             {files.map((file, index) => (
               <li key={`${index}-${file.name}`}>
-                <span>
+                <FileThumb file={file} />
+                <span className="report-file-name">
                   {file.name} · {sizeText(file.size)}
                 </span>
                 <button

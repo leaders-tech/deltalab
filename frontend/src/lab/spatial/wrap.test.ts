@@ -2,6 +2,7 @@
 import { expect, it } from "vitest";
 import { Vector3 } from "three";
 import { SpatialPendulum } from "./physics";
+import { BOBS } from "../physics";
 
 /** Total unwrapped angle of the rope polyline around the vertical stand. */
 function winding(sim: SpatialPendulum): number {
@@ -18,7 +19,7 @@ function winding(sim: SpatialPendulum): number {
 }
 
 it("retains a full turn as the held ball goes around the rod, then unwinds", () => {
-  const sim = new SpatialPendulum(0.8, 0.015, 1);
+  const sim = new SpatialPendulum(0.8 - 0.022, BOBS.steel30, 1);
   const move = (angle: number) => {
     sim.hold(new Vector3(0.12 * Math.cos(angle), 0.65, -0.3 + 0.12 * Math.sin(angle)));
     sim.step(1 / 120);

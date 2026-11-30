@@ -87,6 +87,8 @@ $('mechText').textContent = t('landing.mech.text1');
 $('langHost').replaceWith(createLangSelect());
 // Every formula on the page is written in LaTeX (data-tex) and drawn by KaTeX.
 renderTexIn(document);
+// The page waited hidden for its language (the inline script in index.html); show it now.
+document.documentElement.classList.remove('i18n-wait');
 
 // One colour for every weight and block on the page.
 const FINISH = '#dddc8c';

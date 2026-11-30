@@ -170,6 +170,8 @@ test("refresh cookie restores the session, logout ends it", async ({ page, conte
 
   await page.getByRole("button", { name: /Мой аккаунт/ }).click();
   await page.getByRole("button", { name: "Выйти" }).click();
+  // Wait for the logout to finish: leaving the page at once can cancel the request (a slow run failed this way).
+  await expect(page.getByRole("button", { name: /Мой аккаунт/ })).toBeHidden();
   await page.goto("/projects");
   await expect(page.getByRole("heading", { name: "Вход" })).toBeVisible();
 });
@@ -269,4 +271,47 @@ test("v2 manual work survives reload", async ({ page }) => {
   await page.getByRole("button", { name: /График/ }).click();
   await expect(page.getByLabel("Точка 1 X")).toHaveValue("0,25");
   await expect(page.getByLabel("Вторая опора Y")).toHaveValue("4");
+});
+
+test("v2 lab: the usual logo, a panel that folds away, and a graph scale chosen by the student", async ({ page }) => {
+  await signUp(page);
+  await page.getByRole("button", { name: "Новый проект" }).click();
+  await page.getByRole("button", { name: "Создать", exact: true }).click();
+  await expect(page).toHaveURL(/\/projects\/\d+$/);
+
+  // Report #17: the same logo as in the top bar of the site, next to the quick panel button.
+  const header = page.locator(".v2-header");
+  await expect(header.getByRole("link", { name: "К моим проектам" }).locator("svg.logo-full")).toBeVisible();
+  await expect(header.getByRole("button", { name: "Быстрая панель" })).toBeVisible();
+  await expect(header).not.toContainText("Δ");
+
+  // Report #19: the panel over the 3D scene folds into a button and comes back.
+  await page.getByRole("button", { name: /Начать эксперимент/ }).click();
+  const panel = page.locator("#v2-panel");
+  await expect(panel.getByRole("heading", { name: "Оборудование" })).toBeVisible();
+  await panel.getByRole("button", { name: "Свернуть панель" }).click();
+  await expect(panel).toBeHidden();
+  const expand = page.getByRole("button", { name: "Оборудование — развернуть" });
+  await expect(expand).toBeVisible();
+  await expect(expand).toBeFocused();
+  await expand.click();
+  await expect(panel.getByRole("heading", { name: "Оборудование" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Свернуть панель" })).toBeFocused();
+  await expect(expand).toBeHidden();
+
+  // Report #21: no numbers on the axes until the student says what one cell is worth; a click is read off the paper.
+  await page.getByRole("button", { name: /График/ }).click();
+  const chart = page.locator("svg.v2-chart");
+  await expect(chart.getByText("Задайте, чему равна одна клетка по каждой оси")).toBeVisible();
+  await chart.click({ position: { x: 200, y: 100 } });
+  await expect(page.getByLabel("Точка 1 X")).toHaveCount(0);
+  await page.getByLabel("Одна клетка по X").fill("0,1");
+  await page.getByLabel("Одна клетка по Y").fill("0,5");
+  await expect(chart.getByText("Задайте, чему равна одна клетка по каждой оси")).toHaveCount(0);
+  await expect(chart.getByText("2,5", { exact: true })).toBeVisible();
+  const box = (await chart.boundingBox())!;
+  // The middle of the paper: x = 5 cells of 0,1, y = 2,5 cells of 0,5.
+  await chart.click({ position: { x: box.width * (310 / 600), y: box.height * (155 / 330) } });
+  await expect(page.getByLabel("Точка 1 X")).toHaveValue(/^0,5\d$/);
+  await expect(page.getByLabel("Точка 1 Y")).toHaveValue(/^1,2\d$/);
 });
