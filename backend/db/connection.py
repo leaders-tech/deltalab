@@ -24,15 +24,3 @@ async def open_db(path: Path) -> aiosqlite.Connection:
     await db.execute("PRAGMA journal_mode = WAL;")
     await db.commit()
     return db
-
-
-async def open_request_db(path: Path) -> aiosqlite.Connection:
-    """Give each request an isolated transaction; startup has already enabled WAL."""
-    db = await aiosqlite.connect(path)
-    try:
-        db.row_factory = aiosqlite.Row
-        await db.execute("PRAGMA foreign_keys = ON;")
-        return db
-    except BaseException:
-        await db.close()
-        raise

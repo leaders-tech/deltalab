@@ -14,7 +14,7 @@ from urllib.parse import quote
 
 from aiohttp import BodyPartReader, web
 
-from backend.app_keys import REPORT_LIMITER, REQUEST_DB
+from backend.app_keys import DB, REPORT_LIMITER
 from backend.auth.access import require_admin, require_owner, require_user
 from backend.db.reports import (
     create_report,
@@ -125,7 +125,7 @@ async def reports_create(request: web.Request) -> web.Response:
         raise AppError(400, "bad_request", "Опишите проблему хотя бы парой слов.")
     if len(message) > MAX_MESSAGE_LENGTH:
         raise AppError(400, "bad_request", "Сообщение длиннее {n} символов.", n=MAX_MESSAGE_LENGTH)
-    db = request[REQUEST_DB]
+    db = request.app[DB]
     if files and await total_report_file_bytes(db) + sum(len(file["data"]) for file in files) > MAX_STORED_BYTES:
         raise AppError(400, "storage_full", "Место для файлов закончилось. Отправьте сообщение без файлов.")
     if not request.app[REPORT_LIMITER].hit(f"report:{user['id']}"):
@@ -149,7 +149,7 @@ async def admin_reports_list(request: web.Request) -> web.Response:
     status = payload.get("status")
     if status is not None and status not in STATUSES:
         raise AppError(400, "bad_request", "Неизвестный статус.")
-    return ok({"reports": await list_reports(request[REQUEST_DB], status)})
+    return ok({"reports": await list_reports(request.app[DB], status)})
 
 
 async def admin_report_file(request: web.Request) -> web.StreamResponse:
@@ -159,7 +159,7 @@ async def admin_report_file(request: web.Request) -> web.StreamResponse:
         file_id = int(request.match_info["file_id"])
     except ValueError:
         raise AppError(404, "not_found", "Файл не найден.") from None
-    file = await get_report_file(request[REQUEST_DB], file_id)
+    file = await get_report_file(request.app[DB], file_id)
     if file is None:
         raise AppError(404, "not_found", "Файл не найден.")
     disposition = "inline" if file["content_type"] in INLINE_TYPES else "attachment"
@@ -187,7 +187,7 @@ async def admin_reports_archive(request: web.Request) -> web.Response:
     text = payload.get("text")
     if not isinstance(text, str) or len(text) > MAX_ARCHIVE_TEXT_LENGTH:
         raise AppError(400, "bad_request", "Нужен текст репортов.")
-    reports = await get_reports_with_file_data(request[REQUEST_DB], sorted(set(ids)))
+    reports = await get_reports_with_file_data(request.app[DB], sorted(set(ids)))
     if not reports:
         raise AppError(404, "not_found", "Репорты не найдены.")
     if sum(file["size"] for report in reports for file in report["files"]) > MAX_ARCHIVE_BYTES:
@@ -211,7 +211,7 @@ async def admin_reports_status(request: web.Request) -> web.Response:
     status = payload.get("status")
     if status not in STATUSES:
         raise AppError(400, "bad_request", "Неизвестный статус.")
-    if not await set_report_status(request[REQUEST_DB], report_id, status):
+    if not await set_report_status(request.app[DB], report_id, status):
         raise AppError(404, "not_found", "Репорт не найден.")
     return ok({"id": report_id, "status": status})
 
@@ -238,7 +238,7 @@ async def admin_reports_update(request: web.Request) -> web.Response:
     if not isinstance(contact, str):
         raise AppError(400, "bad_request", "Поля репорта должны быть текстом.")
     contact = contact.strip()[:MAX_CONTACT_LENGTH]
-    if not await update_report_text(request[REQUEST_DB], report_id, message, contact):
+    if not await update_report_text(request.app[DB], report_id, message, contact):
         raise AppError(404, "not_found", "Репорт не найден.")
     return ok({"id": report_id, "message": message, "contact": contact})
 
@@ -249,7 +249,7 @@ async def admin_reports_delete(request: web.Request) -> web.Response:
     await require_owner(request)
     payload = await read_json(request)
     report_id = read_report_id(payload)
-    if not await delete_report(request[REQUEST_DB], report_id):
+    if not await delete_report(request.app[DB], report_id):
         raise AppError(404, "not_found", "Репорт не найден.")
     return ok({"deleted": True, "id": report_id})
 

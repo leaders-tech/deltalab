@@ -10,7 +10,7 @@ import { computeG, points } from "../series";
 import { adviceFor } from "../advice";
 import type { LabState } from "../state";
 import { Chart } from "./Chart";
-import { Tex, TexText } from "../../shared/TexView";
+import { Tex, TexText } from "../../shared/Tex";
 import { numTex } from "../../shared/tex";
 import { lowerNoun, t } from "../../shared/i18n";
 

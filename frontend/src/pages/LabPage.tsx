@@ -5,7 +5,7 @@ Edit this file when the lab page layout, stage switching, or saving changes.
 Copy this file as a starting point when another template needs its own lab page.
 */
 
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useAuth } from "../app/auth";
 import { ApiError, apiUrl, postJson } from "../shared/api";
@@ -22,9 +22,6 @@ import { ReportPanel } from "../lab/ui/ReportPanel";
 import { QuickPanel } from "../app/QuickPanel";
 import { t } from "../shared/i18n";
 
-const MechanicsLab = lazy(() => import("../lab/mechanics/MechanicsLab").then((module) => ({ default: module.MechanicsLab })));
-const SpatialLabPage = lazy(() => import("./SpatialLabPage").then((module) => ({ default: module.SpatialLabPage })));
-
 type SaveStatus = "saved" | "saving" | "error";
 
 /** Save the state a moment after the last change; on leaving the page send what is still waiting. */
@@ -33,7 +30,7 @@ function useAutosave(projectId: number, state: LabState | null) {
   const pending = useRef<LabState | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const running = useRef<Promise<void>>(Promise.resolve());
-  const initialState = useRef<LabState | null>(null);
+  const loaded = useRef(false);
 
   const retry = useRef<() => void>(() => {});
 
@@ -62,8 +59,10 @@ function useAutosave(projectId: number, state: LabState | null) {
 
   useEffect(() => {
     if (!state) return;
-    if (!initialState.current) initialState.current = state;
-    if (state === initialState.current) return;
+    if (!loaded.current) {
+      loaded.current = true;
+      return;
+    }
     pending.current = state;
     setStatus("saving");
     window.clearTimeout(timer.current);
@@ -145,11 +144,6 @@ function TitleEditor({ project, onRenamed }: { project: Project; onRenamed: (tit
 
 export function LabPage() {
   const { projectId } = useParams();
-  return <LabProject key={projectId} />;
-}
-
-function LabProject() {
-  const { projectId } = useParams();
   const id = Number(projectId);
   const { user } = useAuth();
   const [project, setProject] = useState<Project | null>(null);
@@ -162,17 +156,14 @@ function LabProject() {
 
   useEffect(() => {
     if (!validId) return;
-    let cancelled = false;
     postJson<{ project: Project }>("/projects/get", { id })
       .then((data) => {
-        if (cancelled) return;
         setProject(data.project);
-        if (data.project.template !== "pendulum-v2" && data.project.template !== "mechanics") setState(normalizeState(data.project.state));
+        setState(normalizeState(data.project.state));
       })
       .catch((loadError) => {
-        if (!cancelled) setError(loadError instanceof ApiError && loadError.status === 404 ? t("lab.notFoundOther") : loadError.message);
+        setError(loadError instanceof ApiError && loadError.status === 404 ? t("lab.notFoundOther") : loadError.message);
       });
-    return () => { cancelled = true; };
   }, [id, validId]);
 
   useEffect(() => {
@@ -202,14 +193,6 @@ function LabProject() {
         </div>
       </div>
     );
-  }
-
-  if (project?.template === "mechanics") {
-    return <Suspense fallback={<p className="center-note">{t("lab.opening")}</p>}><MechanicsLab project={project} /></Suspense>;
-  }
-
-  if (project?.template === "pendulum-v2") {
-    return <Suspense fallback={<p className="center-note">{t("lab.opening")}</p>}><SpatialLabPage key={project.id} project={project} /></Suspense>;
   }
 
   if (!project || !state) {

@@ -8,7 +8,7 @@ import { fmt } from "../analysis";
 import { BOBS } from "../physics";
 import { groups, SERIES_HEX } from "../series";
 import { period, type LabState } from "../state";
-import { Tex } from "../../shared/TexView";
+import { Tex } from "../../shared/Tex";
 import { t } from "../../shared/i18n";
 
 type Props = {

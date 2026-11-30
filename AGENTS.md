@@ -22,13 +22,7 @@ template; the template parts that remain are listed below.
     tests in the same change.**
   - Formulas: every physics or maths symbol on the site is LaTeX drawn by KaTeX (`frontend/src/shared/tex.ts`):
     `data-tex` attributes on the landing page, `<Tex>` / `<TexText>` (`$…$` inside text) in the app
-    (`frontend/src/shared/TexView.tsx`), MathML in the downloaded report. Do not write formulas as plain text.
-  - Projects use the `pendulum` legacy template and the `pendulum-v2` workspace; legacy projects can be explicitly copied into v2.
-    The v2 workspace is `frontend/src/pages/SpatialLabPage.tsx` + `frontend/src/lab/spatial/`: `physics.ts` (a ball on an
-    inextensible thread in 3D that can go slack and wrap around the rod; the ball's forces come from `coefficients()`
-    in `lab/physics.ts`), `ruler3d.ts` (the numbered steel ruler, zero at the suspension point), `ManualChart.tsx` (graph
-    paper where the student chooses the value of one cell on each axis), `workspace.ts` (saved shape). Its side panel
-    folds away into a button. Its top bar has the quick panel and the usual full logo, like the other pages.
+    (`frontend/src/shared/Tex.tsx`), MathML in the downloaded report. Do not write formulas as plain text.
   - The pendulum lab: `frontend/src/lab/` — `physics.ts` (physical truth: a ball on a string with air drag),
     `analysis.ts` (statistics and least squares), `state.ts` (saved project shape), `series.ts` (journal → g),
     `engine.ts` (time loop + stopwatch), `scene.ts` (three.js scene: camera, table, swinging ball), `equipment.ts` (3D models
@@ -59,9 +53,7 @@ template; the template parts that remain are listed below.
 - Physics-first rule: the simulation in `frontend/src/lab/physics.ts` is the only source of "true" values. The UI never
   shows true lengths or periods; the student measures them with the instruments (tape, protractor, stopwatch). Do not
   add invented or random measurement data. Every change to the model needs `physics.test.ts` checks against formulas.
-  The v2 thread (`lab/spatial/physics.ts`) takes its ball forces from the same `coefficients()` and its tests compare
-  the period with `exactPeriod()`; the thread never stretches (it only goes slack).
-- User-facing text is in the site languages (see "Working defaults"). Code, comments, and file headers stay in simple English.
+- All user-facing text is Russian. Code, comments, and file headers stay in simple English.
 
 ## Working defaults
 

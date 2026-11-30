@@ -11,12 +11,12 @@ import { postJson } from "../shared/api";
 import { PencilIcon, PendulumArt, TrashIcon } from "../shared/icons";
 import type { Project, ProjectSummary } from "../shared/types";
 import { TEMPLATES, formatDate, measurementsLabel, templateName, type Template } from "../shared/projects";
-import { TexText } from "../shared/TexView";
+import { TexText } from "../shared/Tex";
 import { lowerNoun, t } from "../shared/i18n";
 
 function CreateDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
-  const [template, setTemplate] = useState("pendulum-v2");
+  const [template, setTemplate] = useState("pendulum");
   const [title, setTitle] = useState(t("tpl.pendulum.name"));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -187,30 +187,11 @@ function DeleteDialog({ project, onClose, onDone }: { project: ProjectSummary; o
 
 export function ProjectsPage() {
   const { user } = useAuth();
-  const navigate = useNavigate();
-  const copying = useRef<Set<number>>(new Set());
-  const [copyingId, setCopyingId] = useState<number | null>(null);
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
   const [renaming, setRenaming] = useState<ProjectSummary | null>(null);
   const [deleting, setDeleting] = useState<ProjectSummary | null>(null);
-
-
-  const copy = async (project: ProjectSummary) => {
-    if (copying.current.has(project.id)) return;
-    copying.current.add(project.id);
-    setCopyingId(project.id);
-    setError("");
-    try {
-      const data = await postJson<{ project: Project }>("/projects/copy", { id: project.id });
-      navigate(`/projects/${data.project.id}`);
-    } catch (copyError) {
-      setError(copyError instanceof Error ? copyError.message : t("projects.copyFailed"));
-      copying.current.delete(project.id);
-      setCopyingId(null);
-    }
-  };
 
   useEffect(() => {
     postJson<{ projects: ProjectSummary[] }>("/projects/list")
@@ -270,11 +251,6 @@ export function ProjectsPage() {
                 <span>{measurementsLabel(project.measurement_count)}</span>
                 <span>{formatDate(project.updated_at)}</span>
               </div>
-              {project.template === "pendulum" ? (
-                <button type="button" className="btn secondary project-copy" disabled={copyingId === project.id} onClick={() => void copy(project)}>
-                  {t("projects.copyNewDesign")}
-                </button>
-              ) : null}
               <div className="card-actions">
                 <button
                   type="button"

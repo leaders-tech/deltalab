@@ -295,7 +295,7 @@ function buildStopwatch(m: Materials): THREE.Group {
   return g;
 }
 
-export function buildPart(id: PartId, m: Materials, ballMaterials: Record<BobId, THREE.Material>, spatialRuler = false): THREE.Group {
+export function buildPart(id: PartId, m: Materials, ballMaterials: Record<BobId, THREE.Material>): THREE.Group {
   switch (id) {
     case "stand":
       return buildStand(m);
@@ -308,12 +308,6 @@ export function buildPart(id: PartId, m: Materials, ballMaterials: Record<BobId,
     case "wood30":
       return buildBall(id, m, ballMaterials[id]);
     case "tape":
-      if (spatialRuler) {
-        const ruler = new THREE.Group();
-        ruler.add(mesh(new THREE.BoxGeometry(1.2, 0.0015, 0.024), m.alu, 0, 0.001, 0));
-        ruler.add(mesh(new THREE.BoxGeometry(1.2, 0.025, 0.04), m.mark, 0, 0.01, 0));
-        return ruler;
-      }
       return buildTapeCase(m);
     case "protractor":
       return buildProtractor();

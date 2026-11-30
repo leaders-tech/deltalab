@@ -249,36 +249,3 @@ async def test_login_removes_expired_refresh_sessions(client, create_user, auth_
 
     await login(client, "user", "user", auth_headers)
     assert await count_sessions(db) == 1
-
-
-@pytest.mark.asyncio
-async def test_parallel_refresh_rotates_only_once(client, create_user, auth_headers, extract_cookie, db, monkeypatch) -> None:
-    import asyncio
-
-    from backend.auth import routes
-
-    await create_user("raceuser", "race-pass")
-    await login(client, "raceuser", "race-pass", auth_headers)
-    token = extract_cookie(client, "deltalab_refresh")
-    original = routes.get_session
-    both_read = asyncio.Event()
-    count = 0
-
-    async def synchronized_read(connection, session_id):
-        nonlocal count
-        row = await original(connection, session_id)
-        count += 1
-        if count == 2:
-            both_read.set()
-        await asyncio.wait_for(both_read.wait(), 5)
-        return row
-
-    monkeypatch.setattr(routes, "get_session", synchronized_read)
-    responses = await asyncio.gather(*(client.post("/api/auth/refresh", json={}, headers=auth_headers, cookies={"deltalab_refresh": token}) for _ in range(2)))
-    assert sorted(response.status for response in responses) == [200, 401]
-    winner = next(response for response in responses if response.status == 200)
-    loser = next(response for response in responses if response.status == 401)
-    # The losing response contains no cookie update, so either arrival order preserves the winner.
-    assert winner.headers.getall("Set-Cookie", [])
-    assert not loser.headers.getall("Set-Cookie", [])
-    assert await count_sessions(db) == 1

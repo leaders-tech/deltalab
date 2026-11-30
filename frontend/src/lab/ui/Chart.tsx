@@ -9,7 +9,7 @@ import { fmt, type LineFit } from "../analysis";
 import { BOBS, type BobId } from "../physics";
 import { SERIES, SERIES_HEX, type Point } from "../series";
 import { niceTicks } from "../ticks";
-import { Tex } from "../../shared/TexView";
+import { Tex } from "../../shared/Tex";
 import { numTex } from "../../shared/tex";
 import { lowerNoun, t } from "../../shared/i18n";
 

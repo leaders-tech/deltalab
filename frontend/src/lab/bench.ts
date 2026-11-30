@@ -111,10 +111,9 @@ export class Bench {
     private canvas: HTMLCanvasElement,
     private events: BenchEvents,
     private ballWorld: () => THREE.Vector3,
-    private showMountedTape = true,
   ) {
     for (const id of PART_IDS) {
-      const object = buildPart(id, this.materials, this.ballMaterials, !this.showMountedTape);
+      const object = buildPart(id, this.materials, this.ballMaterials);
       object.userData.partId = id;
       object.traverse((child) => {
         if (child instanceof THREE.Mesh) {
@@ -240,7 +239,7 @@ export class Bench {
       disposeTree(this.tapeStrip, this.sharedMaterials());
       this.tapeStrip = null;
     }
-    if (this.showMountedTape && setup?.tape && !this.tapeStrip) {
+    if (setup?.tape && !this.tapeStrip) {
       this.tapeStrip = buildHangingTape(height, this.materials);
       this.tapeStrip.traverse((child) => {
         if (child instanceof THREE.Mesh) {
@@ -329,7 +328,7 @@ export class Bench {
   /** What the label next to the mouse says about a piece. */
   label(id: PartId): string {
     const setup = this.setup!;
-    const name = !this.showMountedTape && id === "tape" ? t("spatial.ruler") : partName(id);
+    const name = partName(id);
     if (!isInstalled(setup, id)) return name;
     if (id === "clamp") return hangingOn(setup, "clamp").length ? t("bench.clampHanging", { name }) : t("bench.clampFree", { name });
     if (hangingOn(setup, itemOf(id)).length) return name;

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from aiohttp import web
 
-from backend.app_keys import REQUEST_DB
+from backend.app_keys import DB
 from backend.auth.access import require_admin, require_owner
 from backend.db.projects import count_projects_by_user
 from backend.db.users import get_user_by_id, is_owner_username, list_users, set_user_admin
@@ -23,7 +23,7 @@ async def health(request: web.Request) -> web.Response:
 
 async def admin_users_list(request: web.Request) -> web.Response:
     await require_admin(request)
-    db = request[REQUEST_DB]
+    db = request.app[DB]
     users = await list_users(db)
     counts = await count_projects_by_user(db)
     for user in users:
@@ -40,7 +40,7 @@ async def admin_users_set_admin(request: web.Request) -> web.Response:
     is_admin = payload.get("is_admin")
     if type(user_id) is not int or user_id <= 0 or type(is_admin) is not bool:
         raise AppError(400, "bad_request", "Нужны номер пользователя и новая роль.")
-    db = request[REQUEST_DB]
+    db = request.app[DB]
     target = await get_user_by_id(db, user_id)
     if target is None:
         raise AppError(404, "not_found", "Пользователь не найден.")

@@ -22,7 +22,7 @@ import { LogoFull } from "../shared/icons";
 import { ProblemReport } from "../shared/ProblemReport";
 import { QuickPanel } from "./QuickPanel";
 import { t } from "../shared/i18n";
-import { LangSelect } from "../shared/LanguagePicker";
+import { LangSelect } from "../shared/LangSelect";
 
 // The lab brings three.js (about 0.5 MB), so it is loaded only when a project is opened.
 const LabPage = lazy(() => import("../pages/LabPage").then((module) => ({ default: module.LabPage })));

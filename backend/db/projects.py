@@ -44,38 +44,20 @@ async def count_projects(db: aiosqlite.Connection, user_id: int) -> int:
     return int(row[0]) if row else 0
 
 
-async def create_project(db: aiosqlite.Connection, user_id: int, title: str, template: str, state: str, limit: int) -> dict[str, Any] | None:
+async def create_project(db: aiosqlite.Connection, user_id: int, title: str, template: str, state: str) -> dict[str, Any]:
     now = utc_now_text()
     cursor = await db.execute(
         f"""
         INSERT INTO projects (user_id, title, template, state, created_at, updated_at)
-        SELECT ?, ?, ?, ?, ?, ?
-        WHERE (SELECT COUNT(*) FROM projects WHERE user_id = ?) < ?
+        VALUES (?, ?, ?, ?, ?, ?)
         RETURNING {FULL_COLUMNS}
         """,
-        (user_id, title, template, state, now, now, user_id, limit),
+        (user_id, title, template, state, now, now),
     )
     row = await cursor.fetchone()
     await db.commit()
-    return row_to_project(row) if row else None
-
-
-async def copy_project(db: aiosqlite.Connection, user_id: int, project_id: int, title: str, limit: int) -> dict[str, Any] | None:
-    """Copy the latest saved state in one statement, without updating the source."""
-    now = utc_now_text()
-    cursor = await db.execute(
-        f"""
-        INSERT INTO projects (user_id, title, template, state, created_at, updated_at)
-        SELECT user_id, ?, 'pendulum-v2', state, ?, ? FROM projects
-        WHERE id = ? AND user_id = ?
-          AND (SELECT COUNT(*) FROM projects WHERE user_id = ?) < ?
-        RETURNING {FULL_COLUMNS}
-        """,
-        (title, now, now, project_id, user_id, user_id, limit),
-    )
-    row = await cursor.fetchone()
-    await db.commit()
-    return row_to_project(row) if row else None
+    assert row is not None
+    return row_to_project(row)
 
 
 async def get_project(db: aiosqlite.Connection, user_id: int, project_id: int) -> dict[str, Any] | None:
