@@ -11,9 +11,10 @@ Do not copy this file. Copy single rules from it when another static page needs 
   --canvas: #f5f5f7;
   --paper: #fff;
   --wash: #e8e8ed;
-  --blue: #0071e3;
-  --blue-h: #0077ed;
-  --link: #0066cc;
+  /* The accent colour (report #29): buttons, links, focus rings, selected items. */
+  --accent: #770101;
+  --accent-h: #8c0a0a;
+  --link: #770101;
   --ember: #b64400;
   color-scheme: light;
 }
@@ -40,7 +41,7 @@ body {
   font-feature-settings: "tnum";
 }
 ::selection {
-  background: #b3d7ff;
+  background: #f1c6c6;
 }
 a {
   color: var(--link);
@@ -50,7 +51,7 @@ a:hover {
   text-decoration: underline;
 }
 :focus-visible {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
   border-radius: 10px;
 }
@@ -85,7 +86,7 @@ button {
   left: 16px;
   top: -60px;
   z-index: 60;
-  background: var(--blue);
+  background: var(--accent);
   color: #fff;
   padding: 10px 16px;
   border-radius: 980px;
@@ -150,17 +151,17 @@ button {
   justify-content: center;
   border-radius: 980px;
   padding: 11px 22px;
-  background: var(--blue);
+  background: var(--accent);
   color: #fff;
   font-size: 17px;
   font-weight: 400;
   transition: background 0.2s;
 }
 .pill:hover {
-  background: var(--blue-h);
+  background: var(--accent-h);
   text-decoration: none;
 }
-/* ".nav a" paints every top-bar link dark; the blue button in the top bar keeps white text. */
+/* ".nav a" paints every top-bar link dark; the accent button in the top bar keeps white text. */
 .nav .pill {
   color: #fff;
 }
@@ -892,7 +893,7 @@ footer .wrap {
 }
 .report textarea:focus,
 .report input:focus {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 .report-status {
@@ -938,7 +939,7 @@ footer .wrap {
 }
 /* The real file input is hidden; show keyboard focus on the visible button instead. */
 .report-attach-row:has(+ .report-file-input:focus-visible) .report-attach {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--accent);
 }
 .report .report-file-input {
   position: absolute;
@@ -990,10 +991,10 @@ footer .wrap {
   inset: 8px;
   display: grid;
   place-items: center;
-  border: 2px dashed var(--blue);
+  border: 2px dashed var(--accent);
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.92);
-  color: var(--blue);
+  color: var(--accent);
   font-size: 18px;
   font-weight: 600;
   pointer-events: none;

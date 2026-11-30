@@ -1,7 +1,7 @@
 /*
 This file checks the quick panel on the left in the browser: a student opens it on the landing page and in the app,
 sees the names of the projects and opens one; the admin also sees the admin panel (users, reports).
-It also checks the white text of the blue top-bar button on the landing page (report #13).
+It also checks the white text of the accent top-bar button on the landing page (report #13).
 Edit this file when the quick panel or the top bar changes.
 Copy a test pattern here when you add another panel that must work on the landing page and in the app.
 */
@@ -29,7 +29,7 @@ test("student opens a project from the quick panel on the landing page and in th
   await expect(page).toHaveURL(/\/projects\/\d+$/);
   const projectUrl = page.url();
 
-  // Landing page: the blue "Мои проекты" button in the top bar has white text.
+  // Landing page: the accent "Мои проекты" button in the top bar has white text.
   await page.goto("/");
   const topButton = page.locator(".nav-auth .pill", { hasText: "Мои проекты" });
   await expect(topButton).toBeVisible();

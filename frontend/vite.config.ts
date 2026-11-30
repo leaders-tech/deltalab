@@ -89,8 +89,9 @@ export default defineConfig(({ mode }) => {
       environment: "jsdom",
       setupFiles: "./vitest.setup.ts",
       exclude: ["tests/**", "node_modules/**", "dist/**"],
-      // Tests skip CSS by default; landing.test.ts reads landing.css as text ("?raw") to check rules from reports.
-      css: { include: [/landing\.css/] },
+      // Tests skip CSS by default; landing.test.ts and accent.test.ts read these stylesheets as text ("?raw") to check
+      // rules from reports.
+      css: { include: [/landing\.css/, /app\.css/, /langSelect\.css/] },
     },
   };
 });

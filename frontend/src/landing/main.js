@@ -282,7 +282,7 @@ if (webgl) {
     const crown = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .14, 20), m.alu); crown.position.y = .58; watch.add(crown);
     const hand = new THREE.Mesh(new THREE.BoxGeometry(.035, .36, .03), m.dark); hand.geometry.translate(0, .18, 0); hand.position.z = .045; watch.add(hand);
     let sweep = null;
-    const sweepMat = new THREE.MeshStandardMaterial({ color: 0x0071e3, roughness: .4 });
+    const sweepMat = new THREE.MeshStandardMaterial({ color: 0x770101, roughness: .4 });
     function setSweep(f) {
       if (sweep) { watch.remove(sweep); sweep.geometry.dispose(); }
       if (f <= .002) { sweep = null; return; }
@@ -366,7 +366,7 @@ if (webgl) {
     const loop = new THREE.CurvePath();
     const corners = [[-1.2, 1.55], [1.2, 1.55], [1.2, -.45], [-1.2, -.45], [-1.2, 1.55]];
     for (let i = 0; i < 4; i++) loop.add(new THREE.LineCurve3(new THREE.Vector3(corners[i][0], corners[i][1], .06), new THREE.Vector3(corners[i + 1][0], corners[i + 1][1], .06)));
-    const wireMat = new THREE.MeshStandardMaterial({ color: 0x0071e3, roughness: .4 });
+    const wireMat = new THREE.MeshStandardMaterial({ color: 0x770101, roughness: .4 });
     for (const c of loop.curves) circuit.add(new THREE.Mesh(new THREE.TubeGeometry(c, 2, .03, 10, false), wireMat));
     const battery = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, .9, 40), m.alu); battery.rotation.z = Math.PI / 2; battery.position.set(-.45, 1.55, .12); circuit.add(battery);
     const plus = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, .08, 20), m.alu); plus.rotation.z = Math.PI / 2; plus.position.set(.04, 1.55, .12); circuit.add(plus);

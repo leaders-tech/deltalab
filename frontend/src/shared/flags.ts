@@ -20,10 +20,12 @@ function kazakhSun(): string {
 }
 
 export const FLAG_SVG: Record<Lang, string> = {
+  // In a circle, three stripes of equal height leave the top and bottom ones with little room, so the white looked thin
+  // (report #27). The stripes cover equal thirds of the circle instead: white and red 11.03 high, blue 7.94 in the middle.
   ru:
     '<svg viewBox="0 0 30 30" aria-hidden="true">' +
-    '<rect width="30" height="10" fill="#fff"/><rect y="10" width="30" height="10" fill="#0039A6"/>' +
-    '<rect y="20" width="30" height="10" fill="#D52B1E"/></svg>',
+    '<rect width="30" height="11.03" fill="#fff"/><rect y="11.03" width="30" height="7.94" fill="#0039A6"/>' +
+    '<rect y="18.97" width="30" height="11.03" fill="#D52B1E"/></svg>',
   // The middle square of the Union Jack (60×30): the cross and the diagonals, red stripes shifted as on the real flag.
   en:
     '<svg viewBox="15 0 30 30" aria-hidden="true">' +

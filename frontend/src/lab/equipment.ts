@@ -59,7 +59,7 @@ export function dragMode(id: PartId): DragMode {
 }
 
 // Where every piece lies on the table before it is used: the small things in a strip at the front edge,
-// the stand at the back on the left, next to the blue mark where it has to stand.
+// the stand at the back on the left, next to the red mark where it has to stand.
 const BALL_X: Record<BobId, number> = { steel30: -0.22, brass20: -0.17, wood30: -0.12 };
 export const HOLDER = { x: -0.17, z: 0.24, width: 0.16, depth: 0.05, height: 0.008 };
 
@@ -116,7 +116,7 @@ export function makeMaterials(): Materials {
     dark: new THREE.MeshStandardMaterial({ color: 0x2e3642, metalness: 0.35, roughness: 0.42 }),
     thread: new THREE.MeshStandardMaterial({ color: 0x1d1d1f, roughness: 0.6 }),
     white: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 }),
-    accent: new THREE.MeshStandardMaterial({ color: 0x0071e3, roughness: 0.4 }),
+    accent: new THREE.MeshStandardMaterial({ color: 0x770101, roughness: 0.4 }),
     yellow: new THREE.MeshStandardMaterial({ color: 0xf3d54e, roughness: 0.45 }),
     // Invisible meshes that make small parts easier to catch with the mouse.
     mark: new THREE.MeshBasicMaterial({ visible: false }),

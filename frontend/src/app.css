@@ -13,9 +13,10 @@ Copy a block pattern here when you add another kind of page or panel.
   --canvas: #f5f5f7;
   --paper: #fff;
   --wash: #e8e8ed;
-  --blue: #0071e3;
-  --blue-h: #0077ed;
-  --link: #0066cc;
+  /* The accent colour (report #29): buttons, links, focus rings, selected items. */
+  --accent: #770101;
+  --accent-h: #8c0a0a;
+  --link: #770101;
   --ember: #b64400;
   --tint: #eeeedc;
   --good: #1d7a3a;
@@ -95,13 +96,13 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: 8px;
 }
 
 ::selection {
-  background: #b3d7ff;
+  background: #f1c6c6;
 }
 
 .muted {
@@ -132,7 +133,7 @@ button:disabled {
   padding: 8px 20px;
   border-radius: 980px;
   border: 1px solid transparent;
-  background: var(--blue);
+  background: var(--accent);
   color: #fff;
   font-weight: 500;
   font-size: 15px;
@@ -144,7 +145,7 @@ button:disabled {
 }
 
 .btn:hover:not(:disabled) {
-  background: var(--blue-h);
+  background: var(--accent-h);
   text-decoration: none;
 }
 
@@ -169,7 +170,7 @@ button:disabled {
 }
 
 .btn.ghost:hover:not(:disabled) {
-  background: rgba(0, 102, 204, 0.08);
+  background: rgba(119, 1, 1, 0.08);
 }
 
 .btn.danger {
@@ -226,8 +227,8 @@ button:disabled {
 
 .input:focus {
   outline: none;
-  border-color: var(--blue);
-  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.18);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(119, 1, 1, 0.18);
 }
 
 .input[aria-invalid="true"] {
@@ -314,7 +315,7 @@ input[type="range"]:disabled {
 .check input {
   width: 18px;
   height: 18px;
-  accent-color: var(--blue);
+  accent-color: var(--accent);
 }
 
 .segmented {
@@ -411,6 +412,15 @@ input[type="range"]:disabled {
 .topnav nav a:hover {
   text-decoration: none;
   background: var(--wash);
+}
+
+/* ".topnav nav a" paints every top-bar link dark; the accent "Sign up" button keeps white text on the dark red (report #29). */
+.topnav nav a.btn {
+  color: #fff;
+}
+
+.topnav nav a.btn:hover {
+  background: var(--accent-h);
 }
 
 .page {
@@ -563,7 +573,7 @@ input[type="range"]:disabled {
 }
 
 .project-card:has(.card-link:focus-visible) {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -617,20 +627,24 @@ input[type="range"]:disabled {
 }
 
 .new-card:hover {
-  border-color: var(--blue);
-  background: rgba(0, 113, 227, 0.04);
+  border-color: var(--accent);
+  background: rgba(119, 1, 1, 0.04);
 }
 
 .new-card .plus {
   width: 46px;
   height: 46px;
   border-radius: 50%;
-  background: var(--blue);
+  background: var(--accent);
   color: #fff;
   display: grid;
   place-items: center;
-  font-size: 28px;
-  line-height: 1;
+}
+
+.new-card .plus svg {
+  display: block;
+  width: 24px;
+  height: 24px;
 }
 
 .empty {
@@ -725,8 +739,8 @@ input[type="range"]:disabled {
 }
 
 .template[aria-pressed="true"] {
-  border-color: var(--blue);
-  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.12);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(119, 1, 1, 0.12);
 }
 
 .template:disabled {
@@ -757,8 +771,8 @@ input[type="range"]:disabled {
   color: var(--ember);
 }
 
-.badge.blue {
-  color: var(--blue);
+.badge.accent {
+  color: var(--accent);
 }
 
 /* ---------- lab ---------- */
@@ -820,7 +834,7 @@ input[type="range"]:disabled {
 
 .title-input:focus {
   outline: none;
-  border-color: var(--blue);
+  border-color: var(--accent);
   background: var(--paper);
 }
 
@@ -862,7 +876,7 @@ input[type="range"]:disabled {
 }
 
 .stages button[aria-current="step"] .num {
-  background: var(--blue);
+  background: var(--accent);
   color: #fff;
 }
 
@@ -1099,8 +1113,8 @@ input[type="range"]:disabled {
 }
 
 .equip-item.on {
-  border-color: #cfe2f8;
-  background: #f7fbff;
+  border-color: #e8c2c2;
+  background: #fcf6f6;
 }
 
 .equip-row {
@@ -1204,8 +1218,8 @@ input[type="range"]:disabled {
 }
 
 .bob-choice[aria-pressed="true"] {
-  border-color: var(--blue);
-  box-shadow: 0 0 0 2px rgba(0, 113, 227, 0.15);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(119, 1, 1, 0.15);
 }
 
 .bob-dot {
@@ -1543,7 +1557,7 @@ dl.kv dd {
 .hint {
   font-size: 13px;
   line-height: 1.45;
-  border-left: 3px solid var(--blue);
+  border-left: 3px solid var(--accent);
   padding: 6px 0 6px 12px;
   color: var(--deep);
 }
@@ -1775,10 +1789,10 @@ dl.kv dd {
   inset: 8px;
   display: grid;
   place-items: center;
-  border: 2px dashed var(--blue);
+  border: 2px dashed var(--accent);
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.92);
-  color: var(--blue);
+  color: var(--accent);
   font-size: 18px;
   font-weight: 600;
   pointer-events: none;
@@ -1843,7 +1857,7 @@ dl.kv dd {
 }
 
 .report-attach:has(.report-file-input:focus-visible) {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 

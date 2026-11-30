@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../app/auth";
 import { postJson } from "../shared/api";
-import { PencilIcon, PendulumArt, TrashIcon } from "../shared/icons";
+import { PencilIcon, PendulumArt, PlusIcon, TrashIcon } from "../shared/icons";
 import type { Project, ProjectSummary } from "../shared/types";
 import { TEMPLATES, formatDate, measurementsLabel, templateName, type Template } from "../shared/projects";
 import { TexText } from "../shared/Tex";
@@ -50,7 +50,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
         <div className="templates" role="group" aria-label={t("projects.template")}>
           {TEMPLATES.map((item) => (
             <button key={item.id} type="button" className="template" aria-pressed={template === item.id} disabled={!item.ready} onClick={() => pick(item)}>
-              {item.ready ? <span className="badge blue">{t("projects.available")}</span> : <span className="badge">{t("projects.soon")}</span>}
+              {item.ready ? <span className="badge accent">{t("projects.available")}</span> : <span className="badge">{t("projects.soon")}</span>}
               <span className="t-name">{item.name}</span>
               <span className="t-desc">
                 <TexText text={item.description} />
@@ -231,7 +231,7 @@ export function ProjectsPage() {
         <div className="project-grid">
           <button type="button" className="project-card new-card" onClick={() => setCreating(true)}>
             <span className="plus" aria-hidden="true">
-              +
+              <PlusIcon />
             </span>
             {t("projects.new")}
           </button>
@@ -240,7 +240,7 @@ export function ProjectsPage() {
               <div className="thumb">
                 <PendulumArt />
               </div>
-              <span className="badge blue">{templateName(project.template, project.template_name)}</span>
+              <span className="badge accent">{templateName(project.template, project.template_name)}</span>
               <h3>
                 {/* The link stretches over the whole card (see .card-link in app.css). */}
                 <Link className="card-link" to={`/projects/${project.id}`}>

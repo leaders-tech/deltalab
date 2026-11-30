@@ -1,6 +1,6 @@
 /*
 This file checks landing page CSS rules that came from reports: the logo words start together with the triangle,
-and the blue button in the top bar has white text.
+and the accent button in the top bar has white text.
 Edit this file when the logo animation or the top bar buttons change.
 Copy a test pattern here when another landing CSS rule must not break again.
 */
@@ -22,7 +22,7 @@ describe("landing.css", () => {
     expect(delay(rule(".hero-logo .dl-w"))).toBe(delay(rule(".hero-logo .dl-bottom")));
   });
 
-  it("keeps white text on the blue button in the top bar (report #13)", () => {
+  it("keeps white text on the accent button in the top bar (report #13)", () => {
     expect(rule(".nav .pill")).toContain("color: #fff");
   });
 });

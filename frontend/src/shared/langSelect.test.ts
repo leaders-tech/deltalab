@@ -81,4 +81,19 @@ describe("flags", () => {
   it("has a flag for every language", () => {
     expect(Object.keys(FLAG_SVG).sort()).toEqual(["en", "kk", "ru"]);
   });
+
+  it("gives each stripe of the Russian flag an equal third of the circle, so the white is not thin (report #27)", () => {
+    const stripes = [...FLAG_SVG.ru.matchAll(/<rect (?:y="([\d.]+)" )?width="30" height="([\d.]+)"/g)].map((m) => {
+      const top = Number(m[1] ?? 0);
+      return [top, top + Number(m[2])];
+    });
+    expect(stripes).toHaveLength(3);
+    // Area of the circle (radius 15, centre 15,15) between two heights, summed in thin slices.
+    const area = ([from, to]: number[]) => {
+      let sum = 0;
+      for (let y = from + 0.0005; y < to; y += 0.001) sum += 2 * Math.sqrt(Math.max(0, 225 - (y - 15) ** 2)) * 0.001;
+      return sum;
+    };
+    for (const stripe of stripes) expect(area(stripe) / (Math.PI * 225)).toBeCloseTo(1 / 3, 2);
+  });
 });

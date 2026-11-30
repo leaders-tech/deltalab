@@ -214,7 +214,7 @@ export const en: Messages = {
   "lab.notFound": "Project not found.",
   "lab.openFailed": "Could not open",
   "lab.opening": "Opening the lab…",
-  "lab.tip.stand": "Drag the stand from the table onto the blue mark",
+  "lab.tip.stand": "Drag the stand from the table onto the red mark",
   "lab.tip.clamp": "Drag the boss clamp onto the stand rod",
   "lab.tip.string": "Drag the reel of string to the ring on the clamp",
   "lab.tip.bob": "Drag a ball to the end of the string",

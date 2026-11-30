@@ -103,6 +103,15 @@ export function PencilIcon() {
   );
 }
 
+// The plus of the "New project" card: two strokes crossing at the exact centre of the box (a "+" letter sits low).
+export function PlusIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
 export function TrashIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">

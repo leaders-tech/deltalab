@@ -1,6 +1,6 @@
 /*
 This file is the lab bench: the equipment lying on the table, dragging it with the mouse, snapping it onto its place
-in the setup, taking it off again, and the blue marks that show where a dragged piece fits.
+in the setup, taking it off again, and the accent-coloured (red) marks that show where a dragged piece fits.
 Edit this file when dragging, snapping, or the way pieces fly to their place change. The assembly rules live in state.ts.
 Copy this file as a starting point when another experiment needs drag-and-drop assembly.
 */
@@ -44,7 +44,7 @@ const FLY_SPEED = 11; // 1/s: how fast pieces fly to their place
 const CLICK_PX = 4; // a press that moves less than this is a click, not a drag
 const WAIT_MS = 700; // how long a dropped piece waits for the page to accept it before it flies back
 const GROW_MS = 350; // the string and the tape unroll this long after they are fixed
-const BLUE = 0x0071e3;
+const ACCENT = 0x770101;
 
 // Pieces that look different once mounted: the coil becomes a straight string, a ball moves to the swing, the case becomes the hanging tape.
 const REPLACED = new Set<PartId>(["string", "steel30", "brass20", "wood30", "tape"]);
@@ -134,13 +134,13 @@ export class Bench {
   }
 
   private buildMarks() {
-    const fill = () => new THREE.MeshBasicMaterial({ color: BLUE, transparent: true, opacity: 0.16, depthWrite: false });
+    const fill = () => new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.16, depthWrite: false });
     const stand = new THREE.Group();
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.26), fill());
     plate.rotation.x = -Math.PI / 2;
     const outline = new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.PlaneGeometry(0.2, 0.26)),
-      new THREE.LineBasicMaterial({ color: BLUE, transparent: true, opacity: 0.8 }),
+      new THREE.LineBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.8 }),
     );
     outline.rotation.x = -Math.PI / 2;
     stand.add(plate, outline);
@@ -151,7 +151,7 @@ export class Bench {
     // The point mark is drawn over everything, so it is seen even behind the rod or the arm.
     const point = new THREE.Mesh(
       new THREE.SphereGeometry(0.011, 20, 14),
-      new THREE.MeshBasicMaterial({ color: BLUE, transparent: true, opacity: 0.5, depthTest: false, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.5, depthTest: false, depthWrite: false }),
     );
     point.renderOrder = 10;
     const spot = new THREE.Mesh(new THREE.CircleGeometry(0.045, 40), fill());
