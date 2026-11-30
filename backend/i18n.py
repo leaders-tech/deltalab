@@ -16,6 +16,7 @@ LANGS = ("ru", "en", "kk")
 
 # Russian text (the key, also what tests check) -> translations. `{name}` parts are filled in after translating.
 MESSAGES: dict[str, dict[str, str]] = {
+    "Копия": {"en": "Copy", "kk": "Көшірме"},
     "Математический маятник": {
         "en": "Simple pendulum",
         "kk": "Математикалық маятник",

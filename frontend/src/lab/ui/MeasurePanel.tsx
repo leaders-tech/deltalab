@@ -12,7 +12,7 @@ import { BOBS } from "../physics";
 import type { LabState, Measurement } from "../state";
 import { TapeZoom } from "../TapeZoom";
 import { useSnapshot } from "../useSnapshot";
-import { Tex, TexText } from "../../shared/Tex";
+import { Tex, TexText } from "../../shared/TexView";
 import { numTex } from "../../shared/tex";
 import { lowerNoun, t } from "../../shared/i18n";
 

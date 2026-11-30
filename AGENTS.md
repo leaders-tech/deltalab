@@ -22,7 +22,8 @@ template; the template parts that remain are listed below.
     tests in the same change.**
   - Formulas: every physics or maths symbol on the site is LaTeX drawn by KaTeX (`frontend/src/shared/tex.ts`):
     `data-tex` attributes on the landing page, `<Tex>` / `<TexText>` (`$…$` inside text) in the app
-    (`frontend/src/shared/Tex.tsx`), MathML in the downloaded report. Do not write formulas as plain text.
+    (`frontend/src/shared/TexView.tsx`), MathML in the downloaded report. Do not write formulas as plain text.
+  - Projects use the `pendulum` legacy template and the `pendulum-v2` workspace; legacy projects can be explicitly copied into v2.
   - The pendulum lab: `frontend/src/lab/` — `physics.ts` (physical truth: a ball on a string with air drag),
     `analysis.ts` (statistics and least squares), `state.ts` (saved project shape), `series.ts` (journal → g),
     `engine.ts` (time loop + stopwatch), `scene.ts` (three.js scene: camera, table, swinging ball), `equipment.ts` (3D models

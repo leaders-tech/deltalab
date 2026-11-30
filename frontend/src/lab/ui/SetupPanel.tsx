@@ -15,6 +15,7 @@ type Props = {
   setup: Setup;
   onChange: (setup: Setup) => void;
   onNext: () => void;
+  spatial?: boolean;
 };
 
 type ItemInfo = { id: SetupItemId; name: string; text: string; icon: React.ReactNode };
@@ -33,7 +34,7 @@ function installed(setup: Setup, id: SetupItemId): boolean {
   return id === "bob" ? setup.bob !== null : setup[id];
 }
 
-export function SetupPanel({ setup, onChange, onNext }: Props) {
+export function SetupPanel({ setup, onChange, onNext, spatial = false }: Props) {
   const [hint, setHint] = useState<{ id: SetupItemId; text: string } | null>(null);
   const problems = setupProblems(setup);
   const instruments = missingInstruments(setup);
@@ -44,7 +45,7 @@ export function SetupPanel({ setup, onChange, onNext }: Props) {
   const add = (id: SetupItemId, bobId?: BobId) => {
     const result = placeItem(setup, id, { bob: bobId });
     if ("error" in result) {
-      setHint({ id, text: result.error });
+      setHint({ id, text: spatial && id === "tape" && result.error === t("setup.needClampForTape") ? t("spatial.rulerNeedClamp") : result.error });
       return;
     }
     setHint(null);
@@ -62,7 +63,8 @@ export function SetupPanel({ setup, onChange, onNext }: Props) {
         <h2>{t("setup.title")}</h2>
         <p className="lead">{t("setup.lead")}</p>
         <div className="panel-body equip">
-          {ITEMS.map((item) => {
+          {ITEMS.map((original) => {
+            const item = spatial && original.id === "tape" ? { ...original, name: t("spatial.ruler"), text: t("spatial.rulerText") } : original;
             const on = installed(setup, item.id);
             return (
               <div key={item.id} className={on ? "equip-item on" : "equip-item"}>
@@ -114,7 +116,7 @@ export function SetupPanel({ setup, onChange, onNext }: Props) {
                   <label className="slider-row">
                     <span className="labels">
                       <span>{t("setup.stringLength")}</span>
-                      <span className="value">{t("setup.measureWithTape")}</span>
+                      <span className="value">{t(spatial ? "spatial.measureWithRuler" : "setup.measureWithTape")}</span>
                     </span>
                     <input
                       type="range"
@@ -123,7 +125,7 @@ export function SetupPanel({ setup, onChange, onNext }: Props) {
                       step={0.005}
                       value={Math.min(setup.stringLength, maxString)}
                       onChange={(event) => onChange({ ...setup, stringLength: Number(event.target.value) })}
-                      aria-valuetext={t("setup.stringValueText")}
+                      aria-valuetext={t(spatial ? "spatial.rulerValue" : "setup.stringValueText")}
                     />
                     <span className="ends">
                       <span>{t("setup.shorter")}</span>
@@ -176,11 +178,19 @@ export function SetupPanel({ setup, onChange, onNext }: Props) {
           ) : (
             <p className="alert ok">{t("setup.ready")}</p>
           )}
-          {ready && instruments.length > 0 ? <p className="hint warn">{t("setup.stillNeed", { list: instruments.join("; ") })}</p> : null}
+          {ready && instruments.length > 0 ? (
+            <p className="hint warn">
+              {t("setup.stillNeed", {
+                list: instruments.map((item) => (spatial && item === t("setup.missingTape") ? t("spatial.rulerMissing") : item)).join("; "),
+              })}
+            </p>
+          ) : null}
           {ready && !setup.protractor ? <p className="hint">{t("setup.noProtractor")}</p> : null}
-          <button type="button" className="btn lg block" disabled={!ready} onClick={onNext}>
-            {t("setup.toMeasure")}
-          </button>
+          {!spatial ? (
+            <button type="button" className="btn lg block" disabled={!ready} onClick={onNext}>
+              {t("setup.toMeasure")}
+            </button>
+          ) : null}
         </div>
       </section>
     </aside>

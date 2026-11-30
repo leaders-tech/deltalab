@@ -1,7 +1,7 @@
 /*
 This file builds the language menu of the top bars: a button with the round flag and the short code (RU, EN, KK)
 that opens a small list of languages with their flags and full names. It works with the mouse and the keyboard
-(arrows, Home/End, Escape). The landing page uses createLangSelect(); the React app wraps it in LangSelect.tsx.
+(arrows, Home/End, Escape). The landing page uses createLangSelect(); the React app wraps it in LanguagePicker.tsx.
 Edit this file when the language menu changes. Do not copy this file.
 */
 

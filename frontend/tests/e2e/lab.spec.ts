@@ -17,6 +17,19 @@ async function signUp(page: Page) {
   return username;
 }
 
+async function createLegacy(page: Page, title: string) {
+  const id = await page.evaluate(async (name) => {
+    const response = await fetch("/api/projects/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ template: "pendulum", title: name }),
+    });
+    if (!response.ok) throw new Error("Could not create legacy fixture");
+    return (await response.json()).data.project.id as number;
+  }, title);
+  await page.goto(`/projects/${id}`);
+}
+
 test("landing page links to sign-up", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Лаборатория физики в браузере." })).toBeVisible();
@@ -28,9 +41,7 @@ test("student signs up, builds a pendulum, measures, and the project is saved", 
   await signUp(page);
   await expect(page.getByText("Пока нет ни одного проекта")).toBeVisible();
 
-  await page.getByRole("button", { name: "Создать новый проект" }).first().click();
-  await page.getByLabel("Название проекта").fill("Маятник e2e");
-  await page.getByRole("button", { name: "Создать", exact: true }).click();
+  await createLegacy(page, "Маятник e2e");
   await expect(page).toHaveURL(/\/projects\/\d+$/);
 
   // The order matters: the string needs the clamp first.
@@ -98,9 +109,7 @@ test("student assembles the pendulum by dragging equipment in 3D", async ({ page
   // Many drags in a software-rendered 3D window: slow on computers without a graphics card.
   test.setTimeout(180_000);
   await signUp(page);
-  await page.getByRole("button", { name: "Создать новый проект" }).first().click();
-  await page.getByLabel("Название проекта").fill("Маятник мышью");
-  await page.getByRole("button", { name: "Создать", exact: true }).click();
+  await createLegacy(page, "Маятник мышью");
   await expect(page).toHaveURL(/\/projects\/\d+$/);
   const canvas = page.locator(".stage3d canvas");
   // Only the dev server exposes the 3D positions that this test needs (the Docker e2e run uses a production build).
@@ -163,4 +172,101 @@ test("refresh cookie restores the session, logout ends it", async ({ page, conte
   await page.getByRole("button", { name: "Выйти" }).click();
   await page.goto("/projects");
   await expect(page.getByRole("heading", { name: "Вход" })).toBeVisible();
+});
+
+test("legacy project can be copied explicitly and new projects use v2", async ({ page }) => {
+  await signUp(page);
+  const source = await page.evaluate(async () => {
+    const post = async (path: string, data: object) => {
+      const response = await fetch(`/api/projects/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+      if (!response.ok) throw new Error(`Fixture ${path} failed`);
+      return (await response.json()).data;
+    };
+    const { project } = await post("create", { template: "pendulum", title: "Старый опыт" });
+    await post("save", { id: project.id, state: { v: 1, measurements: [], note: "original" } });
+    return (await post("get", { id: project.id })).project;
+  });
+  const saves: number[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/projects/save")) {
+      const data = request.postDataJSON() as { id: number };
+      saves.push(data.id);
+    }
+  });
+  const readOriginal = async () =>
+    page.evaluate(async (id) => {
+      const response = await fetch("/api/projects/get", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+      return (await response.json()).data.project;
+    }, source.id);
+  await page.goto(`/projects/${source.id}`);
+  await expect(page.locator(".labbar")).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(1000); // Beyond the autosave debounce.
+  expect(saves).not.toContain(source.id);
+  expect(await readOriginal()).toEqual(source);
+  await page.reload();
+  await expect(page.locator(".labbar")).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(1000);
+  expect(saves).not.toContain(source.id);
+  expect(await readOriginal()).toEqual(source);
+  await page.goto("/projects");
+  const card = page.locator("article.project-card", { hasText: "Старый опыт" });
+  const copyResponse = page.waitForResponse((response) => response.url().endsWith("/api/projects/copy"));
+  await card.getByRole("button", { name: "Создать копию в новом дизайне" }).click();
+  const copied = (await (await copyResponse).json()).data.project;
+  expect(copied.id).not.toBe(source.id);
+  expect(copied.template).toBe("pendulum-v2");
+  expect(copied.state).toEqual(source.state);
+  await expect(page).toHaveURL(new RegExp(`/projects/${copied.id}$`));
+  await page.getByRole("button", { name: /Начать эксперимент/ }).click();
+  await page.getByRole("button", { name: /Таблица/ }).click();
+  await page.getByRole("button", { name: "Добавить строку" }).click();
+  await expect.poll(() => saves.includes(copied.id)).toBe(true);
+  expect(saves).not.toContain(source.id);
+  expect(await readOriginal()).toEqual(source);
+
+  await page.goto("/projects");
+  await page.getByRole("button", { name: "Новый проект" }).click();
+  const createResponse = page.waitForResponse((response) => response.url().endsWith("/api/projects/create"));
+  await page.getByRole("button", { name: "Создать", exact: true }).click();
+  const fresh = (await (await createResponse).json()).data.project;
+  expect(fresh.template).toBe("pendulum-v2");
+  expect(fresh.state).toEqual({ v: 2 });
+  await expect(page).toHaveURL(new RegExp(`/projects/${fresh.id}$`));
+});
+
+test("v2 manual work survives reload", async ({ page }) => {
+  await signUp(page);
+  await page.getByRole("button", { name: "Новый проект" }).click();
+  await page.getByRole("button", { name: "Создать", exact: true }).click();
+  await page.getByRole("button", { name: /Начать эксперимент/ }).click();
+  await page.getByRole("button", { name: /Таблица/ }).click();
+  await expect(page.getByRole("table").locator("tbody tr")).toHaveCount(0);
+  await page.getByRole("button", { name: "Добавить столбец" }).click();
+  await page.getByRole("button", { name: "Добавить строку" }).click();
+  await page.getByLabel("Длина 1").fill("0,25");
+  await page.getByRole("button", { name: /График/ }).click();
+  await expect(page.locator(".v2-chart circle")).toHaveCount(0);
+  await page.getByLabel("Добавить точку X").fill("0,25");
+  await page.getByLabel("Добавить точку Y").fill("1,006");
+  await page.getByRole("button", { name: "Добавить точку" }).click();
+  await page.getByLabel("Первая опора X").fill("0");
+  await page.getByLabel("Первая опора Y").fill("0");
+  await page.getByLabel("Вторая опора X").fill("1");
+  await page.getByLabel("Вторая опора Y").fill("4");
+  await page.getByRole("button", { name: /Вывод/ }).click();
+  const example = page.getByRole("button", { name: "Открыть пример решения" });
+  await expect(example).toBeDisabled();
+  await page.getByLabel("Результат", { exact: true }).fill("9,8");
+  await page.getByLabel("Что повлияло на точность?").fill("Время реакции");
+  await expect(example).toBeEnabled();
+  await example.click();
+  await expect(page.getByText("Пример использует отдельные данные, не ваши измерения.")).toBeVisible();
+  await expect(page.getByText("Сохранено", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Результат", { exact: true })).toHaveValue("9,8");
+  await page.getByRole("button", { name: /Таблица/ }).click();
+  await expect(page.getByLabel("Длина 1")).toHaveValue("0,25");
+  await page.getByRole("button", { name: /График/ }).click();
+  await expect(page.getByLabel("Точка 1 X")).toHaveValue("0,25");
+  await expect(page.getByLabel("Вторая опора Y")).toHaveValue("4");
 });

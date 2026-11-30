@@ -1,0 +1,61 @@
+/* Tests blank v2 work and faithful legacy import. Edit when the saved shape changes; copy for a new workspace. */
+import { describe, expect, it } from "vitest";
+import { importWorkspace, legacyGraph } from "./workspace";
+
+describe("spatial workspace", () => {
+  it("starts new projects with an empty table and graph", () => {
+    const s = importWorkspace({ v: 2 });
+    expect(s.columns).toEqual([]);
+    expect(s.rows).toEqual([]);
+    expect(s.graph.points).toEqual([]);
+  });
+  it("preserves repeated measurements and full precision on import", () => {
+    const measurements = [
+      { id: "a", L_cm: 25.123456, N: 10, t: 10.123456, angle: 2, bob: "steel30", at: "" },
+      { id: "b", L_cm: 25.123456, N: 10, t: 10.345678, angle: null, bob: "steel30", at: "" },
+    ];
+    const s = importWorkspace({ v: 1, measurements, graph: { kind: "T", bob: "all" }, conclusion: "My conclusion" });
+    expect(s.rows).toHaveLength(2);
+    expect(s.measurements).toEqual(measurements);
+    expect(s.graph.points[0].x).toBe(String(25.123456 / 100));
+    expect(s.conclusion.text).toBe("My conclusion");
+    expect(legacyGraph(s, "T2", "all").points[0].y).toBe(String((10.123456 / 10) ** 2));
+  });
+});
+
+it("retains manual points and exact fit when the imported graph is switched", () => {
+  const measurements = [25, 50, 75].map((L_cm, i) => ({
+    id: String(i),
+    L_cm,
+    N: 10,
+    t: 10 * Math.sqrt(2 * (L_cm / 100) + 0.5),
+    angle: null,
+    bob: "steel30",
+    at: "",
+  }));
+  const state = importWorkspace({ v: 1, measurements, graph: { kind: "T", bob: "all", throughOrigin: false } });
+  expect(state.graph.y).toBe("period");
+  expect(state.graph.legacyFit?.k).toBeCloseTo(2);
+  expect(state.graph.legacyFit?.b).toBeCloseTo(0.5);
+  state.graph.points.push({ x: "0.3", y: "1.2" });
+  const changed = legacyGraph(state, "T2", "wood30");
+  expect(changed.y).toBe("period2");
+  expect(changed.points.at(-1)).toEqual({ x: "0.3", y: "1.2" });
+  expect(legacyGraph({ ...state, graph: changed }, "T", "all").points.at(-1)).toEqual({ x: "0.3", y: "1.2" });
+});
+
+it("keeps a full imported project below the backend size limit", () => {
+  const measurements = Array.from({ length: 500 }, (_, i) => ({
+    id: String(i).padStart(40, "a"),
+    L_cm: 25.123456789,
+    N: 100,
+    t: 123.123456789,
+    angle: 2,
+    bob: "steel30",
+    at: "2026-11-30T12:00:00.000Z",
+  }));
+  const state = importWorkspace({ v: 1, measurements, setup: { stand: true }, conclusion: "я".repeat(20000) });
+  expect(new TextEncoder().encode(JSON.stringify(state)).length).toBeLessThan(256 * 1024);
+  expect((state.stage as { setup: { stand: boolean } }).setup.stand).toBe(true);
+  expect(state.measurements).toEqual(measurements);
+});

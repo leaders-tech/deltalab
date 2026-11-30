@@ -7,7 +7,7 @@
 - With every application feature request, update this file and the root `AGENTS.md` to identify remaining template parts and actual user application parts. Update `backend/db/AGENTS.md` too when database ownership changes.
 - User application: sign-up (`/api/auth/register`), the password change of the settings page
   (`/api/auth/change-password`, logs out the user's other browsers), and the in-memory login/sign-up rate limit
-  (`backend/auth/rate_limit.py`), lab projects (`backend/projects/routes.py`, `backend/db/projects.py`), the admin
+  (`backend/auth/rate_limit.py`), lab projects with legacy and v2 templates and explicit copying (`backend/projects/routes.py`, `backend/db/projects.py`), the admin
   user list with project counts and roles (the main admins `admin` and `dnxsqw` give and take admin rights; `require_admin` and
   `require_owner` in `backend/auth/access.py` are async and read the role from the DB), problem reports with attached files (`backend/reports/`, `backend/db/reports.py`;
   create is a multipart POST, files are served by an admin-only GET, the admin downloads the shown reports with

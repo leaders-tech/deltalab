@@ -60,6 +60,24 @@ async def create_project(db: aiosqlite.Connection, user_id: int, title: str, tem
     return row_to_project(row)
 
 
+async def copy_project(db: aiosqlite.Connection, user_id: int, project_id: int, title: str, limit: int) -> dict[str, Any] | None:
+    """Copy the latest saved state in one statement, without updating the source."""
+    now = utc_now_text()
+    cursor = await db.execute(
+        f"""
+        INSERT INTO projects (user_id, title, template, state, created_at, updated_at)
+        SELECT user_id, ?, 'pendulum-v2', state, ?, ? FROM projects
+        WHERE id = ? AND user_id = ?
+          AND (SELECT COUNT(*) FROM projects WHERE user_id = ?) < ?
+        RETURNING {FULL_COLUMNS}
+        """,
+        (title, now, now, project_id, user_id, user_id, limit),
+    )
+    row = await cursor.fetchone()
+    await db.commit()
+    return row_to_project(row) if row else None
+
+
 async def get_project(db: aiosqlite.Connection, user_id: int, project_id: int) -> dict[str, Any] | None:
     cursor = await db.execute(
         f"""

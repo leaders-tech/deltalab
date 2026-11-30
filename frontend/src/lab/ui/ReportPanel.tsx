@@ -8,7 +8,7 @@ import { withError } from "../analysis";
 import { buildReport, safeFileName, summaryLines } from "../report";
 import { computeG } from "../series";
 import type { LabState } from "../state";
-import { Tex, TexText } from "../../shared/Tex";
+import { Tex, TexText } from "../../shared/TexView";
 import { numTex } from "../../shared/tex";
 import { t } from "../../shared/i18n";
 

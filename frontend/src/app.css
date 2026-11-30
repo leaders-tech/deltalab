@@ -2047,7 +2047,7 @@ dl.kv dd {
   justify-self: start;
 }
 
-/* ---------- formulas (src/shared/Tex.tsx) ---------- */
+/* ---------- formulas (src/shared/TexView.tsx) ---------- */
 .katex {
   font-size: 1.05em;
 }
@@ -2068,3 +2068,6 @@ dl.kv dd {
 .lang-choices .btn {
   padding-left: 6px;
 }
+
+/* Keep the copy action above the stretched project link. */
+.project-copy { position: relative; z-index: 2; margin-top: 12px; }
