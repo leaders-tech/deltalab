@@ -41,7 +41,7 @@ export function readOff(value: number, cell: number): string {
 }
 
 /** A cell value as a tick label: 0,25 not 0.25000000001. */
-function tick(value: number): string {
+export function tick(value: number): string {
   return String(Number(value.toPrecision(6))).replace(".", DECIMAL);
 }
 const finite = (p: XY) => Number.isFinite(parseNumber(p.x)) && Number.isFinite(parseNumber(p.y));

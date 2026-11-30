@@ -15,6 +15,7 @@
 .mechanics-lab { font-family: inherit; }
 .mechanics-header { box-shadow: 0 1px 8px #18302e12; }
 .mechanics-header a { color: #41655d; text-decoration: none; font-weight: 700; }
+.mechanics-header .logo { color: inherit; display: flex; }
 .mechanics-panel,.mechanics-controls { box-shadow: 0 8px 28px #1733290c; border: 1px solid #e2ebe7; }
 .mechanics-panel h1 { margin: 0 0 10px; font-size: 1.45rem; line-height: 1.2; }
 .mechanics-panel h2,.mechanics-controls h2 { margin: 20px 0 10px; font-size: 1.1rem; }

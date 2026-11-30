@@ -167,8 +167,6 @@ export const en: Messages = {
   "mechanics.delete": "Delete",
   "mechanics.addRow": "Add row",
   "mechanics.graph": "Graph",
-  "mechanics.maxX": "Maximum X",
-  "mechanics.maxY": "Maximum Y",
   "mechanics.addPoint": "Add point",
   "mechanics.result": "Result",
   "mechanics.value": "Value",

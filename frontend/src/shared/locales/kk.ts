@@ -168,8 +168,6 @@ export const kk: Messages = {
   "mechanics.delete": "Жою",
   "mechanics.addRow": "Жол қосу",
   "mechanics.graph": "График",
-  "mechanics.maxX": "X максимумы",
-  "mechanics.maxY": "Y максимумы",
   "mechanics.addPoint": "Нүкте қосу",
   "mechanics.result": "Нәтиже",
   "mechanics.value": "Мәні",

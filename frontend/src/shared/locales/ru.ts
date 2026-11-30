@@ -168,8 +168,6 @@ export const ru = {
   "mechanics.delete": "Удалить",
   "mechanics.addRow": "Добавить строку",
   "mechanics.graph": "График",
-  "mechanics.maxX": "Максимум X",
-  "mechanics.maxY": "Максимум Y",
   "mechanics.addPoint": "Добавить точку",
   "mechanics.result": "Результат",
   "mechanics.value": "Значение",
