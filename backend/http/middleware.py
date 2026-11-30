@@ -11,7 +11,8 @@ from time import perf_counter
 
 from aiohttp import web
 
-from backend.app_keys import CURRENT_USER, SETTINGS
+from backend.app_keys import CURRENT_USER, REQUEST_DB, SETTINGS
+from backend.db.connection import open_request_db
 from backend.http.json_api import AppError, fail
 from backend.i18n import request_lang, translate
 
@@ -88,3 +89,14 @@ def require_allowed_origin(request: web.Request) -> None:
         return
     if origin.rstrip("/") not in settings.allowed_origins:
         raise AppError(403, "forbidden_origin", "Запрос с чужого сайта отклонён.")
+
+
+@web.middleware
+async def database_middleware(request: web.Request, handler):
+    """Keep concurrent requests from committing or rolling back each other's transactions."""
+    db = await open_request_db(request.app[SETTINGS].db_path)
+    request[REQUEST_DB] = db
+    try:
+        return await handler(request)
+    finally:
+        await db.close()

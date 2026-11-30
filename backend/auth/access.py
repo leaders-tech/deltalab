@@ -12,7 +12,7 @@ from typing import Any
 
 from aiohttp import web
 
-from backend.app_keys import CURRENT_USER, DB, SETTINGS
+from backend.app_keys import CURRENT_USER, REQUEST_DB, SETTINGS
 from backend.auth.tokens import read_access_token
 from backend.db.users import get_user_by_id, row_to_user
 from backend.http.json_api import AppError
@@ -41,7 +41,7 @@ def require_user(request: web.Request) -> dict[str, Any]:
 async def require_admin(request: web.Request) -> dict[str, Any]:
     """An admin or the main admin. Returns the fresh user from the database (with is_owner)."""
     user = require_user(request)
-    fresh = row_to_user(await get_user_by_id(request.app[DB], user["id"]))
+    fresh = row_to_user(await get_user_by_id(request[REQUEST_DB], user["id"]))
     if fresh is None or not fresh["is_admin"]:
         raise AppError(403, "not_allowed", "Нужны права администратора.")
     return fresh

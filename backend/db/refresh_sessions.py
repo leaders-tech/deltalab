@@ -41,17 +41,18 @@ async def get_session(db: aiosqlite.Connection, session_id: str) -> aiosqlite.Ro
     return await cursor.fetchone()
 
 
-async def rotate_session(db: aiosqlite.Connection, session_id: str, token_hash: str, expires_at: str) -> None:
+async def rotate_session(db: aiosqlite.Connection, session_id: str, old_hash: str, token_hash: str, expires_at: str) -> bool:
     now = utc_now_text()
-    await db.execute(
+    cursor = await db.execute(
         """
         UPDATE refresh_sessions
         SET token_hash = ?, updated_at = ?, expires_at = ?, last_used_at = ?
-        WHERE id = ?
+        WHERE id = ? AND token_hash = ? AND expires_at > ?
         """,
-        (token_hash, now, expires_at, now, session_id),
+        (token_hash, now, expires_at, now, session_id, old_hash, now),
     )
     await db.commit()
+    return cursor.rowcount == 1
 
 
 async def delete_session(db: aiosqlite.Connection, session_id: str) -> None:

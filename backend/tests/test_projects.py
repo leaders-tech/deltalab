@@ -184,3 +184,15 @@ async def test_copy_title_is_localized(logged_in, auth_headers) -> None:
     logged_in.session.cookie_jar.update_cookies({"deltalab_lang": "en"})
     response = await logged_in.post("/api/projects/copy", json={"id": payload["data"]["project"]["id"]}, headers=auth_headers)
     assert (await response.json())["data"]["project"]["title"] == "Lab (Copy)"
+
+
+@pytest.mark.asyncio
+async def test_parallel_creates_respect_project_limit(logged_in, auth_headers, monkeypatch) -> None:
+    import asyncio
+
+    monkeypatch.setattr("backend.projects.routes.MAX_PROJECTS_PER_USER", 3)
+    results = await asyncio.gather(*(create(logged_in, auth_headers, title=f"Project {i}") for i in range(8)))
+    assert sum(response.status == 200 for response, _ in results) == 3
+    assert sum(response.status == 400 for response, _ in results) == 5
+    listed = await (await logged_in.post("/api/projects/list", json={})).json()
+    assert len(listed["data"]["projects"]) == 3

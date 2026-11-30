@@ -105,3 +105,15 @@ async def test_login_sets_session_marker_and_failed_refresh_clears_it(client, au
     assert broken.status == 401
     cleared = broken.cookies.get("deltalab_session")
     assert cleared is not None and cleared.value == ""
+
+
+@pytest.mark.asyncio
+async def test_concurrent_registration_and_session_writes_use_isolated_connections(client, auth_headers) -> None:
+    """Different requests must not commit another request's unfinished RETURNING statement."""
+    import asyncio
+
+    # Concurrent sign-ups each create both a user and a refresh session.
+    responses = await asyncio.gather(*(register(client, f"parallel{i}", "pendulum-2026", auth_headers) for i in range(12)))
+    assert [response.status for response in responses] == [200] * 12
+    usernames = {(await response.json())["data"]["user"]["username"] for response in responses}
+    assert usernames == {f"parallel{i}" for i in range(12)}

@@ -13,7 +13,7 @@ from typing import Any
 
 from aiohttp import web
 
-from backend.app_keys import AUTH_LIMITER, DB, SETTINGS
+from backend.app_keys import AUTH_LIMITER, REQUEST_DB, SETTINGS
 from backend.auth.access import require_user
 from backend.auth.passwords import hash_password, verify_password
 from backend.auth.rate_limit import check_rate_limit
@@ -91,7 +91,7 @@ def check_new_password(username: str, password: str) -> None:
 
 async def _start_session(request: web.Request, user_row: Any) -> web.Response:
     """Create a refresh session for this user and return a response with both login cookies."""
-    db = request.app[DB]
+    db = request[REQUEST_DB]
     settings = request.app[SETTINGS]
     old_cookie = _parse_refresh_cookie(request.cookies.get(settings.refresh_cookie_name))
     if old_cookie is not None:
@@ -118,7 +118,7 @@ async def login(request: web.Request) -> web.Response:
     if not username or not password:
         raise AppError(400, "bad_request", "Введите логин и пароль.")
 
-    user_row = await get_user_by_username(request.app[DB], username)
+    user_row = await get_user_by_username(request[REQUEST_DB], username)
     if user_row is None or not verify_password(user_row["password_hash"], password):
         raise AppError(401, "invalid_credentials", "Неверный логин или пароль.")
     return await _start_session(request, user_row)
@@ -136,7 +136,7 @@ async def register(request: web.Request) -> web.Response:
         raise AppError(409, "username_taken", "Этот логин уже занят.")
     check_new_password(username, password)
 
-    user_row = await create_user(request.app[DB], username, hash_password(password))
+    user_row = await create_user(request[REQUEST_DB], username, hash_password(password))
     if user_row is None:
         raise AppError(409, "username_taken", "Этот логин уже занят.")
     return await _start_session(request, user_row)
@@ -157,7 +157,7 @@ async def refresh(request: web.Request) -> web.Response:
         return _logged_out(request, "Нужно войти.")
 
     session_id, raw_token = parsed_cookie
-    db = request.app[DB]
+    db = request[REQUEST_DB]
     session = await get_session(db, session_id)
     if session is None:
         return _logged_out(request, "Сессия недействительна. Войдите снова.")
@@ -176,7 +176,9 @@ async def refresh(request: web.Request) -> web.Response:
 
     _, new_raw_token = create_refresh_token_pair()
     expires_at = (datetime.now(tz=UTC) + timedelta(seconds=settings.refresh_ttl_seconds)).isoformat(timespec="seconds")
-    await rotate_session(db, session_id, hash_refresh_token(settings, new_raw_token), expires_at)
+    if not await rotate_session(db, session_id, session["token_hash"], hash_refresh_token(settings, new_raw_token), expires_at):
+        # Another request already rotated this token; never overwrite its newer browser cookies.
+        return fail(401, "not_authenticated", translate("Сессия недействительна. Войдите снова.", request_lang(request)))
 
     user = row_to_user(user_row)
     response = ok({"user": user})
@@ -189,7 +191,7 @@ async def logout(request: web.Request) -> web.Response:
     settings = request.app[SETTINGS]
     parsed_cookie = _parse_refresh_cookie(request.cookies.get(settings.refresh_cookie_name))
     if parsed_cookie is not None:
-        await delete_session(request.app[DB], parsed_cookie[0])
+        await delete_session(request[REQUEST_DB], parsed_cookie[0])
     response = ok({"logged_out": True})
     clear_auth_cookies(response, settings)
     return response
@@ -197,7 +199,7 @@ async def logout(request: web.Request) -> web.Response:
 
 async def me(request: web.Request) -> web.Response:
     user = require_user(request)
-    db = request.app[DB]
+    db = request[REQUEST_DB]
     user_row = await get_user_by_id(db, user["id"])
     if user_row is None:
         raise AppError(401, "not_authenticated", "Пользователь не найден.")
@@ -212,7 +214,7 @@ async def change_password(request: web.Request) -> web.Response:
     payload = await read_json(request)
     current = str(payload.get("current_password", ""))
     new = str(payload.get("new_password", ""))
-    db = request.app[DB]
+    db = request[REQUEST_DB]
     user_row = await get_user_by_id(db, user["id"])
     if user_row is None:
         raise AppError(401, "not_authenticated", "Пользователь не найден.")

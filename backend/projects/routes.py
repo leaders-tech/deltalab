@@ -11,15 +11,15 @@ from typing import Any
 
 from aiohttp import web
 
-from backend.app_keys import DB
+from backend.app_keys import REQUEST_DB
 from backend.auth.access import require_user
-from backend.db.projects import copy_project, count_projects, create_project, delete_project, get_project, list_projects, rename_project, save_project_state
+from backend.db.projects import copy_project, create_project, delete_project, get_project, list_projects, rename_project, save_project_state
 from backend.http.json_api import AppError, ok, read_json
 from backend.http.middleware import require_allowed_origin
 from backend.i18n import request_lang, translate
 
-# Lab templates a project can start from. Only the pendulum exists for now.
-TEMPLATES = {"pendulum": "Математический маятник", "pendulum-v2": "Математический маятник"}
+# Lab templates a project can start from.
+TEMPLATES = {"pendulum": "Математический маятник", "pendulum-v2": "Математический маятник", "mechanics": "Свободная механика"}
 MAX_TITLE_LENGTH = 80
 MAX_STATE_BYTES = 256 * 1024
 MAX_PROJECTS_PER_USER = 200
@@ -63,7 +63,7 @@ def project_for_client(project: dict[str, Any]) -> dict[str, Any]:
 
 async def projects_list(request: web.Request) -> web.Response:
     user = require_user(request)
-    projects = await list_projects(request.app[DB], user["id"])
+    projects = await list_projects(request[REQUEST_DB], user["id"])
     return ok({"projects": [project_for_client(project) for project in projects]})
 
 
@@ -75,10 +75,10 @@ async def projects_create(request: web.Request) -> web.Response:
     if template not in TEMPLATES:
         raise AppError(400, "bad_request", "Такого шаблона нет.")
     title = read_title(payload, translate(TEMPLATES[template], request_lang(request)))
-    db = request.app[DB]
-    if await count_projects(db, user["id"]) >= MAX_PROJECTS_PER_USER:
+    db = request[REQUEST_DB]
+    project = await create_project(db, user["id"], title, template, '{"v":2}' if template == "pendulum-v2" else "{}", MAX_PROJECTS_PER_USER)
+    if project is None:
         raise AppError(400, "too_many", "Можно создать не больше {n} проектов.", n=MAX_PROJECTS_PER_USER)
-    project = await create_project(db, user["id"], title, template, '{"v":2}' if template == "pendulum-v2" else "{}")
     return ok({"project": project_for_client(project)})
 
 
@@ -86,7 +86,7 @@ async def projects_copy(request: web.Request) -> web.Response:
     require_allowed_origin(request)
     user = require_user(request)
     payload = await read_json(request)
-    db = request.app[DB]
+    db = request[REQUEST_DB]
     source = await get_project(db, user["id"], read_project_id(payload))
     if source is None:
         raise AppError(404, "not_found", "Проект не найден.")
@@ -103,7 +103,7 @@ async def projects_copy(request: web.Request) -> web.Response:
 async def projects_get(request: web.Request) -> web.Response:
     user = require_user(request)
     payload = await read_json(request)
-    project = await get_project(request.app[DB], user["id"], read_project_id(payload))
+    project = await get_project(request[REQUEST_DB], user["id"], read_project_id(payload))
     if project is None:
         raise AppError(404, "not_found", "Проект не найден.")
     return ok({"project": project_for_client(project)})
@@ -114,7 +114,7 @@ async def projects_save(request: web.Request) -> web.Response:
     user = require_user(request)
     payload = await read_json(request)
     project_id = read_project_id(payload)
-    updated_at = await save_project_state(request.app[DB], user["id"], project_id, dump_state(payload.get("state")))
+    updated_at = await save_project_state(request[REQUEST_DB], user["id"], project_id, dump_state(payload.get("state")))
     if updated_at is None:
         raise AppError(404, "not_found", "Проект не найден.")
     return ok({"id": project_id, "updated_at": updated_at})
@@ -126,7 +126,7 @@ async def projects_rename(request: web.Request) -> web.Response:
     payload = await read_json(request)
     project_id = read_project_id(payload)
     title = read_title(payload)
-    updated_at = await rename_project(request.app[DB], user["id"], project_id, title)
+    updated_at = await rename_project(request[REQUEST_DB], user["id"], project_id, title)
     if updated_at is None:
         raise AppError(404, "not_found", "Проект не найден.")
     return ok({"id": project_id, "title": title, "updated_at": updated_at})
@@ -137,7 +137,7 @@ async def projects_delete(request: web.Request) -> web.Response:
     user = require_user(request)
     payload = await read_json(request)
     project_id = read_project_id(payload)
-    if not await delete_project(request.app[DB], user["id"], project_id):
+    if not await delete_project(request[REQUEST_DB], user["id"], project_id):
         raise AppError(404, "not_found", "Проект не найден.")
     return ok({"deleted": True, "id": project_id})
 

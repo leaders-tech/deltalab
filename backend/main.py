@@ -17,7 +17,7 @@ from backend.config import Settings, load_settings, validate_settings
 from backend.db.connection import open_db
 from backend.db.migrations import run_migrations
 from backend.db.seed import ensure_admin, seed_dev_data
-from backend.http.middleware import cors_middleware, error_middleware, request_logging_middleware
+from backend.http.middleware import cors_middleware, database_middleware, error_middleware, request_logging_middleware
 from backend.http.routes import setup_api_routes
 from backend.logging_config import configure_logging
 from backend.projects.routes import setup_project_routes
@@ -59,7 +59,7 @@ def create_app(settings: Settings | None = None) -> web.Application:
     resolved_settings = settings or load_settings()
     validate_settings(resolved_settings)
     configure_logging(resolved_settings)
-    app = web.Application(middlewares=[request_logging_middleware, error_middleware, cors_middleware])
+    app = web.Application(middlewares=[request_logging_middleware, error_middleware, cors_middleware, database_middleware])
     app[SETTINGS] = resolved_settings
     # 20 login or sign-up attempts per visitor every 10 minutes.
     app[AUTH_LIMITER] = RateLimiter(limit=20, window_seconds=10 * 60)

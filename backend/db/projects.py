@@ -44,20 +44,20 @@ async def count_projects(db: aiosqlite.Connection, user_id: int) -> int:
     return int(row[0]) if row else 0
 
 
-async def create_project(db: aiosqlite.Connection, user_id: int, title: str, template: str, state: str) -> dict[str, Any]:
+async def create_project(db: aiosqlite.Connection, user_id: int, title: str, template: str, state: str, limit: int) -> dict[str, Any] | None:
     now = utc_now_text()
     cursor = await db.execute(
         f"""
         INSERT INTO projects (user_id, title, template, state, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?)
+        SELECT ?, ?, ?, ?, ?, ?
+        WHERE (SELECT COUNT(*) FROM projects WHERE user_id = ?) < ?
         RETURNING {FULL_COLUMNS}
         """,
-        (user_id, title, template, state, now, now),
+        (user_id, title, template, state, now, now, user_id, limit),
     )
     row = await cursor.fetchone()
     await db.commit()
-    assert row is not None
-    return row_to_project(row)
+    return row_to_project(row) if row else None
 
 
 async def copy_project(db: aiosqlite.Connection, user_id: int, project_id: int, title: str, limit: int) -> dict[str, Any] | None:

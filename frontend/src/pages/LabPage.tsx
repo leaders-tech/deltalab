@@ -22,6 +22,7 @@ import { ReportPanel } from "../lab/ui/ReportPanel";
 import { QuickPanel } from "../app/QuickPanel";
 import { t } from "../shared/i18n";
 
+const MechanicsLab = lazy(() => import("../lab/mechanics/MechanicsLab").then((module) => ({ default: module.MechanicsLab })));
 const SpatialLabPage = lazy(() => import("./SpatialLabPage").then((module) => ({ default: module.SpatialLabPage })));
 
 type SaveStatus = "saved" | "saving" | "error";
@@ -166,7 +167,7 @@ function LabProject() {
       .then((data) => {
         if (cancelled) return;
         setProject(data.project);
-        if (data.project.template !== "pendulum-v2") setState(normalizeState(data.project.state));
+        if (data.project.template !== "pendulum-v2" && data.project.template !== "mechanics") setState(normalizeState(data.project.state));
       })
       .catch((loadError) => {
         if (!cancelled) setError(loadError instanceof ApiError && loadError.status === 404 ? t("lab.notFoundOther") : loadError.message);
@@ -201,6 +202,10 @@ function LabProject() {
         </div>
       </div>
     );
+  }
+
+  if (project?.template === "mechanics") {
+    return <Suspense fallback={<p className="center-note">{t("lab.opening")}</p>}><MechanicsLab project={project} /></Suspense>;
   }
 
   if (project?.template === "pendulum-v2") {
