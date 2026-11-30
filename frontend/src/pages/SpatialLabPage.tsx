@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { renderToStaticMarkup } from "react-dom/server";
 import { postJson, apiUrl } from "../shared/api";
-import { t, type Key } from "../shared/i18n";
+import { DECIMAL, t, type Key } from "../shared/i18n";
 import { Tex, TexText } from "../shared/TexView";
 import type { Project } from "../shared/types";
 import { SpatialStage } from "../lab/spatial/SpatialStage";
@@ -19,6 +19,9 @@ const fieldLabel = (field: Field) => t(`v2.${field}` as Key);
 const tabs = ["assignment", "equipment", "measurements", "table", "graph", "conclusion"] as const;
 type Tab = (typeof tabs)[number];
 const number = (s: string) => Number(s.replace(",", "."));
+// Numbers of the example solution: a decimal comma in Russian and Kazakh, so the list is split with semicolons there.
+const exampleNumber = (s: string) => s.replace(".", DECIMAL === "," ? "{,}" : ".");
+const exampleList = (items: string[]) => items.map(exampleNumber).join(DECIMAL === "," ? ";\\ " : ",\\ ");
 function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
@@ -211,7 +214,7 @@ export function SpatialLabPage({ project }: { project: Project }) {
                 <div ref={setPanelTarget} />
                 <h2>{t("v2.stopwatch")}</h2>
                 <output className="v2-stopwatch" aria-live="off">
-                  {(elapsed / 1000).toFixed(2)} {t("unit.s")}
+                  {(elapsed / 1000).toFixed(2).replace(".", DECIMAL)} {t("unit.s")}
                 </output>
                 <div className="v2-inline">
                   <button disabled={started !== null} onClick={() => setStarted(performance.now() - elapsed)}>
@@ -353,16 +356,18 @@ export function SpatialLabPage({ project }: { project: Project }) {
                   <div className="v2-example">
                     <p>{t("v2.exampleNote")}</p>
                     <p>
-                      <Tex tex="l=(0.25,\ 0.45,\ 0.65)\,\mathrm{m},\quad N=10" />
+                      <Tex tex={`l=(${exampleList(["0.25", "0.45", "0.65"])})\\,\\text{${t("unit.m")}},\\quad N=10`} />
                     </p>
                     <p>
-                      <Tex tex="t=(10.03,\ 13.46,\ 16.17)\,\mathrm{s}" />
+                      <Tex tex={`t=(${exampleList(["10.03", "13.46", "16.17"])})\\,\\text{${t("unit.s")}}`} />
                     </p>
                     <p>
-                      <Tex tex="T=t/N,\quad T^2=(1.006,\ 1.812,\ 2.615)\,\mathrm{s^2}" />
+                      <Tex tex={`T=t/N,\\quad T^2=(${exampleList(["1.006", "1.812", "2.615"])})\\,\\text{${t("unit.s")}}^2`} />
                     </p>
                     <p>
-                      <Tex tex="k\approx4.02\,\mathrm{s^2/m},\quad g=4\pi^2/k\approx9.82\,\mathrm{m/s^2}" />
+                      <Tex
+                        tex={`k\\approx${exampleNumber("4.02")}\\,\\text{${t("unit.s")}}^2/\\text{${t("unit.m")}},\\quad g=4\\pi^2/k\\approx${exampleNumber("9.82")}\\,\\text{${t("unit.m")}/${t("unit.s")}}^2`}
+                      />
                     </p>
                   </div>
                 )}

@@ -9,7 +9,7 @@ describe("spatial workspace", () => {
     expect(s.rows).toEqual([]);
     expect(s.graph.points).toEqual([]);
   });
-  it("preserves repeated measurements and full precision on import", () => {
+  it("keeps the raw measurements and writes the table and points like the old journal", () => {
     const measurements = [
       { id: "a", L_cm: 25.123456, N: 10, t: 10.123456, angle: 2, bob: "steel30", at: "" },
       { id: "b", L_cm: 25.123456, N: 10, t: 10.345678, angle: null, bob: "steel30", at: "" },
@@ -17,9 +17,11 @@ describe("spatial workspace", () => {
     const s = importWorkspace({ v: 1, measurements, graph: { kind: "T", bob: "all" }, conclusion: "My conclusion" });
     expect(s.rows).toHaveLength(2);
     expect(s.measurements).toEqual(measurements);
-    expect(s.graph.points[0].x).toBe(String(25.123456 / 100));
+    expect(s.rows[0]).toMatchObject({ length: "25,1", angle: "2", count: "10", time: "10,12", period: "1,012", period2: "1,025" });
+    expect(s.rows[1].angle).toBe("");
+    expect(s.graph.points[0].x).toBe("0,251");
     expect(s.conclusion.text).toBe("My conclusion");
-    expect(legacyGraph(s, "T2", "all").points[0].y).toBe(String((10.123456 / 10) ** 2));
+    expect(legacyGraph(s, "T2", "all").points[0].y).toBe("1,025");
   });
 });
 

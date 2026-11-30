@@ -90,7 +90,7 @@ async def projects_copy(request: web.Request) -> web.Response:
     source = await get_project(db, user["id"], read_project_id(payload))
     if source is None:
         raise AppError(404, "not_found", "Проект не найден.")
-    suffix = translate("Копия", request_lang(request))
+    suffix = translate("копия", request_lang(request))
     title = f"{source['title'][: MAX_TITLE_LENGTH - len(suffix) - 3].rstrip()} ({suffix})"
     project = await copy_project(db, user["id"], source["id"], title, MAX_PROJECTS_PER_USER)
     if project is None:

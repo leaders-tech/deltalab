@@ -2,7 +2,7 @@
 import { normalizeState } from "../state";
 import { points } from "../series";
 import { linearFit, originFit } from "../analysis";
-import { t } from "../../shared/i18n";
+import { DECIMAL, t } from "../../shared/i18n";
 
 export type Field = "length" | "angle" | "count" | "time" | "period" | "period2";
 export type Column = { id: string; field: Field; unit: string };
@@ -31,6 +31,8 @@ export type Workspace = {
   tab?: string;
 };
 export const uid = () => crypto.randomUUID();
+/** A number for a table cell or a graph point: rounded like the old journal, with the decimal sign of the site language. */
+export const cell = (value: number, digits: number) => String(Number(value.toFixed(digits))).replace(".", DECIMAL);
 export function blank(): Workspace {
   return {
     v: 2,
@@ -54,7 +56,7 @@ export function legacyGraph(state: Workspace, kind: "T" | "T2", filter: string):
     selected.map((p) => p.T2),
   );
   const manual = state.graph.points.filter((p) => !p.imported);
-  const imported = all.map((p) => ({ x: String(p.L), y: String(kind === "T" ? p.T : p.T2), series: p.bob, imported: true }));
+  const imported = all.map((p) => ({ x: cell(p.L, 3), y: cell(kind === "T" ? p.T : p.T2, 3), series: p.bob, imported: true }));
   return {
     ...state.graph,
     y: kind === "T" ? "period" : "period2",
@@ -99,12 +101,12 @@ export function importWorkspace(raw: unknown): Workspace {
   const units: Record<Field, string> = { length: "cm", angle: "°", count: "", time: "s", period: "s", period2: "s²" };
   const columns = fields.map((field) => ({ id: field, field, unit: units[field] }));
   const rows = old.measurements.map((m) => ({
-    length: String(m.L_cm),
-    angle: String(m.angle ?? ""),
+    length: cell(m.L_cm, 1),
+    angle: m.angle === null ? "" : cell(m.angle, 1),
     count: String(m.N),
-    time: String(m.t),
-    period: String(m.t / m.N),
-    period2: String((m.t / m.N) ** 2),
+    time: cell(m.t, 2),
+    period: cell(m.t / m.N, 3),
+    period2: cell((m.t / m.N) ** 2, 3),
   }));
   // The scale of the graph is left to the student (report #21), even for imported points.
   // Preserve setup and old controls without retaining another copy of the full measurement array.

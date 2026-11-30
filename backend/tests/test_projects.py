@@ -156,7 +156,7 @@ async def test_copy_keeps_source_and_snapshots_saved_state(logged_in, auth_heade
     assert response.status == 200
     assert copy["id"] != source_id
     assert copy["template"] == "pendulum-v2"
-    assert copy["title"] == "Опыт (Копия)"
+    assert copy["title"] == "Опыт (копия)"
     assert copy["state"] == state
     after = (await (await logged_in.post("/api/projects/get", json={"id": source_id})).json())["data"]["project"]
     assert after == before
@@ -183,7 +183,7 @@ async def test_copy_title_is_localized(logged_in, auth_headers) -> None:
     _, payload = await create(logged_in, auth_headers, title="Lab")
     logged_in.session.cookie_jar.update_cookies({"deltalab_lang": "en"})
     response = await logged_in.post("/api/projects/copy", json={"id": payload["data"]["project"]["id"]}, headers=auth_headers)
-    assert (await response.json())["data"]["project"]["title"] == "Lab (Copy)"
+    assert (await response.json())["data"]["project"]["title"] == "Lab (copy)"
 
 
 @pytest.mark.asyncio
