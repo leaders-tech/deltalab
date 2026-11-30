@@ -238,7 +238,7 @@ async def admin_reports_update(request: web.Request) -> web.Response:
     if not isinstance(contact, str):
         raise AppError(400, "bad_request", "Поля репорта должны быть текстом.")
     contact = contact.strip()[:MAX_CONTACT_LENGTH]
-    if not await update_report_text(request.app[DB], report_id, message, contact):
+    if not await update_report_text(request[REQUEST_DB], report_id, message, contact):
         raise AppError(404, "not_found", "Репорт не найден.")
     return ok({"id": report_id, "message": message, "contact": contact})
 
