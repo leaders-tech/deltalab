@@ -12,6 +12,7 @@ import { ApiError, apiUrl, postJson } from "../shared/api";
 import { Logo } from "../shared/icons";
 import type { Project } from "../shared/types";
 import type { LabEngine } from "../lab/engine";
+import { templateReady } from "../shared/projects";
 import { normalizeState, pendulumReady, STAGES, type LabState, type Setup, type Stage } from "../lab/state";
 import { LabStage } from "../lab/ui/LabStage";
 import { SetupPanel } from "../lab/ui/SetupPanel";
@@ -159,7 +160,8 @@ export function LabPage() {
     postJson<{ project: Project }>("/projects/get", { id })
       .then((data) => {
         setProject(data.project);
-        setState(normalizeState(data.project.state));
+        // A project of a removed lab is shown read-only below: no lab state, so autosave never overwrites its data.
+        if (templateReady(data.project.template)) setState(normalizeState(data.project.state));
       })
       .catch((loadError) => {
         setError(loadError instanceof ApiError && loadError.status === 404 ? t("lab.notFoundOther") : loadError.message);
@@ -186,6 +188,22 @@ export function LabPage() {
           <section className="auth-card" style={{ textAlign: "center" }}>
             <h1>{t("lab.openFailed")}</h1>
             <p className="lead">{error || t("lab.notFound")}</p>
+            <Link className="btn lg" style={{ marginTop: 24 }} to="/projects">
+              {t("common.toMyProjects")}
+            </Link>
+          </section>
+        </div>
+      </div>
+    );
+  }
+
+  if (project && !templateReady(project.template)) {
+    return (
+      <div className="lab">
+        <div className="auth-wrap">
+          <section className="auth-card" style={{ textAlign: "center" }}>
+            <h1>{t("lab.unavailableTitle")}</h1>
+            <p className="lead">{t("lab.unavailableText")}</p>
             <Link className="btn lg" style={{ marginTop: 24 }} to="/projects">
               {t("common.toMyProjects")}
             </Link>

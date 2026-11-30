@@ -16,6 +16,12 @@ export const TEMPLATES: Template[] = [
   { id: "heat", name: t("tpl.heat.name"), description: t("tpl.heat.text"), ready: false },
 ];
 
+/** Whether projects of this template open in the current lab. Projects made in a lab that was removed (for example
+ "pendulum-v2" or "mechanics" after the rollback of 30.11) stay in the database untouched but do not open. */
+export function templateReady(id: string): boolean {
+  return TEMPLATES.some((item) => item.id === id && item.ready);
+}
+
 /** The template name in the site language (the server keeps only the template id). */
 export function templateName(id: string, fallback = ""): string {
   return TEMPLATES.find((item) => item.id === id)?.name ?? fallback;

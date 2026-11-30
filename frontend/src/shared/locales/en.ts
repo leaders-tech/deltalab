@@ -111,6 +111,7 @@ export const en: Messages = {
   "projects.template": "Template",
   "projects.available": "Available",
   "projects.soon": "Soon",
+  "projects.unavailable": "Unavailable",
   "projects.titleLabel": "Project name",
   "projects.create": "Create",
   "projects.creating": "Creating…",
@@ -213,6 +214,9 @@ export const en: Messages = {
   "lab.notFoundOther": "The project was not found or belongs to another user.",
   "lab.notFound": "Project not found.",
   "lab.openFailed": "Could not open",
+  "lab.unavailableTitle": "This lab is not available right now",
+  "lab.unavailableText":
+    "The project was made in a version of the lab that has been removed for now. Its data is kept and will not change: when that version returns, the project will open again.",
   "lab.opening": "Opening the lab…",
   "lab.tip.stand": "Drag the stand from the table onto the red mark",
   "lab.tip.clamp": "Drag the boss clamp onto the stand rod",

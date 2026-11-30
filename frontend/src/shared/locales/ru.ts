@@ -123,6 +123,7 @@ export const ru = {
   "projects.template": "Шаблон",
   "projects.available": "Доступно",
   "projects.soon": "Скоро",
+  "projects.unavailable": "Недоступно",
   "projects.titleLabel": "Название проекта",
   "projects.create": "Создать",
   "projects.creating": "Создаём…",
@@ -230,6 +231,9 @@ export const ru = {
   "lab.notFoundOther": "Проект не найден или принадлежит другому пользователю.",
   "lab.notFound": "Проект не найден.",
   "lab.openFailed": "Не получилось открыть",
+  "lab.unavailableTitle": "Эта лаборатория сейчас недоступна",
+  "lab.unavailableText":
+    "Проект создан в версии лаборатории, которую временно убрали. Его данные сохранены и не изменятся: когда эта версия вернётся, проект снова откроется.",
   "lab.opening": "Открываем лабораторию…",
   "lab.tip.stand": "Перетащите штатив со стола на красную разметку",
   "lab.tip.clamp": "Перетащите муфту с лапкой на стойку штатива",

@@ -10,7 +10,7 @@ import { useAuth } from "../app/auth";
 import { postJson } from "../shared/api";
 import { PencilIcon, PendulumArt, PlusIcon, TrashIcon } from "../shared/icons";
 import type { Project, ProjectSummary } from "../shared/types";
-import { TEMPLATES, formatDate, measurementsLabel, templateName, type Template } from "../shared/projects";
+import { TEMPLATES, formatDate, measurementsLabel, templateName, templateReady, type Template } from "../shared/projects";
 import { TexText } from "../shared/Tex";
 import { lowerNoun, t } from "../shared/i18n";
 
@@ -240,7 +240,13 @@ export function ProjectsPage() {
               <div className="thumb">
                 <PendulumArt />
               </div>
-              <span className="badge accent">{templateName(project.template, project.template_name)}</span>
+              {templateReady(project.template) ? (
+                <span className="badge accent">{templateName(project.template, project.template_name)}</span>
+              ) : (
+                <span className="badge" title={t("lab.unavailableText")}>
+                  {t("projects.unavailable")}
+                </span>
+              )}
               <h3>
                 {/* The link stretches over the whole card (see .card-link in app.css). */}
                 <Link className="card-link" to={`/projects/${project.id}`}>

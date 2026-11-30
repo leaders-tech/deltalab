@@ -112,6 +112,7 @@ export const kk: Messages = {
   "projects.template": "Үлгі",
   "projects.available": "Қолжетімді",
   "projects.soon": "Жақында",
+  "projects.unavailable": "Қолжетімсіз",
   "projects.titleLabel": "Жоба атауы",
   "projects.create": "Жасау",
   "projects.creating": "Жасалуда…",
@@ -216,6 +217,9 @@ export const kk: Messages = {
   "lab.notFoundOther": "Жоба табылмады немесе басқа пайдаланушыға тиесілі.",
   "lab.notFound": "Жоба табылмады.",
   "lab.openFailed": "Ашу мүмкін болмады",
+  "lab.unavailableTitle": "Бұл зертхана қазір қолжетімсіз",
+  "lab.unavailableText":
+    "Жоба уақытша алынып тасталған зертхана нұсқасында жасалған. Оның деректері сақталған және өзгермейді: бұл нұсқа қайтқанда, жоба қайта ашылады.",
   "lab.opening": "Зертхана ашылуда…",
   "lab.tip.stand": "Штативті үстелден қызыл белгіге сүйреңіз",
   "lab.tip.clamp": "Қысқышы бар муфтаны штатив діңгегіне сүйреңіз",
