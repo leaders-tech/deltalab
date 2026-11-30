@@ -10,7 +10,8 @@
   (`backend/auth/rate_limit.py`), lab projects with legacy and v2 templates and explicit copying (`backend/projects/routes.py`, `backend/db/projects.py`), the admin
   user list with project counts and roles (the main admins `admin` and `dnxsqw` give and take admin rights; `require_admin` and
   `require_owner` in `backend/auth/access.py` are async and read the role from the DB), problem reports with attached files (`backend/reports/`, `backend/db/reports.py`;
-  create is a multipart POST, files are served by an admin-only GET, the admin downloads the shown reports with
+  create is a multipart POST, files are served by an admin-only GET, an admin edits a report's text and contact with
+  `/api/admin/reports/update`, the admin downloads the shown reports with
   their files as a zip from `/api/admin/reports/archive`, built in `backend/reports/archive.py`), and their tests (`test_register.py`,
   `test_projects.py`, `test_reports.py`, `test_roles.py`, `test_password.py`).
 - Remaining template: cookie login, refresh sessions, the `admin` account, migrations, logging, and their tests.

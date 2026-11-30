@@ -44,6 +44,24 @@ test("a user sends a report and the admin sees it in the log", async ({ page, co
   ]);
   const attached = dialog.getByRole("list", { name: "Прикреплённые файлы" });
   await expect(attached.getByRole("listitem")).toHaveCount(2);
+  // Report #20: every file has a preview (the picture itself, or its type), and files can be dragged onto the form.
+  const preview = attached.getByRole("img", { name: "Предпросмотр: screen.png" });
+  await expect(preview).toBeVisible();
+  await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1);
+  await expect(attached.getByText("EXE", { exact: true })).toBeVisible();
+  const drag = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(["hello"], "notes.txt", { type: "text/plain" }));
+    return transfer;
+  });
+  await dialog.dispatchEvent("dragenter", { dataTransfer: drag });
+  await expect(dialog).toHaveClass(/dragging/);
+  await dialog.dispatchEvent("drop", { dataTransfer: drag });
+  await expect(dialog).not.toHaveClass(/dragging/);
+  await expect(attached.getByRole("listitem")).toHaveCount(3);
+  await expect(attached.getByText(/notes\.txt/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Убрать файл notes.txt" }).click();
+  await expect(attached.getByRole("listitem")).toHaveCount(2);
   await dialog.getByRole("button", { name: "Отправить" }).click();
   await expect(dialog.getByText(/«app\.exe» нельзя прикрепить/)).toBeVisible();
   await dialog.getByRole("button", { name: "Убрать файл app.exe" }).click();
@@ -86,7 +104,16 @@ test("a user sends a report and the admin sees it in the log", async ({ page, co
   expect(copied).toContain("## Задание");
   expect(copied).toMatch(/- Файлы \(папка `report-\d+\/`\): \[screen\.png\]/);
 
-  await item.getByRole("button", { name: "Исправлено" }).click();
+  // Report #25: the admin clarifies the text before fixing; the files stay.
+  const clearer = `${text} (на главной, при прокрутке)`;
+  await item.getByRole("button", { name: /Изменить репорт #\d+/ }).click();
+  await item.getByLabel("Текст репорта").fill(clearer);
+  await item.getByRole("button", { name: "Сохранить" }).click();
+  const edited = page.getByRole("listitem").filter({ hasText: clearer });
+  await expect(edited.getByText(clearer)).toBeVisible();
+  await expect(edited.getByRole("img", { name: "screen.png" })).toBeVisible();
+
+  await edited.getByRole("button", { name: "Исправлено" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: text })).toHaveCount(0);
   await page.getByRole("button", { name: "Исправленные" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: text })).toBeVisible();

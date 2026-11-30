@@ -4,14 +4,14 @@ Edit this file when the report form, its messages, or the attachment limits chan
 Copy a test pattern here when you add another small form that sends files.
 */
 
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthContext } from "../app/auth";
 import type { User } from "./types";
 import { ApiError } from "./api";
 import { ProblemReport, reportErrorText } from "./ProblemReport";
-import { addFiles, MAX_FILE_BYTES, namePastedFiles, sizeText } from "./reportFiles";
+import { addFiles, dragHasFiles, fileBadge, MAX_FILE_BYTES, namePastedFiles, previewKind, sizeText } from "./reportFiles";
 
 const postJson = vi.fn();
 vi.mock("./api", async (importOriginal) => ({
@@ -40,9 +40,57 @@ function fileOfSize(name: string, bytes: number, type = "image/png") {
   return new File([new Uint8Array(bytes)], name, { type });
 }
 
+// jsdom has no object URLs for files; the browser does.
+const createObjectURL = vi.fn((file: File) => `blob:${file.name}`);
+const revokeObjectURL = vi.fn();
+Object.assign(URL, { createObjectURL, revokeObjectURL });
+
+/** A drag carrying files from the computer, as the browser makes it. */
+function fileDrag(files: File[]) {
+  return { dataTransfer: { types: ["Files"], files, dropEffect: "none" } };
+}
+
 describe("ProblemReport", () => {
   beforeEach(() => {
     postJson.mockReset();
+    createObjectURL.mockClear();
+    revokeObjectURL.mockClear();
+  });
+
+  it("shows a preview of each attached file: the picture, the video, or its type (report #20)", async () => {
+    renderReport(student);
+    await userEvent.click(screen.getByRole("button", { name: "Сообщить о проблеме" }));
+    const dialog = screen.getByRole("dialog", { name: "Что-то не так?" });
+    await userEvent.upload(within(dialog).getByLabelText("Прикрепить файлы"), [
+      fileOfSize("screen.png", 10),
+      fileOfSize("clip.mp4", 10, "video/mp4"),
+      fileOfSize("log.txt", 10, "text/plain"),
+    ]);
+    const list = within(dialog).getByRole("list", { name: "Прикреплённые файлы" });
+    expect(within(list).getByRole("img", { name: "Предпросмотр: screen.png" })).toHaveAttribute("src", "blob:screen.png");
+    expect(list.querySelector("video")).toHaveAttribute("src", "blob:clip.mp4");
+    expect(within(list).getByText("TXT")).toHaveClass("report-badge");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Убрать файл screen.png" }));
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:screen.png");
+  });
+
+  it("attaches files dragged onto the form and shows where to drop them (report #20)", async () => {
+    renderReport(student);
+    await userEvent.click(screen.getByRole("button", { name: "Сообщить о проблеме" }));
+    const dialog = screen.getByRole("dialog", { name: "Что-то не так?" });
+    const backdrop = dialog.parentElement!;
+    const files = [fileOfSize("drop.png", 2048)];
+    fireEvent.dragEnter(within(dialog).getByLabelText("Сообщение"), fileDrag(files));
+    expect(dialog).toHaveClass("dragging");
+    expect(dialog).toHaveAttribute("data-drop-text", "Отпустите, чтобы прикрепить");
+    fireEvent.dragOver(backdrop, fileDrag(files));
+    fireEvent.drop(backdrop, fileDrag(files));
+    expect(dialog).not.toHaveClass("dragging");
+    const list = within(dialog).getByRole("list", { name: "Прикреплённые файлы" });
+    expect(within(list).getByText("drop.png · 2 КБ")).toBeInTheDocument();
+    // Dragging selected text is not a file drop.
+    fireEvent.dragEnter(dialog, { dataTransfer: { types: ["text/plain"], files: [] } });
+    expect(dialog).not.toHaveClass("dragging");
   });
 
   it("is hidden from guests", () => {
@@ -133,6 +181,16 @@ describe("ProblemReport", () => {
 });
 
 describe("report file limits", () => {
+  it("knows which files get a picture preview and badges the rest", () => {
+    expect(previewKind(fileOfSize("a.png", 1))).toBe("image");
+    expect(previewKind(fileOfSize("a.webm", 1, "video/webm"))).toBe("video");
+    expect(previewKind(fileOfSize("a.pdf", 1, "application/pdf"))).toBe("other");
+    expect(fileBadge(fileOfSize("report.pdf", 1, "application/pdf"))).toBe("PDF");
+    expect(fileBadge(fileOfSize("noext", 1, "text/plain"))).toBe("PLAI");
+    expect(dragHasFiles({ dataTransfer: { types: ["Files"] } as unknown as DataTransfer })).toBe(true);
+    expect(dragHasFiles({ dataTransfer: null })).toBe(false);
+  });
+
   it("keeps at most 5 files and 10 МБ together", () => {
     const five = Array.from({ length: 5 }, (_, i) => fileOfSize(`${i}.png`, 10));
     expect(addFiles(five, [fileOfSize("6.png", 10)])).toEqual({ files: five, error: "Можно прикрепить не больше 5 файлов." });

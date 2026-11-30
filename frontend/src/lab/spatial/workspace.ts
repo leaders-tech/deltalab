@@ -2,6 +2,7 @@
 import { normalizeState } from "../state";
 import { points } from "../series";
 import { linearFit, originFit } from "../analysis";
+import { t } from "../../shared/i18n";
 
 export type Field = "length" | "angle" | "count" | "time" | "period" | "period2";
 export type Column = { id: string; field: Field; unit: string };
@@ -15,8 +16,9 @@ export type Workspace = {
   graph: {
     x: Field;
     y: Field;
-    xmax: string;
-    ymax: string;
+    /** Value of one big graph-paper cell on each axis, chosen by the student ("" = not chosen yet). */
+    xcell: string;
+    ycell: string;
     points: XY[];
     anchors: XY[];
     mode: "point" | "anchor1" | "anchor2";
@@ -35,8 +37,8 @@ export function blank(): Workspace {
     stage: {},
     columns: [],
     rows: [],
-    graph: { x: "length", y: "period2", xmax: "1", ymax: "5", points: [], anchors: [], mode: "point" },
-    conclusion: { value: "", unit: "m/s²", text: "" },
+    graph: { x: "length", y: "period2", xcell: "", ycell: "", points: [], anchors: [], mode: "point" },
+    conclusion: { value: "", unit: `${t("unit.m")}/${t("unit.s")}²`, text: "" },
     measurements: [],
   };
 }
@@ -62,11 +64,34 @@ export function legacyGraph(state: Workspace, kind: "T" | "T2", filter: string):
     legacyFit: fit ? { k: fit.k, b: fit.b } : undefined,
   };
 }
+/** How a stored unit id ("m", "cm", "s²"…) is written in the site language (м, см, с² in Russian). */
+export function unitLabel(unit: string): string {
+  const names: Record<string, string> = { m: t("unit.m"), cm: t("unit.cm"), mm: t("unit.mm"), s: t("unit.s"), "s²": `${t("unit.s")}²` };
+  return names[unit] ?? unit;
+}
+
+/** Graphs saved before report #21 had "X/Y maximum" (axis length); one big cell is a tenth/fifth of it. */
+function cellsFromOldMaximum(graph: Record<string, unknown>): { xcell?: string; ycell?: string } {
+  const cell = (value: unknown, cells: number) => {
+    const n = typeof value === "string" ? Number(value.replace(",", ".")) : NaN;
+    return Number.isFinite(n) && n > 0 ? String(Number((n / cells).toPrecision(6))) : "";
+  };
+  if ("xcell" in graph || !("xmax" in graph)) return {};
+  return { xcell: cell(graph.xmax, 10), ycell: cell(graph.ymax, 5) };
+}
+
 export function importWorkspace(raw: unknown): Workspace {
   const s = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   if (s.v === 2) {
     const base = blank();
-    return { ...base, ...s, graph: { ...base.graph, ...(s.graph as object) }, conclusion: { ...base.conclusion, ...(s.conclusion as object) } } as Workspace;
+    const graph = s.graph && typeof s.graph === "object" ? (s.graph as Record<string, unknown>) : {};
+    const { xmax: _x, ymax: _y, ...kept } = graph;
+    return {
+      ...base,
+      ...s,
+      graph: { ...base.graph, ...kept, ...cellsFromOldMaximum(graph) },
+      conclusion: { ...base.conclusion, ...(s.conclusion as object) },
+    } as Workspace;
   }
   const old = normalizeState(raw),
     base = blank();
@@ -81,9 +106,7 @@ export function importWorkspace(raw: unknown): Workspace {
     period: String(m.t / m.N),
     period2: String((m.t / m.N) ** 2),
   }));
-  const all = points(old.measurements),
-    xmax = Math.max(1, ...all.map((p) => p.L)) * 1.1,
-    ymax = Math.max(1, ...all.map((p) => (old.graph.kind === "T" ? p.T : p.T2))) * 1.1;
+  // The scale of the graph is left to the student (report #21), even for imported points.
   // Preserve setup and old controls without retaining another copy of the full measurement array.
   const legacy = { graph: old.graph, stage: old.stage, lengthInput: old.lengthInput, oscillations: old.oscillations, counter: old.counter };
   const initial: Workspace = {
@@ -93,7 +116,7 @@ export function importWorkspace(raw: unknown): Workspace {
     columns: old.measurements.length ? columns : [],
     rows,
     measurements: old.measurements,
-    graph: { ...base.graph, xmax: String(xmax), ymax: String(ymax) },
+    graph: { ...base.graph },
     conclusion: { ...base.conclusion, text: old.conclusion },
   };
   return { ...initial, graph: legacyGraph(initial, old.graph.kind, old.graph.bob) };

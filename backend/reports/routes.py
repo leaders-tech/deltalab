@@ -1,6 +1,6 @@
 """Handle problem reports: a logged-in user sends one (with optional files) from the site,
-admins read the log, open the files, download the shown reports as a zip, and mark reports as fixed;
-only the main admin deletes reports.
+admins read the log, open the files, download the shown reports as a zip, mark reports as fixed, and edit a report's
+text and contact (for example to make it clearer before copying it for Claude); only the main admin deletes reports.
 
 Edit this file when report fields, limits, or the admin report actions change.
 Copy the route pattern here when you add another endpoint group where users write and the admin reads.
@@ -24,6 +24,7 @@ from backend.db.reports import (
     list_reports,
     set_report_status,
     total_report_file_bytes,
+    update_report_text,
 )
 from backend.http.json_api import AppError, ok, read_json
 from backend.http.middleware import require_allowed_origin
@@ -215,6 +216,33 @@ async def admin_reports_status(request: web.Request) -> web.Response:
     return ok({"id": report_id, "status": status})
 
 
+def read_message(value: Any) -> str:
+    """The report text from a JSON field, checked like a new report."""
+    if not isinstance(value, str):
+        raise AppError(400, "bad_request", "Поля репорта должны быть текстом.")
+    message = value.strip()
+    if len(message) < MIN_MESSAGE_LENGTH:
+        raise AppError(400, "bad_request", "Опишите проблему хотя бы парой слов.")
+    if len(message) > MAX_MESSAGE_LENGTH:
+        raise AppError(400, "bad_request", "Сообщение длиннее {n} символов.", n=MAX_MESSAGE_LENGTH)
+    return message
+
+
+async def admin_reports_update(request: web.Request) -> web.Response:
+    require_allowed_origin(request)
+    await require_admin(request)
+    payload = await read_json(request)
+    report_id = read_report_id(payload)
+    message = read_message(payload.get("message"))
+    contact = payload.get("contact", "")
+    if not isinstance(contact, str):
+        raise AppError(400, "bad_request", "Поля репорта должны быть текстом.")
+    contact = contact.strip()[:MAX_CONTACT_LENGTH]
+    if not await update_report_text(request.app[DB], report_id, message, contact):
+        raise AppError(404, "not_found", "Репорт не найден.")
+    return ok({"id": report_id, "message": message, "contact": contact})
+
+
 async def admin_reports_delete(request: web.Request) -> web.Response:
     require_allowed_origin(request)
     # Only the main admin deletes; other admins can read and mark reports.
@@ -232,4 +260,5 @@ def setup_report_routes(app: web.Application) -> None:
     app.router.add_get("/api/admin/reports/files/{file_id}", admin_report_file)
     app.router.add_post("/api/admin/reports/archive", admin_reports_archive)
     app.router.add_post("/api/admin/reports/status", admin_reports_status)
+    app.router.add_post("/api/admin/reports/update", admin_reports_update)
     app.router.add_post("/api/admin/reports/delete", admin_reports_delete)

@@ -90,6 +90,42 @@ describe("ReportsPage", () => {
     expect(await screen.findByText("Здесь пусто.")).toBeInTheDocument();
   });
 
+  it("edits the text and contact of a report, or cancels the edit (report #25)", async () => {
+    postJson.mockResolvedValueOnce({ reports: [report()] });
+    postJson.mockResolvedValueOnce({ id: 7, message: "Шар не тянется мышкой на телефоне", contact: "@new" });
+    postJson.mockResolvedValueOnce({ reports: [report({ message: "Шар не тянется мышкой на телефоне", contact: "@new" })] });
+    renderPage(helper);
+    await userEvent.click(await screen.findByRole("button", { name: "Изменить репорт #7" }));
+    const text = screen.getByLabelText("Текст репорта");
+    expect(text).toHaveValue("Шар не тянется\nна телефоне");
+    await userEvent.click(screen.getByRole("button", { name: "Отмена" }));
+    expect(screen.queryByLabelText("Текст репорта")).not.toBeInTheDocument();
+    expect(postJson).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(screen.getByRole("button", { name: "Изменить репорт #7" }));
+    await userEvent.clear(screen.getByLabelText("Текст репорта"));
+    await userEvent.type(screen.getByLabelText("Текст репорта"), "Шар не тянется мышкой на телефоне");
+    await userEvent.clear(screen.getByLabelText("Контакт"));
+    await userEvent.type(screen.getByLabelText("Контакт"), "@new");
+    await userEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+    expect(postJson).toHaveBeenCalledWith("/admin/reports/update", { id: 7, message: "Шар не тянется мышкой на телефоне", contact: "@new" });
+    expect(await screen.findByText("Шар не тянется мышкой на телефоне")).toBeInTheDocument();
+    expect(screen.getByText("Контакт: @new")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Текст репорта")).not.toBeInTheDocument();
+  });
+
+  it("keeps the edit open and shows the server error when saving fails", async () => {
+    postJson.mockResolvedValueOnce({ reports: [report()] });
+    postJson.mockRejectedValueOnce(new Error("Опишите проблему хотя бы парой слов."));
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Изменить репорт #7" }));
+    await userEvent.clear(screen.getByLabelText("Текст репорта"));
+    await userEvent.type(screen.getByLabelText("Текст репорта"), "ой");
+    await userEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Опишите проблему хотя бы парой слов.");
+    expect(screen.getByLabelText("Текст репорта")).toHaveValue("ой");
+  });
+
   it("deletes only after confirmation", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     postJson.mockResolvedValueOnce({ reports: [report()] });

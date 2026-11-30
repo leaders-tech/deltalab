@@ -1,34 +1,68 @@
-/* Renders and edits a manually constructed graph. Edit when graph controls or plotting change; reuse the static plot in reports. */
+/*
+This file draws and edits the student's own graph in the v2 lab, like on graph paper: the student picks the quantity
+on each axis and the value of one big cell (report #21: the scale is chosen by the student, not by the site);
+until both scales are chosen the axes have no numbers. Points are placed by a click or typed in, and a line is drawn
+through two chosen points.
+Edit this file when graph controls or plotting change; reuse the static plot (ManualChartPlot) in reports.
+*/
 import { useId, useState } from "react";
 import { parseNumber } from "../analysis";
 import { BOBS, isBobId } from "../physics";
 import { SERIES_HEX } from "../series";
-import { t, type Key } from "../../shared/i18n";
-import { legacyGraph, type Field, type Workspace, type XY } from "./workspace";
+import { DECIMAL, t, type Key } from "../../shared/i18n";
+import { legacyGraph, unitLabel, type Field, type Workspace, type XY } from "./workspace";
 import "./ManualChart.css";
 
 const fields: Field[] = ["length", "angle", "count", "time", "period", "period2"];
 const units: Record<Field, string> = { length: "m", angle: "°", count: "", time: "s", period: "s", period2: "s²" };
-const label = (field: Field) => `${t(`v2.${field}` as Key)}${units[field] ? ` (${units[field]})` : ""}`;
-const positive = (value: string) => {
+const label = (field: Field) => `${t(`v2.${field}` as Key)}${units[field] ? `, ${unitLabel(units[field])}` : ""}`;
+
+// Graph paper: 10 big cells across and 5 up, each big cell split into 5 small ones.
+export const CELLS_X = 10;
+export const CELLS_Y = 5;
+const LEFT = 60;
+const RIGHT = 560;
+const TOP = 30;
+const BOTTOM = 280;
+const CELL = (RIGHT - LEFT) / CELLS_X; // px, the same both ways: square cells
+
+/** The value of one big cell, or null while the student has not chosen a valid one. */
+export function cellValue(value: string): number | null {
   const n = parseNumber(value);
-  return Number.isFinite(n) && n > 0 ? n : 1;
-};
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** A value read off the paper: rounded to a tenth of a cell, written with the site's decimal sign. */
+export function readOff(value: number, cell: number): string {
+  const unit = cell / 10;
+  const digits = Math.max(0, Math.min(10, -Math.floor(Math.log10(unit) + 1e-9)));
+  const rounded = Math.round(value / unit) * unit;
+  return rounded.toFixed(digits).replace(".", DECIMAL);
+}
+
+/** A cell value as a tick label: 0,25 not 0.25000000001. */
+function tick(value: number): string {
+  return String(Number(value.toPrecision(6))).replace(".", DECIMAL);
+}
 const finite = (p: XY) => Number.isFinite(parseNumber(p.x)) && Number.isFinite(parseNumber(p.y));
 const color = (p: XY) => (p.series && isBobId(p.series) ? SERIES_HEX[p.series] : "#6147b8");
 
 /** The exact same SVG is used on screen and in the downloadable report. */
 export function ManualChartPlot({ state, onPlot }: { state: Workspace; onPlot?: (point: XY) => void }) {
   const g = state.graph,
-    xmax = positive(g.xmax),
-    ymax = positive(g.ymax),
+    xcell = cellValue(g.xcell),
+    ycell = cellValue(g.ycell),
+    scaled = xcell !== null && ycell !== null,
+    xmax = (xcell ?? 1) * CELLS_X,
+    ymax = (ycell ?? 1) * CELLS_Y,
     clip = useId().replace(/:/g, "");
-  const px = (x: number) => 60 + (x / xmax) * 500,
-    py = (y: number) => 270 - (y / ymax) * 220;
+  const px = (x: number) => LEFT + (x / xmax) * (RIGHT - LEFT),
+    py = (y: number) => BOTTOM - (y / ymax) * (BOTTOM - TOP);
   const visible = g.points.filter((p) => finite(p) && (!p.series || !g.legacyFilter || g.legacyFilter === "all" || p.series === g.legacyFilter));
   const anchors = g.anchors.filter(Boolean);
   let path = "";
-  if (g.legacyFit && g.legacyKind && g.x === "length" && (g.y === "period" || g.y === "period2")) {
+  if (!scaled) path = "";
+  else if (g.legacyFit && g.legacyKind && g.x === "length" && (g.y === "period" || g.y === "period2")) {
     const { k, b } = g.legacyFit;
     let drawing = false;
     const start = g.legacyKind === "T" && k > 0 ? Math.max(0, -b / k) : 0;
@@ -55,50 +89,67 @@ export function ManualChartPlot({ state, onPlot }: { state: Workspace; onPlot?: 
     <svg
       className="v2-chart"
       viewBox="0 0 600 330"
-      preserveAspectRatio="none"
       role="img"
       aria-label={t("v2.graph")}
       onClick={
-        onPlot
+        onPlot && scaled
           ? (e) => {
               const rect = e.currentTarget.getBoundingClientRect(),
                 x = ((e.clientX - rect.left) / rect.width) * 600,
                 y = ((e.clientY - rect.top) / rect.height) * 330;
-              if (x >= 60 && x <= 560 && y >= 50 && y <= 270) onPlot({ x: String(((x - 60) / 500) * xmax), y: String(((270 - y) / 220) * ymax) });
+              if (x >= LEFT && x <= RIGHT && y >= TOP && y <= BOTTOM)
+                onPlot({ x: readOff(((x - LEFT) / (RIGHT - LEFT)) * xmax, xcell!), y: readOff(((BOTTOM - y) / (BOTTOM - TOP)) * ymax, ycell!) });
             }
           : undefined
       }
     >
       <defs>
         <clipPath id={clip}>
-          <rect x="60" y="50" width="500" height="220" />
+          <rect x={LEFT} y={TOP} width={RIGHT - LEFT} height={BOTTOM - TOP} />
         </clipPath>
+        <marker id={`${clip}-arrow`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="#38464f" />
+        </marker>
       </defs>
-      <rect x="60" y="50" width="500" height="220" fill="#fff" stroke="#88939d" />
-      {Array.from({ length: 6 }, (_, i) => (
-        <g key={i}>
-          <line x1={60 + i * 100} y1="50" x2={60 + i * 100} y2="270" stroke="#e3e8eb" />
-          <line x1="60" y1={270 - i * 44} x2="560" y2={270 - i * 44} stroke="#e3e8eb" />
-          <text x={60 + i * 100} y="287" textAnchor="middle" fontSize="11">
-            {Number(((xmax * i) / 5).toPrecision(3))}
-          </text>
-          <text x="52" y={274 - i * 44} textAnchor="end" fontSize="11">
-            {Number(((ymax * i) / 5).toPrecision(3))}
-          </text>
-        </g>
+      <rect x={LEFT} y={TOP} width={RIGHT - LEFT} height={BOTTOM - TOP} fill="#fff" />
+      {Array.from({ length: CELLS_X * 5 + 1 }, (_, i) => (
+        <line key={`x${i}`} x1={LEFT + (i * CELL) / 5} y1={TOP} x2={LEFT + (i * CELL) / 5} y2={BOTTOM} stroke={i % 5 ? "#eef1f3" : "#d5dde2"} />
       ))}
-      <text x="310" y="315" textAnchor="middle" fontSize="12">
+      {Array.from({ length: CELLS_Y * 5 + 1 }, (_, i) => (
+        <line key={`y${i}`} x1={LEFT} y1={BOTTOM - (i * CELL) / 5} x2={RIGHT} y2={BOTTOM - (i * CELL) / 5} stroke={i % 5 ? "#eef1f3" : "#d5dde2"} />
+      ))}
+      {xcell !== null &&
+        Array.from({ length: CELLS_X + 1 }, (_, i) => (
+          <text key={`tx${i}`} x={LEFT + i * CELL} y={BOTTOM + 17} textAnchor="middle" fontSize="11">
+            {tick(xcell * i)}
+          </text>
+        ))}
+      {ycell !== null &&
+        Array.from({ length: CELLS_Y + 1 }, (_, i) => (
+          <text key={`ty${i}`} x={LEFT - 8} y={BOTTOM - i * CELL + 4} textAnchor="end" fontSize="11">
+            {tick(ycell * i)}
+          </text>
+        ))}
+      <line x1={LEFT} y1={BOTTOM} x2={RIGHT + 18} y2={BOTTOM} stroke="#38464f" strokeWidth="1.4" markerEnd={`url(#${clip}-arrow)`} />
+      <line x1={LEFT} y1={BOTTOM} x2={LEFT} y2={TOP - 14} stroke="#38464f" strokeWidth="1.4" markerEnd={`url(#${clip}-arrow)`} />
+      <text x={(LEFT + RIGHT) / 2} y="318" textAnchor="middle" fontSize="12">
         {label(g.x)}
       </text>
-      <text x="60" y="26" fontSize="12">
+      <text x={LEFT + 10} y="14" fontSize="12">
         {label(g.y)}
       </text>
-      <g clipPath={`url(#${clip})`}>
-        {path && <path d={path} fill="none" stroke="#1d6bc1" strokeWidth="2" />}
-        {visible.map((p, i) => (
-          <circle key={i} cx={px(parseNumber(p.x))} cy={py(parseNumber(p.y))} r="4" fill={color(p)} />
-        ))}
-      </g>
+      {scaled ? (
+        <g clipPath={`url(#${clip})`}>
+          {path && <path d={path} fill="none" stroke="#1d6bc1" strokeWidth="2" />}
+          {visible.map((p, i) => (
+            <circle key={i} cx={px(parseNumber(p.x))} cy={py(parseNumber(p.y))} r="4" fill={color(p)} />
+          ))}
+        </g>
+      ) : (
+        <text className="v2-chart-note" x={(LEFT + RIGHT) / 2} y={(TOP + BOTTOM) / 2} textAnchor="middle" fontSize="13">
+          {t("v2.needScale")}
+        </text>
+      )}
     </svg>
   );
 }
@@ -120,6 +171,7 @@ export function ManualChart({ state, update }: { state: Workspace; update: (s: W
   return (
     <>
       <p className="manual-chart-help">{t("v2.graphHelp")}</p>
+      <p className="manual-chart-help">{t("v2.scaleHelp", { x: CELLS_X, y: CELLS_Y })}</p>
       <div className="manual-chart-top">
         <div className="manual-chart-controls">
           <div className="manual-chart-axes">
@@ -152,21 +204,23 @@ export function ManualChart({ state, update }: { state: Workspace; update: (s: W
               </select>
             </label>
             <label>
-              {t("v2.maxX")}
+              {t("v2.cellX")}
               <input
                 inputMode="decimal"
-                value={g.xmax}
-                onChange={(e) => setGraph({ xmax: e.target.value })}
-                aria-invalid={!Number.isFinite(parseNumber(g.xmax)) || !(parseNumber(g.xmax) > 0)}
+                value={g.xcell}
+                placeholder={t("v2.cellPlaceholder")}
+                onChange={(e) => setGraph({ xcell: e.target.value })}
+                aria-invalid={g.xcell !== "" && cellValue(g.xcell) === null}
               />
             </label>
             <label>
-              {t("v2.maxY")}
+              {t("v2.cellY")}
               <input
                 inputMode="decimal"
-                value={g.ymax}
-                onChange={(e) => setGraph({ ymax: e.target.value })}
-                aria-invalid={!Number.isFinite(parseNumber(g.ymax)) || !(parseNumber(g.ymax) > 0)}
+                value={g.ycell}
+                placeholder={t("v2.cellPlaceholder")}
+                onChange={(e) => setGraph({ ycell: e.target.value })}
+                aria-invalid={g.ycell !== "" && cellValue(g.ycell) === null}
               />
             </label>
           </div>

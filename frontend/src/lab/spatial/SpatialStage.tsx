@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { BOBS, HOOK } from "../physics";
+import { BOBS } from "../physics";
 import { makeMaterials, makeBallMaterial, TABLE } from "../equipment";
 import { DEFAULT_SETUP, normalizeState, placeItem, removeItem, type Setup } from "../state";
 import { SetupPanel } from "../ui/SetupPanel";
@@ -11,6 +11,7 @@ import { t } from "../../shared/i18n";
 import { Bench } from "../bench";
 import { SpatialPendulum } from "./physics";
 import { RulerZoom } from "./RulerZoom";
+import { buildRuler } from "./ruler3d";
 
 type Props = { initialState?: unknown; onStateChange?: (state: unknown) => void; panelTarget?: HTMLElement | null; panelMode?: "equipment" | "measurements" };
 
@@ -36,22 +37,36 @@ export function SpatialStage({ initialState, onStateChange, panelTarget, panelMo
     changed.current?.({ setup });
   }, [setup]);
 
+  // One WebGL renderer for the life of the page: the scene below is rebuilt on every setup change (a slider moves many
+  // times a second), and a new renderer each time would run out of WebGL contexts in the browser.
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  // Where the student was looking from, kept across those rebuilds.
+  const view = useRef<{ position: THREE.Vector3; target: THREE.Vector3 } | null>(null);
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
-    let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ canvas: element, antialias: true, alpha: true });
+      const renderer = new THREE.WebGLRenderer({ canvas: element, antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+      rendererRef.current = renderer;
     } catch {
       setFailed(true);
-      return;
     }
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    return () => {
+      rendererRef.current?.dispose();
+      rendererRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const element = canvas.current;
+    const renderer = rendererRef.current;
+    if (!element || !renderer) return;
     const world = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 30);
-    camera.position.set(1.4, 1.2, 2.5);
+    camera.position.copy(view.current?.position ?? new THREE.Vector3(1.4, 1.2, 2.5));
     const controls = new OrbitControls(camera, element);
-    controls.target.set(0, 0.63, -0.15);
+    controls.target.copy(view.current?.target ?? new THREE.Vector3(0, 0.63, -0.15));
     controls.enableDamping = true;
     controls.minDistance = 0.45;
     controls.maxDistance = 5;
@@ -83,26 +98,12 @@ export function SpatialStage({ initialState, onStateChange, panelTarget, panelMo
     );
     bench.setSetup(setup);
     bench.assembling = true;
-    // A rigid 120 cm stainless ruler, its zero aligned with the suspension point.
-    if (setup.tape && setup.clamp) {
-      const ruler = new THREE.Mesh(
-        new THREE.BoxGeometry(0.024, 1.2, 0.0015),
-        new THREE.MeshStandardMaterial({ color: 0xc9cdd0, metalness: 0.8, roughness: 0.3 }),
-      );
-      ruler.position.set(0.045, 0.6, -0.035);
-      world.add(ruler);
-      const marks = new THREE.BufferGeometry();
-      const vertices: number[] = [];
-      for (let mm = 0; mm <= setup.clampHeight * 1000; mm += 5) {
-        const len = mm % 10 === 0 ? 0.012 : 0.007;
-        vertices.push(0.057 - len, setup.clampHeight - mm / 1000, -0.0339, 0.057, setup.clampHeight - mm / 1000, -0.0339);
-      }
-      marks.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
-      world.add(new THREE.LineSegments(marks, new THREE.LineBasicMaterial({ color: 0x303438 })));
-    }
+    // The steel ruler: zero at the suspension point, a number at every centimetre (ruler3d.ts).
+    const ruler = setup.tape && setup.clamp ? buildRuler(setup.clampHeight, Math.min(8, renderer.capabilities.getMaxAnisotropy())) : null;
+    if (ruler) world.add(ruler.group);
     const ready = !!(setup.stand && setup.clamp && setup.string && setup.bob);
     const bob = setup.bob ? BOBS[setup.bob] : BOBS.steel30;
-    const sim = new SpatialPendulum(setup.stringLength + HOOK + bob.diameter / 2, bob.diameter / 2, setup.clampHeight);
+    const sim = new SpatialPendulum(setup.stringLength, bob, setup.clampHeight);
     const geometry = new THREE.BufferGeometry().setFromPoints(sim.points);
     const rope = new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: 0x262626 }));
     const ball = new THREE.Mesh(new THREE.SphereGeometry(bob.diameter / 2, 32, 24), ballMaterials[bob.id]);
@@ -144,12 +145,12 @@ export function SpatialStage({ initialState, onStateChange, panelTarget, panelMo
       horizontalDrag = mode.current.sidePlane || e.shiftKey;
       dragPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(
         horizontalDrag ? new THREE.Vector3(0, 1, 0) : camera.getWorldDirection(new THREE.Vector3()),
-        sim.bob,
+        sim.ball,
       );
-      lastPoint.copy(sim.bob);
+      lastPoint.copy(sim.ball);
       lastTime = e.timeStamp;
       velocity.set(0, 0, 0);
-      sim.hold(sim.bob);
+      sim.hold(sim.ball);
       e.stopImmediatePropagation();
     };
     const move = (e: PointerEvent) => {
@@ -216,13 +217,15 @@ export function SpatialStage({ initialState, onStateChange, panelTarget, panelMo
       previous = now;
       bench.update(now, dt);
       geometry.setFromPoints(sim.points);
-      ball.position.copy(sim.bob);
-      currentBall = sim.bob.clone();
-      const onScale = dragging && setup.protractor && Math.abs(sim.bob.z) < 0.015 && sim.bob.distanceTo(sim.pivot) >= sim.length * 0.98;
-      const angle = onScale ? Math.round((Math.abs(Math.atan2(sim.bob.x, sim.pivot.y - sim.bob.y)) * 180) / Math.PI) : null;
+      ball.position.copy(sim.ball);
+      currentBall = sim.ball.clone();
+      const onScale = dragging && setup.protractor && Math.abs(sim.ball.z) < 0.015 && sim.ball.distanceTo(sim.pivot) >= sim.length * 0.98;
+      const angle = onScale ? Math.round((Math.abs(Math.atan2(sim.ball.x, sim.pivot.y - sim.ball.y)) * 180) / Math.PI) : null;
       setReading((last) => (last === angle ? last : angle));
       controls.update();
-      renderer.render(world, camera);
+      // The table, graph and conclusion tabs hide the scene: keep the physics running but do not draw it,
+      // which saves weak school laptops a lot of work.
+      if (element.checkVisibility?.({ visibilityProperty: true }) !== false) renderer.render(world, camera);
     };
     raf = requestAnimationFrame(frame);
     return () => {
@@ -239,7 +242,8 @@ export function SpatialStage({ initialState, onStateChange, panelTarget, panelMo
       });
       Object.values(materials).forEach((m) => m.dispose());
       Object.values(ballMaterials).forEach((m) => m.dispose());
-      renderer.dispose();
+      ruler?.dispose();
+      view.current = { position: camera.position.clone(), target: controls.target.clone() };
       scene.current = null;
     };
   }, [setup]);

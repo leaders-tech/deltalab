@@ -59,3 +59,14 @@ it("keeps a full imported project below the backend size limit", () => {
   expect((state.stage as { setup: { stand: boolean } }).setup.stand).toBe(true);
   expect(state.measurements).toEqual(measurements);
 });
+
+it("leaves the graph scale to the student and keeps the scale of graphs saved with X/Y maximum", () => {
+  expect(importWorkspace({ v: 2 }).graph).toMatchObject({ xcell: "", ycell: "" });
+  expect(importWorkspace({ v: 1, measurements: [{ id: "a", L_cm: 50, N: 10, t: 14, angle: null, bob: "steel30", at: "" }] }).graph).toMatchObject({
+    xcell: "",
+    ycell: "",
+  });
+  const old = importWorkspace({ v: 2, graph: { xmax: "1.1", ymax: "5", points: [] } });
+  expect(old.graph).toMatchObject({ xcell: "0.11", ycell: "1" });
+  expect(old.graph).not.toHaveProperty("xmax");
+});

@@ -22,9 +22,18 @@
   text-decoration: none;
   font-size: 14px;
 }
-.v2-header strong {
-  font-size: 20px;
-  color: #253d57;
+.v2-header {
+  gap: 16px;
+}
+.v2-header .logo {
+  color: inherit;
+}
+.v2-title {
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .v2-save {
   margin-left: auto;
@@ -255,10 +264,10 @@
     padding: 0 14px;
     gap: 12px;
   }
-  .v2-header > a {
+  .v2-back {
     font-size: 0;
   }
-  .v2-header > a:first-letter {
+  .v2-back:first-letter {
     font-size: 20px;
   }
   .v2-save {
@@ -317,15 +326,11 @@
   margin-top: 12px;
 }
 @media (max-width: 760px) {
-  .v2-header span:not(.v2-save) {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .v2-title {
     max-width: 85px;
   }
-  .v2-header strong {
-    font-size: 16px;
-    white-space: nowrap;
+  .v2-header .logo-full {
+    width: 78px;
   }
   .v2-save {
     white-space: nowrap;
@@ -370,7 +375,7 @@
     transform: none;
     padding: 20px;
   }
-  .v2-workspace:has(.v2-panel-wide) .v2-scene {
+  .v2-workspace:has(.v2-panel-wide:not(.collapsed)) .v2-scene {
     display: none;
   }
 }
@@ -431,7 +436,7 @@
   color: #23384a;
   margin: 18px 0;
 }
-.v2-workspace:has(.v2-panel-wide) .v2-scene {
+.v2-workspace:has(.v2-panel-wide:not(.collapsed)) .v2-scene {
   visibility: hidden;
 }
 @media (max-width: 760px) {
@@ -445,10 +450,15 @@
     margin: 0;
     padding: 10px 14px;
   }
-  .v2-panel-measure > h1,
+  .v2-panel-measure .v2-panel-head h1,
   .v2-panel-measure > p,
   .v2-panel-measure > h2 {
     display: none;
+  }
+  .v2-panel-measure > .v2-panel-head {
+    position: absolute;
+    top: 8px;
+    right: 8px;
   }
   .v2-panel-measure .v2-stopwatch {
     display: inline-block;
@@ -460,5 +470,116 @@
     display: inline-flex;
     margin: 0;
     vertical-align: middle;
+  }
+}
+
+/* ---------- folding the panel (report #19) ----------
+   The panel shrinks into the "expand" button in the top right corner and grows back out of it. */
+.v2-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.v2-panel .v2-panel-head h1 {
+  margin-bottom: 18px;
+}
+.v2-panel button.v2-collapse {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #dbe2e9;
+  background: #f6f8fa;
+  color: #3b4d5e;
+}
+.v2-panel button.v2-collapse:hover {
+  background: #e9eef3;
+}
+.v2-collapse svg,
+.v2-expand svg {
+  width: 16px;
+  height: 16px;
+}
+.v2-panel {
+  transform-origin: calc(100% - 20px) 16px;
+  transition:
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.3s ease,
+    visibility 0s linear 0s;
+}
+.v2-panel.collapsed {
+  transform: scale(0.06);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    transform 0.42s cubic-bezier(0.55, 0, 0.75, 0.2),
+    opacity 0.32s ease 0.08s,
+    visibility 0s linear 0.42s;
+}
+.v2-panel-wide.collapsed {
+  transform: translateX(-50%) scale(0.06);
+}
+.v2-expand {
+  position: absolute;
+  z-index: 4;
+  top: 20px;
+  right: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border: 1px solid #dbe2e9;
+  border-radius: 980px;
+  background: #fff;
+  color: #253a4c;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 8px 24px #334b6024;
+  cursor: pointer;
+  opacity: 0;
+  transform: scale(0.6);
+  visibility: hidden;
+  transition:
+    opacity 0.2s ease,
+    transform 0.25s ease,
+    visibility 0s linear 0.25s;
+}
+.v2-expand.shown {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  transition:
+    opacity 0.25s ease 0.3s,
+    transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s,
+    visibility 0s linear 0s;
+}
+.v2-expand:hover {
+  background: #f6f8fa;
+}
+@media (max-width: 760px) {
+  .v2-panel {
+    transform-origin: top right;
+  }
+  .v2-panel.collapsed,
+  .v2-panel-wide.collapsed {
+    display: none;
+  }
+  .v2-expand {
+    top: 10px;
+    right: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .v2-panel,
+  .v2-panel.collapsed,
+  .v2-expand,
+  .v2-expand.shown {
+    transition: none;
   }
 }

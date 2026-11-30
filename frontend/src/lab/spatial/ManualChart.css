@@ -49,3 +49,7 @@
     grid-row: 2;
   }
 }
+.v2-chart text.v2-chart-note {
+  fill: #8a97a3;
+  font-style: italic;
+}

@@ -1764,7 +1764,48 @@ dl.kv dd {
 }
 
 .modal.report-modal {
+  position: relative;
   width: min(480px, 100%);
+}
+
+/* Dragging files over the open form (report #20): a dashed frame says where they go. */
+.modal.report-modal.dragging::after {
+  content: attr(data-drop-text);
+  position: absolute;
+  inset: 8px;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--blue);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--blue);
+  font-size: 18px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+/* A small preview of each attached file: the picture, a frame of the video, or the type. */
+.report-thumb {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--hair);
+  border-radius: 6px;
+  background: var(--wash);
+  object-fit: cover;
+}
+
+.report-badge {
+  display: grid;
+  place-items: center;
+  color: var(--gray);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.report-file-name {
+  flex: 1;
+  min-width: 0;
 }
 
 .report-hint {
@@ -2070,4 +2111,15 @@ dl.kv dd {
 }
 
 /* Keep the copy action above the stretched project link. */
-.project-copy { position: relative; z-index: 2; margin-top: 12px; }
+.project-copy {
+  position: relative;
+  z-index: 2;
+  margin-top: 12px;
+}
+
+/* Editing a report's text on /admin/reports (report #25). */
+.report-edit {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0;
+}

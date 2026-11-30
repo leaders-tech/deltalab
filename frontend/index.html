@@ -8,6 +8,32 @@ Do not copy this file. The app pages start from app.html.
 <html lang="ru">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
+<style>html.i18n-wait body{visibility:hidden}</style>
+<script>
+// The text below is the Russian fallback. For another chosen language, hide the page until src/landing/main.js has put
+// that language in, so Russian does not flash first (report #23). Same choice order as detectLang() in src/shared/i18n.ts.
+(function () {
+  var langs = ["ru", "en", "kk"], pick = null, saved = null;
+  try { saved = localStorage.getItem("deltalab_lang"); } catch (e) {}
+  var cookie = /(?:^|;\s*)deltalab_lang=([a-z]+)/.exec(document.cookie);
+  if (langs.indexOf(saved) >= 0) pick = saved;
+  else if (cookie && langs.indexOf(cookie[1]) >= 0) pick = cookie[1];
+  else {
+    var list = navigator.languages || [navigator.language];
+    for (var i = 0; i < list.length && !pick; i++) {
+      var base = String(list[i]).toLowerCase().split("-")[0];
+      if (langs.indexOf(base) >= 0) pick = base;
+    }
+  }
+  if (pick && pick !== "ru") {
+    var root = document.documentElement;
+    root.lang = pick;
+    root.classList.add("i18n-wait");
+    // Never leave the page hidden if the script fails to load.
+    setTimeout(function () { root.classList.remove("i18n-wait"); }, 4000);
+  }
+})();
+</script>
 <title data-i18n="landing.title">DeltaLab: лаборатория физики в браузере</title>
 <meta name="description" data-i18n-attr="content:landing.description" content="DeltaLab — виртуальная лаборатория физики для 7–11 класса. Соберите установку, снимите показания приборами, постройте график и сделайте вывод.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23f5f5f7'/%3E%3Cpath transform='translate(128 128) scale(.78) translate(-128 -109.5)' d='M39.6 196Q27.5 203 41.5 203L214.5 203Q228.5 203 216.4 196L172.5 170.6Q167.3 167.6 161.3 167.6L94.7 167.6Q88.7 167.6 83.5 170.6Z M223.8 183.1Q236 190.1 229 178L142.4 28.1Q135.4 16 135.4 30L135.4 80.7Q135.4 86.7 138.4 91.9L171.7 149.5Q174.7 154.7 179.9 157.7Z M120.6 30Q120.6 16 113.6 28.1L27 178Q20 190.1 32.2 183.1L76.1 157.7Q81.3 154.7 84.3 149.5L117.6 91.9Q120.6 86.7 120.6 80.7Z' fill='%231d1d1f'/%3E%3C/svg%3E">
@@ -121,7 +147,7 @@ Do not copy this file. The app pages start from app.html.
 <textarea id="reportMessage" name="message" rows="5" maxlength="3000" required data-i18n-attr="placeholder:problem.placeholder" placeholder="Например: шар не перетаскивается на телефоне"></textarea>
 <label for="reportContact"><span data-i18n="problem.contact">Как с вами связаться</span> <span data-i18n="problem.optional">(необязательно)</span></label>
 <input id="reportContact" name="contact" maxlength="120" autocomplete="off" data-i18n-attr="placeholder:problem.contactPlaceholder" placeholder="Telegram или почта">
-<div class="report-attach-row"><label class="report-attach" for="reportFiles" data-i18n="problem.attach">Прикрепить файлы</label><span data-i18n="problem.attachHint">Скриншоты, видео, PDF, текст. До 5 файлов, каждый до 5 МБ. Скриншот можно вставить прямо в сообщение.</span></div>
+<div class="report-attach-row"><label class="report-attach" for="reportFiles" data-i18n="problem.attach">Прикрепить файлы</label><span data-i18n="problem.attachHint">Скриншоты, видео, PDF, текст. До 5 файлов, каждый до 5 МБ. Файлы можно перетащить сюда, а скриншот — вставить прямо в сообщение.</span></div>
 <input class="report-file-input" id="reportFiles" type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,video/mp4,video/webm,video/quicktime,.txt,.log,.json,.csv">
 <ul class="report-files" id="reportFileList" data-i18n-attr="aria-label:problem.attached" aria-label="Прикреплённые файлы"></ul>
 <p class="report-status" id="reportStatus" role="status" aria-live="polite"></p>
