@@ -1,7 +1,7 @@
 /* Styles the mechanics workbench. Edit when its layout changes. */
 .mechanics-lab { min-height: 100vh; background: #f2f5f4; color: #18302e; }
 .mechanics-header { display:flex; align-items:center; gap:24px; padding:16px 24px; background:white; flex-wrap:wrap; }
-.mechanics-header span { margin-left:auto; }
+.mechanics-header > span:last-child { margin-left:auto; }
 .mechanics-layout { display:grid; grid-template-columns: 260px minmax(320px,1fr) 340px; gap:16px; padding:16px; align-items:start; }
 .mechanics-panel,.mechanics-controls { background:white; border-radius:16px; padding:18px; overflow:auto; }
 .mechanics-panel h1 { font-size:1.3rem; }.mechanics-panel h2,.mechanics-controls h2 { font-size:1rem; }
