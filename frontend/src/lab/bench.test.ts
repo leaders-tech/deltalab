@@ -7,7 +7,7 @@ Copy this pattern to test the drag-and-drop geometry of another experiment.
 
 import * as THREE from "three";
 import { clampToTable, rodHeightFromRay, tableDistance } from "./bench";
-import { PART_IDS, ROD_Z, STOPWATCH_SPOT, TABLE, isInstalled, itemOf, mountPose, trayPose } from "./equipment";
+import { FOOT, PART_IDS, ROD_X, ROD_Z, STOPWATCH_SPOT, TABLE, isInstalled, itemOf, mountPose, trayPose } from "./equipment";
 import { DEFAULT_SETUP } from "./state";
 
 describe("sliding the clamp along the rod", () => {
@@ -64,5 +64,12 @@ describe("mounted places", () => {
     expect(isInstalled(setup, "brass20")).toBe(true);
     expect(isInstalled(setup, "steel30")).toBe(false);
     expect(itemOf("wood30")).toBe("bob");
+  });
+
+  it("stands the rod on its foot, and the foot stays behind the swinging ball", () => {
+    expect(mountPose("stand", DEFAULT_SETUP).position.x).toBe(ROD_X);
+    expect(Math.abs(ROD_X)).toBeLessThan(FOOT.width / 2);
+    // The front edge of the foot is far enough behind the plane z = 0, so even a 3 cm ball never touches it.
+    expect(ROD_Z - FOOT.back + FOOT.length).toBeLessThan(-0.05);
   });
 });

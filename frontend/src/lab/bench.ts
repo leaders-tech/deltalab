@@ -9,8 +9,11 @@ import * as THREE from "three";
 import { BOB_IDS, CLAMP_MAX, CLAMP_MIN, HOOK, type BobId } from "./physics";
 import { fitString, hangingOn, missingFor, roundClampHeight, type PlaceOptions, type Setup, type SetupItemId } from "./state";
 import {
+  FOOT,
+  FOOT_Z,
   PART_IDS,
   RING_R,
+  ROD_X,
   ROD_Z,
   STOPWATCH_SPOT,
   TABLE,
@@ -136,18 +139,18 @@ export class Bench {
   private buildMarks() {
     const fill = () => new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.16, depthWrite: false });
     const stand = new THREE.Group();
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.26), fill());
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(FOOT.width, FOOT.length), fill());
     plate.rotation.x = -Math.PI / 2;
     const outline = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.PlaneGeometry(0.2, 0.26)),
+      new THREE.EdgesGeometry(new THREE.PlaneGeometry(FOOT.width, FOOT.length)),
       new THREE.LineBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.8 }),
     );
     outline.rotation.x = -Math.PI / 2;
     stand.add(plate, outline);
-    stand.position.set(0, 0.0015, ROD_Z - 0.03);
+    stand.position.set(ROD_X, 0.0015, ROD_Z + FOOT_Z);
     const rodLength = CLAMP_MAX - CLAMP_MIN + 0.04;
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, rodLength, 20, 1, true), fill());
-    rod.position.set(0, (CLAMP_MIN + CLAMP_MAX) / 2 + RING_R, ROD_Z);
+    rod.position.set(ROD_X, (CLAMP_MIN + CLAMP_MAX) / 2 + RING_R, ROD_Z);
     // The point mark is drawn over everything, so it is seen even behind the rod or the arm.
     const point = new THREE.Mesh(
       new THREE.SphereGeometry(0.011, 20, 14),
@@ -412,7 +415,7 @@ export class Bench {
         snapped = Math.min(tableDistance(free, place), tableDistance(pointer, place)) < SNAP_TABLE;
       } else if (id === "clamp") {
         // The clamp goes onto the rod at the height of the mouse pointer.
-        height = roundClampHeight(rodHeightFromRay(raycaster.ray.origin, raycaster.ray.direction, 0, ROD_Z) - RING_R);
+        height = roundClampHeight(rodHeightFromRay(raycaster.ray.origin, raycaster.ray.direction, ROD_X, ROD_Z) - RING_R);
         snapped = drag.locked || near(new THREE.Vector3(0, height + RING_R, ROD_Z));
       } else {
         snapped = near(mountPose(id, setup).position);

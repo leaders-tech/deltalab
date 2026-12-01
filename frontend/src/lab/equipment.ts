@@ -12,6 +12,12 @@ import { t } from "../shared/i18n";
 
 // The table top is y = 0. The suspension point is (0, clampHeight, 0); the pendulum swings in the plane z = 0.
 export const ROD_Z = -ARM_LENGTH; // the rod stands behind the swing plane
+export const ROD_X = -0.028; // the boss holds the rod and the arm side by side, so the rod stands a little left of the arm
+export const ROD_R = 0.006; // the rod is 12 mm thick
+// The foot of the stand: a black steel sheet with its long sides bent down. The rod stands `back` from its back edge,
+// the rest of the foot reaches forward under the arm.
+export const FOOT = { width: 0.14, length: 0.24, height: 0.022, back: 0.04 };
+export const FOOT_Z = FOOT.length / 2 - FOOT.back; // from the rod to the middle of the foot
 export const RING_R = 0.0075; // the ring goes around the arm; its lowest point is the suspension point
 export const TAPE_X = 0.03; // the tape hangs a little to the right of the string
 export const TAPE_Z = -0.028; // and behind the swing plane, so the ball passes in front of it
@@ -88,7 +94,7 @@ export function trayPose(id: PartId): Pose {
 export function mountPose(id: PartId, setup: Setup, height = setup.clampHeight): Pose {
   switch (id) {
     case "stand":
-      return pose(0, 0, ROD_Z);
+      return pose(ROD_X, 0, ROD_Z);
     case "clamp":
       return pose(0, height + RING_R, ROD_Z);
     case "string":
@@ -108,12 +114,15 @@ export function mountPose(id: PartId, setup: Setup, height = setup.clampHeight):
 
 /* ---------- materials and textures ---------- */
 
-export type Materials = Record<"alu" | "dark" | "thread" | "white" | "accent" | "yellow" | "mark", THREE.Material>;
+export type Materials = Record<"alu" | "dark" | "paint" | "plastic" | "brass" | "thread" | "white" | "accent" | "yellow" | "mark", THREE.Material>;
 
 export function makeMaterials(): Materials {
   return {
     alu: new THREE.MeshStandardMaterial({ color: 0xdfe1e4, metalness: 0.85, roughness: 0.22 }),
     dark: new THREE.MeshStandardMaterial({ color: 0x2e3642, metalness: 0.35, roughness: 0.42 }),
+    paint: new THREE.MeshStandardMaterial({ color: 0x17191c, metalness: 0.4, roughness: 0.38 }), // the black stand and boss
+    plastic: new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.75 }), // knobs and rubber pads
+    brass: new THREE.MeshStandardMaterial({ color: 0xc8a24c, metalness: 0.85, roughness: 0.32 }), // screws
     thread: new THREE.MeshStandardMaterial({ color: 0x1d1d1f, roughness: 0.6 }),
     white: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 }),
     accent: new THREE.MeshStandardMaterial({ color: 0x770101, roughness: 0.4 }),
@@ -200,32 +209,113 @@ function mesh(geometry: THREE.BufferGeometry, material: THREE.Material, x = 0, y
   return m;
 }
 
-/** Origin: the foot of the rod. */
+/** A box between two corners: x1…x2, y1…y2, z1…z2. */
+function box(material: THREE.Material, x1: number, x2: number, y1: number, y2: number, z1: number, z2: number): THREE.Mesh {
+  return mesh(new THREE.BoxGeometry(x2 - x1, y2 - y1, z2 - z1), material, (x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2);
+}
+
+/** A round bar along x from x1 to x2 (a screw, a collar), on the line y = 0, z = 0. */
+function barX(material: THREE.Material, radius: number, x1: number, x2: number): THREE.Mesh {
+  const bar = mesh(new THREE.CylinderGeometry(radius, radius, x2 - x1, 20), material, (x1 + x2) / 2, 0, 0);
+  bar.rotation.z = Math.PI / 2;
+  return bar;
+}
+
+/** Origin: the foot of the rod. Made like the school stand: a bent steel sheet on four rubber pads and a chrome rod. */
 function buildStand(m: Materials): THREE.Group {
   const g = new THREE.Group();
-  g.add(mesh(new THREE.BoxGeometry(0.2, 0.022, 0.26), m.dark, 0, 0.011, -0.03));
-  g.add(mesh(new THREE.CylinderGeometry(0.0065, 0.0065, ROD_HEIGHT, 24), m.alu, 0, 0.022 + ROD_HEIGHT / 2, 0));
-  g.add(mesh(new THREE.SphereGeometry(0.008, 16, 10), m.alu, 0, 0.022 + ROD_HEIGHT, 0));
-  g.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, ROD_HEIGHT, 8), m.mark, 0, 0.022 + ROD_HEIGHT / 2, 0));
+  const { width: w, length: l, height: h } = FOOT;
+  const sheet = 0.002; // steel sheet thickness
+  const bend = 0.005; // outer radius of the bends
+  const pad = 0.006; // rubber pads
+  const cut = 0.011; // in the middle the bent sides are cut higher, so the foot stands only on its four ends
+  const end = 0.05; // length of each end that reaches down to a pad
+  // The cross-section of the sheet (the top and the two sides bent down), pulled along the whole foot.
+  const s = new THREE.Shape();
+  s.moveTo(-w / 2, cut);
+  s.lineTo(-w / 2, h - bend);
+  s.absarc(-w / 2 + bend, h - bend, bend, Math.PI, Math.PI / 2, true);
+  s.lineTo(w / 2 - bend, h);
+  s.absarc(w / 2 - bend, h - bend, bend, Math.PI / 2, 0, true);
+  s.lineTo(w / 2, cut);
+  s.lineTo(w / 2 - sheet, cut);
+  s.lineTo(w / 2 - sheet, h - bend);
+  s.absarc(w / 2 - bend, h - bend, bend - sheet, 0, Math.PI / 2, false);
+  s.lineTo(-w / 2 + bend, h - sheet);
+  s.absarc(-w / 2 + bend, h - bend, bend - sheet, Math.PI / 2, Math.PI, false);
+  s.lineTo(-w / 2 + sheet, cut);
+  s.closePath();
+  const body = new THREE.ExtrudeGeometry(s, { depth: l, bevelEnabled: false, curveSegments: 6 });
+  body.translate(0, 0, FOOT_Z - l / 2);
+  g.add(new THREE.Mesh(body, m.paint));
+  // The four ends of the bent sides reach down to the rubber pads.
+  const back = FOOT_Z - l / 2;
+  const front = FOOT_Z + l / 2;
+  for (const x of [-w / 2 + sheet / 2, w / 2 - sheet / 2]) {
+    for (const [z1, z2] of [
+      [back, back + end],
+      [front - end, front],
+    ]) {
+      g.add(box(m.paint, x - sheet / 2, x + sheet / 2, pad, cut, z1, z2));
+      g.add(box(m.plastic, x - 0.0035, x + 0.0035, 0, pad, z1, z2));
+    }
+  }
+  // Under the sheet the rod is held by a washer and a nut.
+  const under = h - sheet;
+  g.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.0015, 24), m.alu, 0, under - 0.00075, 0));
+  g.add(mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.006, 6), m.alu, 0, under - 0.0045, 0));
+  g.add(mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.004, 12), m.alu, 0, under - 0.0095, 0));
+  g.add(mesh(new THREE.CylinderGeometry(ROD_R, ROD_R, ROD_HEIGHT, 28), m.alu, 0, h + ROD_HEIGHT / 2, 0));
+  g.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, ROD_HEIGHT, 8), m.mark, 0, h + ROD_HEIGHT / 2, 0));
   return g;
 }
 
-/** Origin: the centre of the muff, on the axis of the arm. The arm points along +z to the ring. */
+/**
+ * The boss with the arm. Origin: on the axis of the arm, where the boss holds it; the arm points along +z to the ring.
+ * The boss is like the school one: a black block with a hook for the rod (at x = ROD_X) and a hook for the arm,
+ * each with a brass screw and a black star knob. Both screws lie on one line along x.
+ */
 function buildClamp(m: Materials): THREE.Group {
   const g = new THREE.Group();
   const reach = ARM_LENGTH + 0.014; // the arm goes a little past the ring
-  g.add(mesh(new THREE.BoxGeometry(0.036, 0.04, 0.036), m.dark));
-  const screw = mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.05, 12), m.alu, 0.035, 0, 0);
-  screw.rotation.z = Math.PI / 2;
-  const knob = mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.01, 20), m.dark, 0.062, 0, 0);
-  knob.rotation.z = Math.PI / 2;
-  const arm = mesh(new THREE.CylinderGeometry(0.0045, 0.0045, reach, 16), m.alu, 0, 0, reach / 2);
+  const tail = 0.025; // and a little out of the back of the boss
+  const armR = 0.0045;
+  const rodIn = ROD_X + ROD_R; // the side of the rod that touches the block
+  const rodOut = ROD_X - ROD_R; // the side of the rod the screw presses on
+  // The block between the rod and the arm.
+  g.add(box(m.paint, rodIn - 0.001, -armR + 0.001, -0.011, 0.011, -0.011, 0.011));
+  // The hook around the rod: behind the rod and on its far side, open to the front.
+  g.add(box(m.paint, rodOut - 0.01, rodIn, -0.009, 0.009, -ROD_R - 0.006, -ROD_R - 0.001));
+  g.add(box(m.paint, rodOut - 0.01, rodOut - 0.005, -0.009, 0.009, -ROD_R - 0.006, 0.007));
+  // The hook around the arm: under the arm and on its far side, open at the top.
+  g.add(box(m.paint, -0.006, armR + 0.01, -armR - 0.006, -armR - 0.001, -0.009, 0.009));
+  g.add(box(m.paint, armR + 0.005, armR + 0.01, -armR - 0.006, 0.009, -0.009, 0.009));
+  // Collars on the hooks, screws and knobs.
+  const star = new THREE.Shape();
+  for (let i = 0; i < 84; i += 1) {
+    const a = (i / 84) * Math.PI * 2;
+    const r = 0.0128 + 0.0016 * Math.cos(7 * a); // seven round lobes
+    if (i === 0) star.moveTo(r, 0);
+    else star.lineTo(r * Math.cos(a), r * Math.sin(a));
+  }
+  star.closePath();
+  const head = new THREE.ExtrudeGeometry(star, { depth: 0.006, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.001, bevelSegments: 2 });
+  head.translate(0, 0, -0.003);
+  head.rotateY(Math.PI / 2);
+  const rodWall = rodOut - 0.01;
+  const armWall = armR + 0.01;
+  g.add(barX(m.paint, 0.006, rodWall - 0.008, rodWall), barX(m.paint, 0.006, armWall, armWall + 0.008));
+  g.add(barX(m.brass, 0.0028, rodWall - 0.018, rodOut), barX(m.brass, 0.0028, armR, armWall + 0.018));
+  g.add(barX(m.plastic, 0.0065, rodWall - 0.024, rodWall - 0.018), barX(m.plastic, 0.0065, armWall + 0.018, armWall + 0.024));
+  g.add(mesh(head, m.plastic, rodWall - 0.0285, 0, 0), mesh(head, m.plastic, armWall + 0.0285, 0, 0));
+  const arm = mesh(new THREE.CylinderGeometry(armR, armR, reach + tail, 16), m.alu, 0, 0, (reach - tail) / 2);
   arm.rotation.x = Math.PI / 2;
   const tip = mesh(new THREE.SphereGeometry(0.006, 14, 10), m.alu, 0, 0, reach);
   // The ring lies across the arm (its axis is the arm axis), so the arm passes through the hole and does not cut the ring.
   const ring = mesh(new THREE.TorusGeometry(RING_R, 0.0018, 10, 28), m.alu, 0, 0, ARM_LENGTH);
   const hit = mesh(new THREE.BoxGeometry(0.07, 0.07, reach + 0.04), m.mark, 0, 0, reach / 2);
-  g.add(screw, knob, arm, tip, ring, hit);
+  const hitBoss = box(m.mark, rodWall - 0.04, armWall + 0.04, -0.025, 0.025, -0.025, 0.025);
+  g.add(arm, tip, ring, hit, hitBoss);
   return g;
 }
 
