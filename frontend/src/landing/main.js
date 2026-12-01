@@ -36,6 +36,7 @@ const shrink = (obj, s) => { obj.scale.setScalar(Math.max(.001, s)); obj.visible
 // The arm sticks out of the stand towards the viewer (along z), so the swing plane z = 0 is free:
 // the ball and the thread never pass through the rod, the base, or the arm, at any length and angle.
 const WORLD_PER_M = 2.6, PIVOT_Y = 2.0, MAX = 60 * RAD, ARM = 1.7, RING_R = .075, ARM_Y = PIVOT_Y + RING_R;
+const BOB_R = .2; // world units, the radius of the ball
 const lengthControl = $('lengthControl'), angleControl = $('angleControl'), playBtn = $('playBtn');
 const model = new Pendulum({ length: .8, amplitude: 20 * RAD, damping: .12 });
 let angle = 20 * RAD, playing = !reduced, dragging = false, period = null, lastCross = null, heroVisible = true;
@@ -161,8 +162,9 @@ if (webgl) {
     add(new THREE.Mesh(new THREE.TorusGeometry(RING_R, .016, 12, 40), m.alu), 0, ARM_Y, 0);
     const swing = new THREE.Group(); swing.position.set(0, PIVOT_Y, 0); g.add(swing);
     const thread = new THREE.Mesh(new THREE.CylinderGeometry(.013, .013, 1, 8), m.thread); swing.add(thread);
-    const bob = new THREE.Mesh(new THREE.SphereGeometry(.3, 64, 40), m.bob); swing.add(bob);
-    const setLength = (L) => { thread.scale.y = L - .3; thread.position.y = -(L - .3) / 2; bob.position.y = -L; };
+    // The ball is a third smaller than it was (report #33), so it looks like a lab weight next to the stand.
+    const bob = new THREE.Mesh(new THREE.SphereGeometry(BOB_R, 64, 40), m.bob); swing.add(bob);
+    const setLength = (L) => { thread.scale.y = L - BOB_R; thread.position.y = -(L - BOB_R) / 2; bob.position.y = -L; };
     return { g, parts, swing, bob, setLength };
   }
 

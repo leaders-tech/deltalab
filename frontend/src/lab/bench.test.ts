@@ -6,7 +6,7 @@ Copy this pattern to test the drag-and-drop geometry of another experiment.
 */
 
 import * as THREE from "three";
-import { clampToTable, rodHeightFromRay, tableDistance } from "./bench";
+import { Bench, KNOB_TURN, clampToTable, rodHeightFromRay, tableDistance } from "./bench";
 import { FOOT, PART_IDS, ROD_X, ROD_Z, STOPWATCH_SPOT, TABLE, isInstalled, itemOf, mountPose, trayPose } from "./equipment";
 import { DEFAULT_SETUP } from "./state";
 
@@ -71,5 +71,51 @@ describe("mounted places", () => {
     expect(Math.abs(ROD_X)).toBeLessThan(FOOT.width / 2);
     // The front edge of the foot is far enough behind the plane z = 0, so even a 3 cm ball never touches it.
     expect(ROD_Z - FOOT.back + FOOT.length).toBeLessThan(-0.05);
+  });
+});
+
+describe("the star knobs of the boss (report #35)", () => {
+  // jsdom has no 2D canvas; the printed scales of the equipment only need something to draw on.
+  beforeEach(() => {
+    const context = new Proxy({}, { get: (_, key) => (key === "measureText" ? () => ({ width: 10 }) : () => {}), set: () => true });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  function bench() {
+    const events = { onPlace: () => {}, onRemove: () => {}, onHint: () => {}, onHover: () => {} };
+    const b = new Bench(new THREE.Scene(), new THREE.PerspectiveCamera(), document.createElement("canvas"), events as never, () => new THREE.Vector3());
+    const setup = { ...DEFAULT_SETUP, stand: true, clamp: true, clampHeight: 0.8 };
+    b.setSetup(setup);
+    // Let everything fly to its place.
+    for (let i = 0; i < 200; i += 1) b.update(1000 + i * 16, 0.016);
+    return { b, setup };
+  }
+
+  it("turn a little while the boss slides along the rod, and stop after it", () => {
+    const { b, setup } = bench();
+    const before = b.knobTurn;
+    b.setSetup({ ...setup, clampHeight: 0.7 });
+    const turns: number[] = [];
+    for (let frame = 0; frame < 150; frame += 1) {
+      b.update(5000 + frame * 16, 0.016);
+      turns.push(b.knobTurn - before);
+    }
+    // 10 cm down: the knobs turn KNOB_TURN · 0,1 rad (about 115°), smoothly and not at once…
+    expect(turns[0]).toBeLessThan(0);
+    expect(Math.abs(turns[0])).toBeLessThan(KNOB_TURN * 0.1 * 0.5);
+    // …and they are at rest about a second later.
+    expect(turns[60]).toBeCloseTo(-KNOB_TURN * 0.1, 3);
+    expect(turns[149]).toBe(turns[60]);
+  });
+
+  it("do not turn while the boss flies from the table to the rod", () => {
+    const events = { onPlace: () => {}, onRemove: () => {}, onHint: () => {}, onHover: () => {} };
+    const b = new Bench(new THREE.Scene(), new THREE.PerspectiveCamera(), document.createElement("canvas"), events as never, () => new THREE.Vector3());
+    b.setSetup({ ...DEFAULT_SETUP, stand: true });
+    for (let i = 0; i < 100; i += 1) b.update(1000 + i * 16, 0.016);
+    b.setSetup({ ...DEFAULT_SETUP, stand: true, clamp: true, clampHeight: 0.8 });
+    for (let i = 0; i < 200; i += 1) b.update(3000 + i * 16, 0.016);
+    expect(b.knobTurn).toBe(0);
   });
 });

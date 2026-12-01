@@ -1,5 +1,6 @@
 /*
-This file checks the shape of the thread (thread.ts): straight when tight, sagging when slack, not stretching.
+This file checks the shape of the thread (thread.ts): straight when tight, sagging when slack, not stretching, and
+trembling for a moment after it snaps tight.
 Edit it when thread.ts changes; copy a test here for another rope.
 */
 
@@ -76,5 +77,42 @@ describe("thread", () => {
     for (let i = 0; i < 12; i += 1) a.step(1 / 12, PIVOT, lifted, LENGTH, HOOK);
     for (let i = 0; i < 120; i += 1) b.step(1 / 120, PIVOT, lifted, LENGTH, HOOK);
     expect(a.end.distanceTo(b.end)).toBeLessThan(1e-9);
+  });
+
+  it("trembles for a moment after a slack thread snaps tight, then is straight (report #34)", () => {
+    const thread = new Thread();
+    const hanging = PIVOT.clone().add(new Vector3(0, -(LENGTH + HOOK), 0));
+    thread.setStraight(PIVOT, hanging, HOOK);
+    const lifted = PIVOT.clone().add(new Vector3(-0.15, -0.2, 0));
+    for (let i = 0; i < 30; i += 1) thread.step(1 / 60, PIVOT, lifted, LENGTH, HOOK);
+    const slackBend = bend(thread);
+    expect(slackBend).toBeGreaterThan(0.02);
+    // The ball pulls the thread tight again.
+    thread.setStraight(PIVOT, hanging, HOOK, 1 / 60);
+    expect(thread.straight).toBe(false);
+    expect(bend(thread)).toBeGreaterThan(0.5 * slackBend);
+    expect(thread.end.distanceTo(hanging)).toBeCloseTo(HOOK, 9);
+    let frames = 0;
+    let shrinking = Infinity;
+    while (!thread.straight && frames < 200) {
+      thread.setStraight(PIVOT, hanging, HOOK, 1 / 60);
+      frames += 1;
+      if (frames === 6) shrinking = bend(thread);
+    }
+    expect(shrinking).toBeLessThan(0.3 * slackBend);
+    expect(frames / 60).toBeGreaterThan(0.15); // not at once…
+    expect(frames / 60).toBeLessThan(0.5); // …but quickly
+    expect(bend(thread)).toBeLessThan(1e-12);
+  });
+
+  it("does not tremble when it was never slack, or when calmed", () => {
+    const thread = new Thread();
+    const ball = PIVOT.clone().add(new Vector3(0.1, -(LENGTH + HOOK) * 0.99, 0));
+    thread.setStraight(PIVOT, ball, HOOK, 1 / 60);
+    expect(thread.straight).toBe(true);
+    for (let i = 0; i < 10; i += 1) thread.step(1 / 60, PIVOT, PIVOT.clone().add(new Vector3(0, -0.3, 0)), LENGTH, HOOK);
+    thread.calm();
+    thread.setStraight(PIVOT, ball, HOOK, 1 / 60);
+    expect(thread.straight).toBe(true);
   });
 });

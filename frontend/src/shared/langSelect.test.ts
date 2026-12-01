@@ -96,4 +96,19 @@ describe("flags", () => {
     };
     for (const stripe of stripes) expect(area(stripe) / (Math.PI * 225)).toBeCloseTo(1 / 3, 2);
   });
+
+  it("uses the real UK and Kazakh flags, safe to show many times on one page (report #32)", () => {
+    // Union Jack: navy field, white and red crosses. Kazakhstan: sky-blue field with the golden sun, eagle and ornament.
+    expect(FLAG_SVG.en).toMatch(/fill="#012169"/);
+    expect(FLAG_SVG.en).toMatch(/fill="#C8102E"/);
+    expect(FLAG_SVG.kk).toMatch(/fill="#00abc2"/);
+    expect(FLAG_SVG.kk).toMatch(/fill="#ffec2d"/);
+    expect(FLAG_SVG.kk.match(/<path/g)!.length).toBeGreaterThan(40); // rays, eagle and ornament, not a sketch
+    for (const svg of Object.values(FLAG_SVG)) {
+      expect(svg.startsWith("<svg viewBox=")).toBe(true);
+      expect(svg).toContain('aria-hidden="true"');
+      // Flags appear several times at once (menu, quick panel, settings): no ids, no <use> pointing at ids.
+      expect(svg).not.toMatch(/\sid=|<use|xlink/);
+    }
+  });
 });

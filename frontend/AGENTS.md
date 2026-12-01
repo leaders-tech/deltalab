@@ -34,7 +34,8 @@
   for all three languages (see the root `AGENTS.md`). The landing page HTML uses `data-i18n` / `data-i18n-attr`.
   Numbers use `DECIMAL` from `i18n.ts` (`fmt` in `src/lab/analysis.ts`): a point in English, a comma otherwise.
 - Check long Kazakh texts in the top bar, buttons and lab panels on a phone width too.
-- The language menu and the language buttons show round flags from `src/shared/flags.ts` (the UK flag for English).
+- The language menu and the language buttons show round flags from `src/shared/flags.ts` (the UK flag for English);
+  the UK and Kazakh art is from flag-icons (MIT, `src/shared/flags/README.md`), the Russian stripes are drawn in code.
 - Keep browser API calls POST-based in this template — that is a deliberate teaching choice.
 - Student-facing frontend config belongs in the root `.env` and `.docker.env` files, not in frontend-only env files.
 - Keep frontend JSON calls on `/api/...` so same-origin production routing stays simple.

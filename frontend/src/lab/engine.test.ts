@@ -1,11 +1,13 @@
 /*
 This file checks the lab engine without 3D: the stopwatch counts the same time as the pendulum, holding and releasing work,
-and a ball lifted on a slack thread falls and then swings.
+a ball lifted on a slack thread falls and then swings, and the thread springs back for a moment when it snaps tight.
 Edit this file when engine.ts changes.
 Copy this pattern (a fake scene and a hand-driven frame loop) to test another live experiment.
 */
 
 import { vi } from "vitest";
+
+const stretches: number[] = [];
 
 vi.mock("./scene", () => ({
   LabScene: class {
@@ -14,6 +16,9 @@ vi.mock("./scene", () => ({
     setAssembling() {}
     setTheta() {}
     setSlack() {}
+    setStretch(stretch: number) {
+      stretches.push(stretch);
+    }
     render() {
       return false;
     }
@@ -130,6 +135,44 @@ describe("lab engine", () => {
     run(2 * exactPeriod(0.5, BOBS.steel30, 0.3));
     expect(engine.snapshot().oscillations).toBeGreaterThanOrEqual(1);
     expect(Math.abs(engine.theta)).toBeLessThan(Math.PI / 2);
+    engine.dispose();
+  });
+
+  it("lets the thread stretch a little and spring back for a fraction of a second when it snaps tight (report #34)", () => {
+    const engine = readyEngine();
+    const d = pivotToCentre(0.5, BOBS.steel30);
+    stretches.length = 0;
+    engine.holdAt(0, -(d - 0.08)); // 8 cm higher than where the thread is tight, straight below the clamp
+    engine.release();
+    let snapped = -1;
+    let longest = 0;
+    let shortest = 0;
+    for (let i = 0; i < 120; i += 1) {
+      run(0.005, 5);
+      if (snapped < 0 && !engine.isSlack) snapped = i;
+      longest = Math.max(longest, engine.stretch);
+      shortest = Math.min(shortest, engine.stretch);
+    }
+    expect(snapped).toBeGreaterThan(0);
+    // A 8 cm fall gives about 1,25 m/s: the thread stretches about a centimetre and springs back, not 0 and not 10 cm.
+    expect(longest).toBeGreaterThan(0.005);
+    expect(longest).toBeLessThan(0.02);
+    expect(shortest).toBeLessThan(0); // the ball bounces up a little
+    expect(engine.stretch).toBe(0); // calm again after 0,6 s
+    expect(stretches.at(-1)).toBe(0);
+    engine.dispose();
+  });
+
+  it("forgets the spring-back when the ball is caught", () => {
+    const engine = readyEngine();
+    const d = pivotToCentre(0.5, BOBS.steel30);
+    engine.holdAt(0, -(d - 0.08));
+    engine.release();
+    while (engine.isSlack) run(0.005, 5);
+    run(0.01, 5);
+    expect(engine.stretch).not.toBe(0);
+    engine.hold(0.2);
+    expect(engine.stretch).toBe(0);
     engine.dispose();
   });
 

@@ -1,6 +1,7 @@
 /*
-This file checks landing page CSS rules that came from reports: the logo words start together with the triangle,
-and the accent button in the top bar has white text.
+This file checks landing page rules that came from reports: the logo words start together with the triangle,
+the accent button in the top bar has white text, the readout does not push the sliders, the cards have no gap under
+the title, and the ball on the stand is small.
 Edit this file when the logo animation or the top bar buttons change.
 Copy a test pattern here when another landing CSS rule must not break again.
 */
@@ -8,6 +9,7 @@ Copy a test pattern here when another landing CSS rule must not break again.
 import { describe, expect, it } from "vitest";
 // "?raw" gives the file as text (a Vite feature).
 import css from "./landing.css?raw";
+import main from "./main.js?raw";
 
 function rule(selector: string): string {
   const start = css.indexOf(`${selector} {`);
@@ -24,5 +26,25 @@ describe("landing.css", () => {
 
   it("keeps white text on the accent button in the top bar (report #13)", () => {
     expect(rule(".nav .pill")).toContain("color: #fff");
+  });
+
+  it("gives each readout value a box of fixed width, so a changing time does not move the sliders (report #30)", () => {
+    const readout = rule(".readout");
+    expect(readout).toMatch(/grid-template-columns: \d+px \d+px \d+px/);
+    expect(rule(".readout dd")).toContain("font-variant-numeric: tabular-nums");
+    // Room for "100,0 с" in the time box at 28px (about 17px per digit).
+    const time = Number(/grid-template-columns: \d+px \d+px (\d+)px/.exec(readout)![1]);
+    expect(time).toBeGreaterThanOrEqual(5 * 17 + 8 + 20);
+  });
+
+  it("puts the card text right under its title (report #31)", () => {
+    expect(rule(".card")).not.toContain("min-height");
+    expect(rule(".card p")).not.toContain("margin-top: auto");
+    expect(Number(/margin-top: (\d+)px/.exec(rule(".card p"))![1])).toBeLessThanOrEqual(16);
+  });
+
+  it("draws a smaller ball on the stand (report #33)", () => {
+    expect(Number(/const BOB_R = ([\d.]+)/.exec(main)![1])).toBeLessThan(0.3);
+    expect(main).toContain("new THREE.SphereGeometry(BOB_R");
   });
 });

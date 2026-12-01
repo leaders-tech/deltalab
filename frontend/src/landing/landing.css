@@ -451,8 +451,10 @@ input[type="range"]::-moz-range-thumb {
   background: #fff;
   border: 1px solid var(--hair);
 }
+/* Each value has a box of fixed width, so a growing time (9,9 → 10,0 → 100,0 s) never moves the sliders (report #30). */
 .readout {
-  display: flex;
+  display: grid;
+  grid-template-columns: 104px 132px 120px;
   gap: 28px;
 }
 .readout dt {
@@ -465,6 +467,7 @@ input[type="range"]::-moz-range-thumb {
   line-height: 1.15;
   letter-spacing: 0.007em;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .readout small {
   font-size: 14px;
@@ -683,7 +686,6 @@ input[type="range"]::-moz-range-thumb {
   background: var(--paper);
   border-radius: 28px;
   padding: 36px 32px;
-  min-height: 320px;
   display: flex;
   flex-direction: column;
 }
@@ -695,9 +697,9 @@ input[type="range"]::-moz-range-thumb {
   overflow-wrap: break-word;
   hyphens: manual;
 }
+/* The text follows the title closely (report #31: there was a big empty gap between them). */
 .card p {
-  margin-top: auto;
-  padding-top: 40px;
+  margin-top: 14px;
   color: var(--gray);
 }
 .access {
@@ -800,7 +802,8 @@ footer .wrap {
 }
 @media (max-width: 520px) {
   .readout {
-    gap: 18px;
+    grid-template-columns: 84px 106px 96px;
+    gap: 14px;
   }
   .readout dd {
     font-size: 22px;

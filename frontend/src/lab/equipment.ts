@@ -307,7 +307,12 @@ function buildClamp(m: Materials): THREE.Group {
   g.add(barX(m.paint, 0.006, rodWall - 0.008, rodWall), barX(m.paint, 0.006, armWall, armWall + 0.008));
   g.add(barX(m.brass, 0.0028, rodWall - 0.018, rodOut), barX(m.brass, 0.0028, armR, armWall + 0.018));
   g.add(barX(m.plastic, 0.0065, rodWall - 0.024, rodWall - 0.018), barX(m.plastic, 0.0065, armWall + 0.018, armWall + 0.024));
-  g.add(mesh(head, m.plastic, rodWall - 0.0285, 0, 0), mesh(head, m.plastic, armWall + 0.0285, 0, 0));
+  // The star knobs turn a little while the boss slides along the rod (bench.ts, report #35).
+  const rodKnob = mesh(head, m.plastic, rodWall - 0.0285, 0, 0);
+  const armKnob = mesh(head, m.plastic, armWall + 0.0285, 0, 0);
+  rodKnob.userData.knob = true;
+  armKnob.userData.knob = true;
+  g.add(rodKnob, armKnob);
   const arm = mesh(new THREE.CylinderGeometry(armR, armR, reach + tail, 16), m.alu, 0, 0, (reach - tail) / 2);
   arm.rotation.x = Math.PI / 2;
   const tip = mesh(new THREE.SphereGeometry(0.006, 14, 10), m.alu, 0, 0, reach);

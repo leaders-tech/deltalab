@@ -19,6 +19,8 @@ Copy a block pattern here when you add another kind of page or panel.
   --link: #770101;
   --ember: #b64400;
   --tint: #eeeedc;
+  /* The background behind the 3D experiment: a calm grey-blue, not yellow (owner's request, Dec 1). */
+  --lab-bg: #e1e7ed;
   --good: #1d7a3a;
   --bad: #c0362c;
   --series-1: #2a78d6;
@@ -926,7 +928,7 @@ input[type="range"]:disabled {
   height: min(72vh, 720px);
   min-height: 440px;
   border-radius: 24px;
-  background: var(--tint);
+  background: var(--lab-bg);
   overflow: hidden;
 }
 

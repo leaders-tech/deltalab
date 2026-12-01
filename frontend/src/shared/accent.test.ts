@@ -1,6 +1,7 @@
 /*
 This file checks the accent colour of the site (report #29): the dark red #770101 in both stylesheets, and no old blue
-left in the styles, the downloaded report, or the 3D accent parts of the lab and the landing page.
+left in the styles, the downloaded report, or the 3D accent parts of the lab and the landing page; and the calm
+grey-blue background behind the 3D experiment.
 Edit this file when the accent colour changes.
 */
 
@@ -34,5 +35,16 @@ describe("accent colour", () => {
     for (const text of [appCss, landingCss, langCss, landingJs, bench, equipment, report]) {
       for (const blue of OLD_BLUE) expect(text).not.toMatch(blue);
     }
+  });
+
+  it("puts a calm grey-blue, not yellow, behind the 3D experiment", () => {
+    const start = appCss.indexOf(".stage3d {");
+    expect(appCss.slice(start, appCss.indexOf("}", start))).toContain("background: var(--lab-bg);");
+    const hex = /--lab-bg: #([0-9a-f]{6});/i.exec(appCss)![1];
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    expect(b).toBeGreaterThan(r); // blue, not yellow
+    expect(b).toBeGreaterThanOrEqual(g);
+    expect(b - r).toBeLessThanOrEqual(16); // only a little colour: grey-blue
+    expect(r).toBeGreaterThan(200); // light, the equipment stays easy to see
   });
 });

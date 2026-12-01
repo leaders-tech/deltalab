@@ -82,6 +82,7 @@ export class LabScene {
   private theta = 0;
   /** Where the ball centre is while the thread is slack (from the suspension point), null while it is tight. */
   private slack: THREE.Vector3 | null = null;
+  private stretch = 0; // m, the thread is a little longer for a moment after it snaps tight
   private grabOffset = new THREE.Vector3(); // from the pointer to the ball centre, so a grab does not make the ball jump
   private fly: { position: THREE.Vector3; target: THREE.Vector3 } | null = null;
   private dirty = true;
@@ -314,6 +315,14 @@ export class LabScene {
     }
   }
 
+  /** The thread is this much longer for a moment after it snapped tight, m (ThreadSpring in physics.ts). */
+  setStretch(stretch: number): void {
+    if (stretch !== this.stretch) {
+      this.stretch = stretch;
+      this.dirty = true;
+    }
+  }
+
   /** The ball on a slack thread, its centre at (x, y) metres from the suspension point in the swing plane. */
   setSlack(x: number, y: number): void {
     if (!this.slack) this.slack = new THREE.Vector3();
@@ -344,14 +353,15 @@ export class LabScene {
     if (!ballShown) {
       // No ball yet: the thread hangs straight down while it unrolls.
       ball.y -= view.stringLength * shown;
+      this.thread.calm();
       this.thread.setStraight(pivot, ball, 0);
     } else if (this.slack) {
       ball.add(this.slack);
       this.thread.step(dt, pivot, ball, view.stringLength, hook);
     } else {
-      const d = view.stringLength + hook;
+      const d = view.stringLength + this.stretch + hook;
       ball.add(new THREE.Vector3(Math.sin(this.theta) * d, -Math.cos(this.theta) * d, 0));
-      this.thread.setStraight(pivot, ball, hook);
+      this.thread.setStraight(pivot, ball, hook, dt);
     }
     const end = this.thread.end;
     this.stringMesh.visible = shown > 0 && this.thread.straight;
@@ -387,7 +397,7 @@ export class LabScene {
     this.lastNow = now;
     let animating = this.bench.update(now, dt);
     this.drawSwing(now, dt);
-    if (this.slack) animating = true; // the slack thread keeps moving
+    if (this.slack || !this.thread.straight) animating = true; // the slack or still trembling thread keeps moving
     if (this.fly && this.dragging === null && this.carrying === null) {
       // The same flight time on fast and slow computers.
       const k = 1 - Math.exp(-dt * 6);

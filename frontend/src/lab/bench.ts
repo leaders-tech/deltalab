@@ -47,6 +47,8 @@ const FLY_SPEED = 11; // 1/s: how fast pieces fly to their place
 const CLICK_PX = 4; // a press that moves less than this is a click, not a drag
 const WAIT_MS = 700; // how long a dropped piece waits for the page to accept it before it flies back
 const GROW_MS = 350; // the string and the tape unroll this long after they are fixed
+export const KNOB_TURN = 20; // rad per metre: the star knobs of the boss turn this much while it slides along the rod
+const KNOB_EASE = 9; // 1/s: the knobs catch up with the slide smoothly and stop a moment after it
 const ACCENT = 0x770101;
 
 // Pieces that look different once mounted: the coil becomes a straight string, a ball moves to the swing, the case becomes the hanging tape.
@@ -102,6 +104,9 @@ export class Bench {
   private lifted: PartId | null = null; // a mounted string or tape that the student is pulling off
   private previewHeight: number | null = null; // the clamp height while the clamp slides on the rod
   private pendingUntil = 0; // lifted and previewHeight wait this long for the new setup from the page
+  private knobLastY: number | null = null; // where the boss was on the rod in the last frame
+  private knobTarget = 0; // radians the knobs should be turned by now
+  private knobAngle = 0; // radians they are turned (catching up with knobTarget)
   private tapeStrip: THREE.Group | null = null;
   private tapeHeight = -1;
   private marks: { stand: THREE.Group; rod: THREE.Mesh; point: THREE.Mesh; spot: THREE.Mesh };
@@ -256,6 +261,31 @@ export class Bench {
     }
   }
 
+  /**
+   * Report #35: while the boss slides along the rod (the slider or the mouse), its star knobs turn a little, as if the
+   * hand loosened the screw. They turn with the height change and come to rest a moment after the boss stops.
+   */
+  private turnKnobs(dt: number): boolean {
+    const clamp = this.parts.get("clamp");
+    if (!clamp || !this.setup) return false;
+    const drag = this.drag;
+    const onRod = drag?.part === clamp ? drag.installed && drag.snapped : isInstalled(this.setup, "clamp") && clamp.arrived;
+    const y = clamp.object.position.y;
+    if (onRod && this.knobLastY !== null) this.knobTarget += (y - this.knobLastY) * KNOB_TURN;
+    this.knobLastY = onRod ? y : null;
+    this.knobAngle += (this.knobTarget - this.knobAngle) * (1 - Math.exp(-dt * KNOB_EASE));
+    if (Math.abs(this.knobTarget - this.knobAngle) < 1e-3) this.knobAngle = this.knobTarget;
+    clamp.object.traverse((child) => {
+      if (child.userData.knob) child.rotation.x = this.knobAngle;
+    });
+    return this.knobAngle !== this.knobTarget;
+  }
+
+  /** How far the star knobs of the boss are turned now, radians (for tests). */
+  get knobTurn(): number {
+    return this.knobAngle;
+  }
+
   /** Move every piece a little towards its place. Returns true while something still moves. */
   update(now: number, dt: number): boolean {
     const setup = this.setup;
@@ -304,6 +334,7 @@ export class Bench {
       if (grow > 0 && grow < 1) moving = true;
     }
     if (setup.string && this.stringShown(now) < 1 && this.parts.get("string")!.arrived) moving = true;
+    if (this.turnKnobs(dt)) moving = true;
     this.marks.stand.visible = this.assembling && (!setup.stand || this.drag?.part.id === "stand");
     return moving;
   }

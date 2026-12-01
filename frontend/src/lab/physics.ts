@@ -250,8 +250,15 @@ export class SlackFlight {
     return dt;
   }
 
+  /** Speed of the ball away from the suspension point, m/s (positive when the thread is being pulled). */
+  get outwardSpeed(): number {
+    const r = Math.hypot(this.x, this.y);
+    return r > 0 ? (this.x * this.vx + this.y * this.vy) / r : 0;
+  }
+
   /**
-   * The thread snaps tight. It does not stretch, so the ball loses its speed along the thread at once. The pull of the
+   * The thread snaps tight. It barely stretches, so the swing starts as if the ball lost its speed along the thread at once
+   * (the short spring-back of the thread is ThreadSpring below and does not change the swing). The pull of the
    * thread goes through the suspension point, so the angular momentum about it stays: m (x·vy − y·vx) = I ω.
    * Returns the angle from the vertical and the angular speed of the pendulum that starts now.
    */
@@ -260,5 +267,42 @@ export class SlackFlight {
     const r2 = this.x * this.x + this.y * this.y;
     const omega = r2 > 0 ? ((this.x * this.vy - this.y * this.vx) / r2) * this.c.inertiaShare : 0;
     return { theta, omega };
+  }
+}
+
+/**
+ * A real thread is not perfectly stiff (report #34): when a slack thread snaps tight, it stretches a little and springs
+ * back a few times within a fraction of a second, instead of stopping dead. The stretch s (metres) is a damped
+ * oscillation s'' + 2ζω s' + ω² s = 0 with s(0) = 0 and s'(0) = the ball's speed along the thread at the snap.
+ * The numbers are those of a school pendulum thread with a 10–110 g ball: about 14 Hz, damped to a few per cent in
+ * 0.2 s, about a centimetre for a ball that falls 5 cm. The swing itself (angle and period) is not changed by it:
+ * the stretch is far shorter than one swing, and a still pendulum hangs at its full length as before.
+ */
+export class ThreadSpring {
+  static readonly FREQUENCY = 14; // Hz, the bounce of the ball on the thread
+  static readonly DAMPING = 0.18; // share of the critical damping
+  static readonly MAX_SPEED = 2.5; // m/s, a harder jerk is cut to this (at most about 2,5 cm of stretch)
+  private readonly omega = 2 * Math.PI * ThreadSpring.FREQUENCY;
+  private readonly speed: number;
+  time = 0;
+
+  constructor(outwardSpeed: number) {
+    this.speed = Math.max(0, Math.min(ThreadSpring.MAX_SPEED, outwardSpeed));
+  }
+
+  /** Stretch of the thread now, m (negative for a moment means the ball springs back up and the thread is loose). */
+  get stretch(): number {
+    const zeta = ThreadSpring.DAMPING;
+    const damped = this.omega * Math.sqrt(1 - zeta * zeta);
+    return (this.speed / damped) * Math.exp(-zeta * this.omega * this.time) * Math.sin(damped * this.time);
+  }
+
+  /** True when the bounce has died down below a tenth of a millimetre. */
+  get settled(): boolean {
+    return (this.speed / this.omega) * Math.exp(-ThreadSpring.DAMPING * this.omega * this.time) < 1e-4;
+  }
+
+  step(dt: number): void {
+    if (dt > 0) this.time += dt;
   }
 }

@@ -6,7 +6,7 @@ Edit this file when holding, releasing, stopping the ball, or the stopwatch beha
 Copy this pattern (one loop, a snapshot for React, direct callbacks for every frame) for another live experiment.
 */
 
-import { BOBS, HOOK, PendulumSim, SlackFlight } from "./physics";
+import { BOBS, HOOK, PendulumSim, SlackFlight, ThreadSpring } from "./physics";
 import { LabScene } from "./scene";
 import { pendulumReady, type PlaceOptions, type Setup, type SetupItemId } from "./state";
 
@@ -47,6 +47,8 @@ export class LabEngine {
   private sim: PendulumSim | null = null;
   /** The ball on a slack thread: held by the hand (held = true) or flying until the thread is tight again. */
   private slack: SlackFlight | null = null;
+  /** The short spring-back of the thread right after it snapped tight (report #34). */
+  private spring: ThreadSpring | null = null;
   private setup: Setup | null = null;
   private held = false;
   private clock = 0; // seconds since the lab opened, the stopwatch counts with this clock
@@ -116,6 +118,7 @@ export class LabEngine {
     if (!this.sim) return;
     this.held = true;
     this.slack = null;
+    this.endSpring();
     this.sim.hold(theta);
     this.scene.setTheta(theta);
     this.notify(true);
@@ -137,6 +140,7 @@ export class LabEngine {
     const near = Math.max(NEAREST, HOOK + BOBS[this.setup.bob].diameter);
     const reach = Math.max(near, distance);
     this.held = true;
+    this.endSpring();
     this.slack = new SlackFlight(Math.sin(angle) * reach, -Math.cos(angle) * reach, this.setup.stringLength, BOBS[this.setup.bob]);
     this.sim.hold(angle);
     this.scene.setSlack(this.slack.x, this.slack.y);
@@ -158,10 +162,22 @@ export class LabEngine {
     if (!this.sim) return;
     this.held = false;
     this.slack = null;
+    this.endSpring();
     this.sim.hold(0);
     this.scene.setTheta(0);
     this.crossings = 0;
     this.notify(true);
+  }
+
+  private endSpring(): void {
+    if (!this.spring) return;
+    this.spring = null;
+    this.scene.setStretch(0);
+  }
+
+  /** How much the thread is stretched right now, m (0 except for a moment after it snaps tight). */
+  get stretch(): number {
+    return this.spring?.stretch ?? 0;
   }
 
   /** True while the thread is slack (the ball is lifted or flying). */
@@ -282,6 +298,7 @@ export class LabEngine {
       // The ball flies on the slack thread; when the thread snaps tight, the rest of the frame it swings.
       swingTime = dt - this.slack.step(dt);
       if (this.slack.tight) {
+        this.spring = new ThreadSpring(this.slack.outwardSpeed);
         const { theta, omega } = this.slack.snap();
         this.slack = null;
         this.sim.theta = theta;
@@ -298,6 +315,11 @@ export class LabEngine {
         this.crossings += 1;
       }
       this.scene.setTheta(this.sim.theta);
+    }
+    if (this.spring && !this.held) {
+      this.spring.step(swingTime);
+      if (this.spring.settled) this.endSpring();
+      else this.scene.setStretch(this.spring.stretch);
     }
     this.scene.render(now);
     if (this.stopwatchRunning) {
