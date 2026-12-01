@@ -1,21 +1,29 @@
 /*
 This file runs the lab in time: it moves the pendulum with the physics model, keeps the stopwatch, and redraws the 3D scene.
+The hand can also lift the ball closer to the clamp: the thread goes slack, and after release the ball falls freely
+until the thread snaps tight and the pendulum swings (SlackFlight in physics.ts).
 Edit this file when holding, releasing, stopping the ball, or the stopwatch behaviour change.
 Copy this pattern (one loop, a snapshot for React, direct callbacks for every frame) for another live experiment.
 */
 
-import { BOBS, PendulumSim } from "./physics";
+import { BOBS, HOOK, PendulumSim, SlackFlight } from "./physics";
 import { LabScene } from "./scene";
 import { pendulumReady, type PlaceOptions, type Setup, type SetupItemId } from "./state";
 
 const RAD = Math.PI / 180;
 export const MAX_FRAME = 0.25; // s
+export const MAX_HOLD = 75 * RAD; // the hand pulls the ball aside at most this far
+// The hand keeps the thread tight unless it moves the ball this much closer to the clamp: a pointer is not exact.
+export const TIGHT_ZONE = 0.03; // m
+const NEAREST = 0.04; // m, the ball centre cannot come closer to the suspension point than this
 
 export type Snapshot = {
   ready: boolean; // the pendulum hangs and can swing
   held: boolean; // the ball is held by the mouse or by the slider
   heldAngle: number; // degrees, where the ball is held (0 when it is not held)
   swinging: boolean;
+  /** The thread is slack: the ball is lifted closer to the clamp or falls; the protractor cannot read an angle. */
+  slack: boolean;
   /** Protractor reading in whole degrees, null without a protractor or while the ball moves too fast to read. */
   protractor: number | null;
   /** Full oscillations since the last release (an optional hint for the student). */
@@ -37,6 +45,8 @@ export type AssemblyHandler = {
 export class LabEngine {
   readonly scene: LabScene;
   private sim: PendulumSim | null = null;
+  /** The ball on a slack thread: held by the hand (held = true) or flying until the thread is tight again. */
+  private slack: SlackFlight | null = null;
   private setup: Setup | null = null;
   private held = false;
   private clock = 0; // seconds since the lab opened, the stopwatch counts with this clock
@@ -55,8 +65,8 @@ export class LabEngine {
 
   constructor(canvas: HTMLCanvasElement) {
     this.scene = new LabScene(canvas, {
-      onGrab: () => this.hold(this.sim?.theta ?? 0),
-      onDrag: (theta) => this.hold(theta),
+      onGrab: () => (this.slack ? this.holdAt(this.slack.x, this.slack.y) : this.hold(this.sim?.theta ?? 0)),
+      onDrag: (x, y) => this.holdAt(x, y),
       onRelease: () => this.release(),
       onPlace: (item, options) => this.assembly?.place(item, options),
       onRemove: (item) => this.assembly?.remove(item),
@@ -79,10 +89,12 @@ export class LabEngine {
         this.sim.setPendulum(setup.stringLength, bob);
         this.sim.hold(0);
         this.held = false;
+        this.slack = null;
       }
     } else {
       this.sim = null;
       this.held = false;
+      this.slack = null;
     }
     this.scene.draggable = this.sim !== null;
     this.scene.setTheta(this.sim?.theta ?? 0);
@@ -99,22 +111,45 @@ export class LabEngine {
     this.scene.setAssembling(on);
   }
 
-  /** Hold the ball at an angle (radians). */
+  /** Hold the ball on the tight thread at an angle (radians). */
   hold(theta: number): void {
     if (!this.sim) return;
     this.held = true;
+    this.slack = null;
     this.sim.hold(theta);
     this.scene.setTheta(theta);
     this.notify(true);
   }
 
-  /** Let the ball go from rest. */
+  /**
+   * The hand moves the ball centre to (x, y) metres from the suspension point, y up. Far enough out, the thread is tight
+   * and the ball is held at that angle; closer to the clamp the thread goes slack.
+   */
+  holdAt(x: number, y: number): void {
+    if (!this.sim || !this.setup?.bob) return;
+    const d = this.sim.centreDistance;
+    const angle = Math.max(-MAX_HOLD, Math.min(MAX_HOLD, Math.atan2(x, -y)));
+    const distance = Math.hypot(x, y);
+    if (distance >= d - TIGHT_ZONE) {
+      this.hold(angle);
+      return;
+    }
+    const near = Math.max(NEAREST, HOOK + BOBS[this.setup.bob].diameter);
+    const reach = Math.max(near, distance);
+    this.held = true;
+    this.slack = new SlackFlight(Math.sin(angle) * reach, -Math.cos(angle) * reach, this.setup.stringLength, BOBS[this.setup.bob]);
+    this.sim.hold(angle);
+    this.scene.setSlack(this.slack.x, this.slack.y);
+    this.notify(true);
+  }
+
+  /** Let the ball go from rest: it swings, or on a slack thread it first falls until the thread is tight. */
   release(): void {
     if (!this.sim || !this.held) return;
     this.held = false;
     this.sim.hold(this.sim.theta);
     this.crossings = 0;
-    this.releaseReading = this.protractorReading();
+    this.releaseReading = this.slack ? null : this.protractorReading();
     this.notify(true);
   }
 
@@ -122,10 +157,16 @@ export class LabEngine {
   stop(): void {
     if (!this.sim) return;
     this.held = false;
+    this.slack = null;
     this.sim.hold(0);
     this.scene.setTheta(0);
     this.crossings = 0;
     this.notify(true);
+  }
+
+  /** True while the thread is slack (the ball is lifted or flying). */
+  get isSlack(): boolean {
+    return this.slack !== null;
   }
 
   get theta(): number {
@@ -169,12 +210,13 @@ export class LabEngine {
   }
 
   private protractorReading(): number | null {
-    if (!this.sim || !this.setup?.protractor) return null;
+    if (!this.sim || !this.setup?.protractor || this.slack) return null;
     return Math.round(Math.abs(this.sim.theta) / RAD);
   }
 
   private isSwinging(): boolean {
-    return !!this.sim && !this.held && (Math.abs(this.sim.theta) > 0.0015 || Math.abs(this.sim.omega) > 0.0015);
+    if (!this.sim || this.held) return false;
+    return !!this.slack || Math.abs(this.sim.theta) > 0.0015 || Math.abs(this.sim.omega) > 0.0015;
   }
 
   snapshot(): Snapshot {
@@ -185,6 +227,7 @@ export class LabEngine {
       held: this.held,
       heldAngle: this.held && this.sim ? this.sim.theta / RAD : 0,
       swinging,
+      slack: this.slack !== null,
       protractor: fast ? null : this.protractorReading(),
       oscillations: Math.floor(this.crossings / 2),
       stopwatchRunning: this.stopwatchRunning,
@@ -216,6 +259,7 @@ export class LabEngine {
       last.held === next.held &&
       last.heldAngle === next.heldAngle &&
       last.swinging === next.swinging &&
+      last.slack === next.slack &&
       last.protractor === next.protractor &&
       last.oscillations === next.oscillations &&
       last.stopwatchRunning === next.stopwatchRunning
@@ -233,9 +277,23 @@ export class LabEngine {
     const dt = this.lastFrame ? Math.min(MAX_FRAME, (now - this.lastFrame) / 1000) : 0;
     this.lastFrame = now;
     this.clock += dt;
-    if (this.sim && !this.held && dt > 0) {
+    let swingTime = dt;
+    if (this.sim && this.slack && !this.held && dt > 0) {
+      // The ball flies on the slack thread; when the thread snaps tight, the rest of the frame it swings.
+      swingTime = dt - this.slack.step(dt);
+      if (this.slack.tight) {
+        const { theta, omega } = this.slack.snap();
+        this.slack = null;
+        this.sim.theta = theta;
+        this.sim.omega = omega;
+        this.scene.setTheta(theta);
+      } else {
+        this.scene.setSlack(this.slack.x, this.slack.y);
+      }
+    }
+    if (this.sim && !this.slack && !this.held && swingTime > 0) {
       const before = this.sim.theta;
-      this.sim.step(dt);
+      this.sim.step(swingTime);
       if ((before > 0 && this.sim.theta <= 0) || (before < 0 && this.sim.theta >= 0)) {
         this.crossings += 1;
       }

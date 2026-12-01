@@ -1,5 +1,6 @@
 /*
-This file is the "physical truth" of the pendulum lab: equipment sizes, the equation of motion, and exact periods.
+This file is the "physical truth" of the pendulum lab: equipment sizes, the equation of motion, exact periods, and the
+flight of the ball while its thread is slack.
 Edit this file when the pendulum model, the bobs, or the stand sizes change. Every change needs physics.test.ts updates.
 Copy the pattern here (pure functions + one small class, SI units) when you add the physics of another experiment.
 */
@@ -10,7 +11,11 @@ import { t } from "../shared/i18n";
 export const G = 9.81;
 const AIR_DENSITY = 1.2; // kg/m³
 const SPHERE_DRAG = 0.47; // drag coefficient of a smooth ball
-const PIVOT_FRICTION = 0.002; // 1/s, tiny linear loss in the suspension
+export const THREAD_DIAMETER = 0.0005; // m, an ordinary cotton thread
+const THREAD_DRAG = 3; // drag coefficient of a thin thread: it moves slowly through the air (Re ≈ 10)
+// 1/s, the loss in the suspension: the thread bends and rubs in the clamp at every swing and the stand trembles a
+// little. In a school stand this loss is larger than the air drag on the ball.
+export const SUSPENSION_LOSS = 0.01;
 const MAX_SUBSTEP = 1 / 1000; // s
 
 // Stand geometry (the table top is y = 0).
@@ -76,11 +81,17 @@ export type Coefficients = {
   friction: number;
   /** pivot to centre of the ball, m */
   d: number;
+  /** 1/m, air drag of the ball alone, a = −ballDrag·v|v| (a ball flying on a slack thread) */
+  ballDrag: number;
+  /** m d² / I: the share of a push that goes into the swing, the rest spins the ball */
+  inertiaShare: number;
 };
 
 /**
  * A ball of radius r on a light string: a physical pendulum.
  * I = m d² + (2/5) m r², the gravity torque is m g d sin θ, air drag is ½ ρ C A v² on the ball.
+ * The thread is drawn through the air too: a piece dx at distance x from the pivot moves at speed xω and gets the
+ * torque ½ ρ C D (xω)² x dx, which adds up to ½ ρ C D s⁴ ω² / 4 for a thread of length s.
  */
 export function coefficients(stringLength: number, bob: Bob, gravity = G, withLosses = true): Coefficients {
   if (!(stringLength > 0) || !(gravity > 0)) {
@@ -90,11 +101,15 @@ export function coefficients(stringLength: number, bob: Bob, gravity = G, withLo
   const d = pivotToCentre(stringLength, bob);
   const inertia = bob.mass * d * d + 0.4 * bob.mass * r * r;
   const area = Math.PI * r * r;
+  const ballTorque = 0.5 * AIR_DENSITY * SPHERE_DRAG * area * d ** 3;
+  const threadTorque = (0.5 * AIR_DENSITY * THREAD_DRAG * THREAD_DIAMETER * stringLength ** 4) / 4;
   return {
     gravity: (bob.mass * gravity * d) / inertia,
-    drag: withLosses ? (0.5 * AIR_DENSITY * SPHERE_DRAG * area * d * d * d) / inertia : 0,
-    friction: withLosses ? PIVOT_FRICTION : 0,
+    drag: withLosses ? (ballTorque + threadTorque) / inertia : 0,
+    friction: withLosses ? SUSPENSION_LOSS : 0,
     d,
+    ballDrag: withLosses ? (0.5 * AIR_DENSITY * SPHERE_DRAG * area) / bob.mass : 0,
+    inertiaShare: (bob.mass * d * d) / inertia,
   };
 }
 
@@ -181,5 +196,69 @@ export class PendulumSim {
   /** ½ω² + K(1 − cos θ) with K the gravity coefficient: it stays constant when there are no losses. */
   energy(): number {
     return 0.5 * this.omega * this.omega + this.c.gravity * (1 - Math.cos(this.theta));
+  }
+}
+
+/**
+ * The ball on a slack thread, in the swing plane: x to the right and y up from the suspension point, metres.
+ * It flies freely, a = g − ballDrag·v|v|, until the thread is tight again. The hand cannot lift the ball above the
+ * suspension point, so after the thread snaps the swing stays below 90° and the thread stays tight.
+ */
+export class SlackFlight {
+  private readonly c: Coefficients;
+
+  constructor(
+    public x: number,
+    public y: number,
+    stringLength: number,
+    bob: Bob,
+    public vx = 0,
+    public vy = 0,
+    withLosses = true,
+    private gravityValue = G,
+  ) {
+    this.c = coefficients(stringLength, bob, gravityValue, withLosses);
+  }
+
+  /** True when the ball is as far from the suspension point as the thread allows. */
+  get tight(): boolean {
+    return Math.hypot(this.x, this.y) >= this.c.d;
+  }
+
+  private accel(vx: number, vy: number): [number, number] {
+    const k = this.c.ballDrag * Math.hypot(vx, vy);
+    return [-k * vx, -this.gravityValue - k * vy];
+  }
+
+  /** Fly for dt seconds in Runge–Kutta steps of at most 1 ms; stop early when the thread gets tight. Returns the time flown. */
+  step(dt: number): number {
+    if (!(dt > 0)) return 0;
+    const count = Math.ceil(dt / MAX_SUBSTEP);
+    const h = dt / count;
+    for (let i = 0; i < count; i += 1) {
+      const { x, y, vx, vy } = this;
+      const [a1x, a1y] = this.accel(vx, vy);
+      const [a2x, a2y] = this.accel(vx + (h / 2) * a1x, vy + (h / 2) * a1y);
+      const [a3x, a3y] = this.accel(vx + (h / 2) * a2x, vy + (h / 2) * a2y);
+      const [a4x, a4y] = this.accel(vx + h * a3x, vy + h * a3y);
+      this.x = x + h * vx + ((h * h) / 6) * (a1x + a2x + a3x);
+      this.y = y + h * vy + ((h * h) / 6) * (a1y + a2y + a3y);
+      this.vx = vx + (h / 6) * (a1x + 2 * a2x + 2 * a3x + a4x);
+      this.vy = vy + (h / 6) * (a1y + 2 * a2y + 2 * a3y + a4y);
+      if (this.tight) return (i + 1) * h;
+    }
+    return dt;
+  }
+
+  /**
+   * The thread snaps tight. It does not stretch, so the ball loses its speed along the thread at once. The pull of the
+   * thread goes through the suspension point, so the angular momentum about it stays: m (x·vy − y·vx) = I ω.
+   * Returns the angle from the vertical and the angular speed of the pendulum that starts now.
+   */
+  snap(): { theta: number; omega: number } {
+    const theta = Math.atan2(this.x, -this.y);
+    const r2 = this.x * this.x + this.y * this.y;
+    const omega = r2 > 0 ? ((this.x * this.vy - this.y * this.vx) / r2) * this.c.inertiaShare : 0;
+    return { theta, omega };
   }
 }

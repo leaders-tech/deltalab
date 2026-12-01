@@ -23,9 +23,13 @@ template; the template parts that remain are listed below.
   - Formulas: every physics or maths symbol on the site is LaTeX drawn by KaTeX (`frontend/src/shared/tex.ts`):
     `data-tex` attributes on the landing page, `<Tex>` / `<TexText>` (`$…$` inside text) in the app
     (`frontend/src/shared/Tex.tsx`), MathML in the downloaded report. Do not write formulas as plain text.
-  - The pendulum lab: `frontend/src/lab/` — `physics.ts` (physical truth: a ball on a string with air drag),
+  - The pendulum lab: `frontend/src/lab/` — `physics.ts` (physical truth: a ball on a string with air drag on
+    the ball and the thread and the loss in the suspension, so the swing fades as in a school stand: 10° → 5° in about
+    two minutes for the steel ball; `SlackFlight` is the ball falling on a slack thread until it snaps tight),
     `analysis.ts` (statistics and least squares), `state.ts` (saved project shape), `series.ts` (journal → g),
-    `engine.ts` (time loop + stopwatch), `scene.ts` (three.js scene: camera, table, swinging ball), `equipment.ts` (3D models
+    `engine.ts` (time loop + stopwatch; the hand can lift the ball closer to the clamp so the thread goes slack),
+    `scene.ts` (three.js scene: camera, table, swinging ball), `thread.ts` (the thread as a chain of pieces: straight
+    when tight, sagging and swinging when slack), `equipment.ts` (3D models
     of the equipment, where each piece lies on the table and where it is mounted), `bench.ts` (dragging equipment from the
     table into the setup in stage 1), `TapeZoom.tsx`, `ui/*` (the four stages).
   - Problem reports: logged-in users send them with the "Сообщить о проблеме" button, which is on every page: the

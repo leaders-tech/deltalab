@@ -168,7 +168,7 @@ export function MeasurePanel({ engine, state, update, goToSetup }: Props) {
                 {snapshot?.protractor ?? <span className="muted">··</span>}
                 <small>
                   {t("measure.byProtractor")}
-                  {snapshot?.protractor == null ? t("measure.ballMovingParen") : ""}
+                  {snapshot?.slack ? t("measure.slackParen") : snapshot?.protractor == null ? t("measure.ballMovingParen") : ""}
                 </small>
               </>
             ) : (
@@ -190,9 +190,11 @@ export function MeasurePanel({ engine, state, update, goToSetup }: Props) {
               aria-valuetext={
                 !setup.protractor
                   ? t("measure.angleUnknown")
-                  : snapshot?.protractor == null
-                    ? t("measure.ballMoving")
-                    : t("measure.degrees", { n: snapshot.protractor })
+                  : snapshot?.slack
+                    ? t("measure.slack")
+                    : snapshot?.protractor == null
+                      ? t("measure.ballMoving")
+                      : t("measure.degrees", { n: snapshot.protractor })
               }
             />
           </label>

@@ -1,5 +1,6 @@
 /*
-This file checks the lab engine without 3D: the stopwatch counts the same time as the pendulum, and holding and releasing work.
+This file checks the lab engine without 3D: the stopwatch counts the same time as the pendulum, holding and releasing work,
+and a ball lifted on a slack thread falls and then swings.
 Edit this file when engine.ts changes.
 Copy this pattern (a fake scene and a hand-driven frame loop) to test another live experiment.
 */
@@ -12,6 +13,7 @@ vi.mock("./scene", () => ({
     setSetup() {}
     setAssembling() {}
     setTheta() {}
+    setSlack() {}
     render() {
       return false;
     }
@@ -19,8 +21,8 @@ vi.mock("./scene", () => ({
   },
 }));
 
-import { LabEngine, MAX_FRAME } from "./engine";
-import { BOBS, exactPeriod } from "./physics";
+import { LabEngine, MAX_FRAME, TIGHT_ZONE } from "./engine";
+import { BOBS, exactPeriod, pivotToCentre } from "./physics";
 import { defaultState } from "./state";
 
 let frames: FrameRequestCallback[] = [];
@@ -98,6 +100,47 @@ describe("lab engine", () => {
     const T = exactPeriod(0.5, BOBS.steel30, 0.1);
     run(3.2 * T);
     expect(engine.snapshot().oscillations).toBe(3);
+    engine.dispose();
+  });
+
+  it("keeps the thread tight when the hand drifts a little towards the clamp", () => {
+    const engine = readyEngine();
+    const d = pivotToCentre(0.5, BOBS.steel30);
+    engine.holdAt(Math.sin(0.2) * (d - TIGHT_ZONE / 2), -Math.cos(0.2) * (d - TIGHT_ZONE / 2));
+    expect(engine.isSlack).toBe(false);
+    expect(engine.theta).toBeCloseTo(0.2, 12);
+    engine.dispose();
+  });
+
+  it("lifted closer to the clamp, the ball falls on a slack thread and then swings", () => {
+    const engine = readyEngine();
+    const d = pivotToCentre(0.5, BOBS.steel30);
+    engine.holdAt(Math.sin(0.4) * d * 0.5, -Math.cos(0.4) * d * 0.5);
+    expect(engine.isSlack).toBe(true);
+    expect(engine.snapshot().slack).toBe(true);
+    expect(engine.snapshot().protractor).toBe(null);
+    engine.release();
+    expect(engine.releaseAngle).toBe(null);
+    expect(engine.snapshot().swinging).toBe(true);
+    run(0.05);
+    expect(engine.isSlack).toBe(true); // still falling
+    run(1);
+    expect(engine.isSlack).toBe(false); // the thread snapped tight
+    expect(engine.snapshot().slack).toBe(false);
+    run(2 * exactPeriod(0.5, BOBS.steel30, 0.3));
+    expect(engine.snapshot().oscillations).toBeGreaterThanOrEqual(1);
+    expect(Math.abs(engine.theta)).toBeLessThan(Math.PI / 2);
+    engine.dispose();
+  });
+
+  it("cannot lift the ball above the suspension point", () => {
+    const engine = readyEngine();
+    engine.holdAt(0.1, 0.3);
+    expect(engine.isSlack).toBe(true);
+    expect(Math.abs(engine.snapshot().heldAngle)).toBeLessThanOrEqual(75);
+    engine.release();
+    run(3);
+    expect(Math.abs(engine.theta)).toBeLessThan(Math.PI / 2);
     engine.dispose();
   });
 

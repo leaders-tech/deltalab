@@ -4,7 +4,20 @@ Edit this file when the model in physics.ts changes. Never loosen a tolerance to
 Copy a test pattern here when you add the physics of another experiment.
 */
 
-import { BOBS, G, HOOK, PendulumSim, coefficients, exactPeriod, maxStringLength, pivotToCentre, smallAnglePeriod } from "./physics";
+import {
+  BOBS,
+  G,
+  HOOK,
+  PendulumSim,
+  SUSPENSION_LOSS,
+  SlackFlight,
+  THREAD_DIAMETER,
+  coefficients,
+  exactPeriod,
+  maxStringLength,
+  pivotToCentre,
+  smallAnglePeriod,
+} from "./physics";
 
 const steel = BOBS.steel30;
 const RAD = Math.PI / 180;
@@ -80,24 +93,54 @@ describe("simulation", () => {
     expect(Math.abs(sim.energy() - start) / start).toBeLessThan(1e-7);
   });
 
-  it("loses amplitude in air, and a light wooden ball loses it faster", () => {
-    const amplitudeAfter = (bobId: "steel30" | "wood30") => {
-      const sim = new PendulumSim(0.8, BOBS[bobId]);
-      sim.hold(20 * RAD);
+  it("takes the air drag of the ball (½ρCAv²) and of the thread (½ρCD s⁴ω²/4) from the formulas", () => {
+    for (const s of [0.2, 0.8]) {
+      const d = pivotToCentre(s, steel);
+      const r = steel.diameter / 2;
+      const inertia = steel.mass * d * d + 0.4 * steel.mass * r * r;
+      const ball = 0.5 * 1.2 * 0.47 * Math.PI * r * r * d ** 3;
+      const thread = (0.5 * 1.2 * 3 * THREAD_DIAMETER * s ** 4) / 4;
+      expect(coefficients(s, steel).drag).toBeCloseTo((ball + thread) / inertia, 12);
+      expect(coefficients(s, steel).ballDrag).toBeCloseTo((0.5 * 1.2 * 0.47 * Math.PI * r * r) / steel.mass, 12);
+      expect(coefficients(s, steel).inertiaShare).toBeCloseTo((steel.mass * d * d) / inertia, 12);
+    }
+  });
+
+  it("fades small swings as e^(−kt/2) with the suspension loss k", () => {
+    const sim = new PendulumSim(0.8, steel);
+    sim.hold(0.5 * RAD);
+    let largest = 0;
+    for (let i = 0; i < 61 * 120; i += 1) {
+      sim.step(1 / 120);
+      if (sim.time > 59) largest = Math.max(largest, Math.abs(sim.theta));
+    }
+    // The air drag adds a little on top of the suspension loss at 0.5°: less than 0.5%.
+    expect(largest / (0.5 * RAD) / Math.exp((-SUSPENSION_LOSS * 59) / 2)).toBeGreaterThan(0.99);
+    expect(largest / (0.5 * RAD) / Math.exp((-SUSPENSION_LOSS * 59) / 2)).toBeLessThan(1.001);
+  });
+
+  it("fades like a school pendulum: 10° → 5° in about two minutes, a light wooden ball faster", () => {
+    const halfTime = (bobId: "steel30" | "wood30") => {
+      const sim = new PendulumSim(0.6, BOBS[bobId]);
+      sim.hold(10 * RAD);
       let largest = 0;
-      for (let i = 0; i < 60 * 60; i += 1) {
+      let previous = sim.theta;
+      while (sim.time < 600) {
         sim.step(1 / 60);
-        if (sim.time > 55) {
-          largest = Math.max(largest, Math.abs(sim.theta));
+        largest = Math.max(largest, Math.abs(sim.theta));
+        if (previous > 0 && sim.theta <= 0) {
+          if (largest < 5 * RAD) return sim.time;
+          largest = 0;
         }
+        previous = sim.theta;
       }
-      return largest / (20 * RAD);
+      return Infinity;
     };
-    const steelLeft = amplitudeAfter("steel30");
-    const woodLeft = amplitudeAfter("wood30");
-    expect(steelLeft).toBeLessThan(1);
-    expect(steelLeft).toBeGreaterThan(0.8);
-    expect(woodLeft).toBeLessThan(steelLeft - 0.1);
+    const steelTime = halfTime("steel30");
+    const woodTime = halfTime("wood30");
+    expect(steelTime).toBeGreaterThan(90);
+    expect(steelTime).toBeLessThan(180);
+    expect(woodTime).toBeLessThan(steelTime - 20);
   });
 
   it("gives the same motion for the same start (repeatable)", () => {
@@ -126,5 +169,53 @@ describe("simulation", () => {
 
   it("rejects impossible pendulums", () => {
     expect(() => coefficients(0, steel)).toThrow(RangeError);
+  });
+});
+
+describe("slack thread", () => {
+  it("lets the ball fall freely: y = y₀ − g t²/2 without air", () => {
+    const flight = new SlackFlight(0.1, -0.2, 0.6, steel, 0, 0, false);
+    expect(flight.tight).toBe(false);
+    expect(flight.step(0.2)).toBeCloseTo(0.2, 12);
+    expect(flight.y).toBeCloseTo(-0.2 - (G * 0.2 * 0.2) / 2, 9);
+    expect(flight.x).toBeCloseTo(0.1, 12);
+    expect(flight.vy).toBeCloseTo(-G * 0.2, 9);
+  });
+
+  it("falls a little slower in air, the light wooden ball more", () => {
+    const fall = (bobId: "steel30" | "wood30") => {
+      const flight = new SlackFlight(0, 0.5, 0.6, BOBS[bobId]);
+      flight.step(0.3);
+      return -flight.vy;
+    };
+    expect(fall("steel30")).toBeLessThan(G * 0.3);
+    expect(fall("wood30")).toBeLessThan(fall("steel30"));
+  });
+
+  it("stops when the thread is tight, at the thread length", () => {
+    const flight = new SlackFlight(0.2, -0.1, 0.6, steel);
+    const flown = flight.step(1);
+    expect(flown).toBeLessThan(1);
+    expect(flight.tight).toBe(true);
+    expect(Math.hypot(flight.x, flight.y) - pivotToCentre(0.6, steel)).toBeLessThan(0.003); // one 1 ms step at most
+  });
+
+  it("snaps tight keeping the angular momentum about the suspension point: m(x·vy − y·vx) = Iω", () => {
+    const d = pivotToCentre(0.6, steel);
+    const r = steel.diameter / 2;
+    const inertia = steel.mass * d * d + 0.4 * steel.mass * r * r;
+    const theta = 0.4;
+    const flight = new SlackFlight(Math.sin(theta) * d, -Math.cos(theta) * d, 0.6, steel, 0, -2);
+    const after = flight.snap();
+    expect(after.theta).toBeCloseTo(theta, 12);
+    expect(after.omega).toBeCloseTo((steel.mass * (Math.sin(theta) * d * -2)) / inertia, 12);
+    // The speed along the thread is lost: the energy after the snap is smaller.
+    expect(0.5 * inertia * after.omega ** 2).toBeLessThan(0.5 * steel.mass * 4);
+  });
+
+  it("gives no swing when the ball falls straight along the thread", () => {
+    const d = pivotToCentre(0.6, steel);
+    const flight = new SlackFlight(0, -d, 0.6, steel, 0, -1.5);
+    expect(flight.snap().omega).toBeCloseTo(0, 12);
   });
 });

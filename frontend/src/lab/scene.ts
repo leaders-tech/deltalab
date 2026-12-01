@@ -1,5 +1,6 @@
 /*
 This file draws the pendulum lab in 3D with three.js: the table, the camera, the swinging string and ball, and dragging the ball.
+The thread is straight while the ball pulls it tight and bends like a real one when the ball is lifted (thread.ts).
 The equipment on the table and its drag-and-drop assembly live in bench.ts; their 3D models in equipment.ts.
 Edit this file when the camera, the table, the lights, or dragging the ball change. The physics itself lives in physics.ts.
 Copy this file as a starting point when another experiment needs its own 3D scene.
@@ -12,12 +13,15 @@ import { BOBS, HOOK, ROD_HEIGHT } from "./physics";
 import type { PlaceOptions, Setup, SetupItemId } from "./state";
 import { Bench } from "./bench";
 import { ROD_Z, TABLE, makeBallMaterial, type PartId } from "./equipment";
+import { Thread } from "./thread";
 
-const MAX_DRAG = (75 * Math.PI) / 180;
+const THREAD_RADIUS = 0.0008; // m, drawn a little thicker than a real thread so it stays visible
+const UP = new THREE.Vector3(0, 1, 0);
 
 export type SceneEvents = {
   onGrab: () => void;
-  onDrag: (theta: number) => void;
+  /** The hand moves the ball centre to (x, y): metres from the suspension point in the swing plane, y up. */
+  onDrag: (x: number, y: number) => void;
   onRelease: () => void;
   onPlace: (item: SetupItemId, options: PlaceOptions) => void;
   onRemove: (item: SetupItemId) => void;
@@ -62,6 +66,8 @@ export class LabScene {
   private assembling = false;
   private swing = new THREE.Group();
   private stringMesh: THREE.Mesh;
+  private bentString: THREE.Mesh; // the thread while it is slack and bent
+  private thread = new Thread();
   private stringHit: THREE.Mesh;
   private hookMesh: THREE.Mesh;
   private ball: THREE.Mesh;
@@ -74,6 +80,9 @@ export class LabScene {
   private hovering = false;
   private hoverLabel: string | null = null;
   private theta = 0;
+  /** Where the ball centre is while the thread is slack (from the suspension point), null while it is tight. */
+  private slack: THREE.Vector3 | null = null;
+  private grabOffset = new THREE.Vector3(); // from the pointer to the ball centre, so a grab does not make the ball jump
   private fly: { position: THREE.Vector3; target: THREE.Vector3 } | null = null;
   private dirty = true;
   private lastNow = 0;
@@ -124,15 +133,18 @@ export class LabScene {
     this.scene.add(edge);
 
     // The swinging part. Its pieces are shown only when the string and the ball are in place.
-    this.stringMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0008, 0.0008, 1, 6), this.materials.thread);
+    this.stringMesh = new THREE.Mesh(new THREE.CylinderGeometry(THREAD_RADIUS, THREAD_RADIUS, 1, 6), this.materials.thread);
     this.stringMesh.castShadow = true;
+    this.bentString = new THREE.Mesh(new THREE.BufferGeometry(), this.materials.thread);
+    this.bentString.castShadow = true;
+    this.bentString.visible = false;
     // A thick invisible copy of the string, so the string can be caught with the mouse to take it off.
     this.stringHit = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 1, 6), this.materials.hidden);
     this.hookMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0016, 0.0016, HOOK, 8), this.materials.alu);
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32));
     this.ball.castShadow = true;
     this.hitBall = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), this.materials.hidden);
-    this.swing.add(this.stringMesh, this.stringHit, this.hookMesh, this.ball, this.hitBall);
+    this.swing.add(this.stringMesh, this.bentString, this.stringHit, this.hookMesh, this.ball, this.hitBall);
     this.scene.add(this.swing);
 
     this.bench = new Bench(
@@ -293,36 +305,76 @@ export class LabScene {
     this.dirty = true;
   }
 
+  /** The ball on the tight thread at the angle theta (radians from the vertical). */
   setTheta(theta: number): void {
-    if (theta !== this.theta) {
+    if (theta !== this.theta || this.slack) {
       this.theta = theta;
-      this.swing.rotation.z = theta;
+      this.slack = null;
       this.dirty = true;
     }
   }
 
+  /** The ball on a slack thread, its centre at (x, y) metres from the suspension point in the swing plane. */
+  setSlack(x: number, y: number): void {
+    if (!this.slack) this.slack = new THREE.Vector3();
+    this.slack.set(x, y, 0);
+    this.dirty = true;
+  }
+
+  /** Put a cylinder of height 1 along the line from a to b. */
+  private static along(mesh: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3): void {
+    const direction = b.clone().sub(a);
+    const length = direction.length();
+    mesh.position.copy(a).add(b).multiplyScalar(0.5);
+    mesh.scale.set(1, Math.max(0.0001, length), 1);
+    if (length > 1e-9) mesh.quaternion.setFromUnitVectors(UP, direction.divideScalar(length));
+  }
+
   /** Put the string and the ball where the (maybe still moving) setup says. */
-  private drawSwing(now: number): void {
+  private drawSwing(now: number, dt: number): void {
     const view = this.bench.view();
     if (!view) return;
-    this.swing.position.set(0, view.clampHeight, 0);
+    const pivot = new THREE.Vector3(0, view.clampHeight, 0);
     const shown = this.bench.stringShown(now);
-    const length = view.stringLength * shown;
-    this.stringMesh.visible = shown > 0;
-    this.stringMesh.scale.y = Math.max(0.0001, length);
-    this.stringMesh.position.y = -length / 2;
-    this.stringHit.visible = shown > 0;
-    this.stringHit.scale.y = Math.max(0.0001, length);
-    this.stringHit.position.y = -length / 2;
     const bob = view.bob ? BOBS[view.bob] : null;
     const ballShown = !!bob && this.bench.ballShown() && shown >= 1;
+    const r = bob ? bob.diameter / 2 : 0;
+    const hook = HOOK + r; // from the end of the thread to the ball centre
+    const ball = pivot.clone();
+    if (!ballShown) {
+      // No ball yet: the thread hangs straight down while it unrolls.
+      ball.y -= view.stringLength * shown;
+      this.thread.setStraight(pivot, ball, 0);
+    } else if (this.slack) {
+      ball.add(this.slack);
+      this.thread.step(dt, pivot, ball, view.stringLength, hook);
+    } else {
+      const d = view.stringLength + hook;
+      ball.add(new THREE.Vector3(Math.sin(this.theta) * d, -Math.cos(this.theta) * d, 0));
+      this.thread.setStraight(pivot, ball, hook);
+    }
+    const end = this.thread.end;
+    this.stringMesh.visible = shown > 0 && this.thread.straight;
+    LabScene.along(this.stringMesh, pivot, end);
+    this.bentString.visible = shown > 0 && !this.thread.straight;
+    if (this.bentString.visible) {
+      this.bentString.geometry.dispose();
+      const curve = new THREE.CatmullRomCurve3(this.thread.points, false, "centripetal");
+      this.bentString.geometry = new THREE.TubeGeometry(curve, 64, THREAD_RADIUS, 6, false);
+    }
+    this.stringHit.visible = shown > 0;
+    LabScene.along(this.stringHit, pivot, end);
     this.hookMesh.visible = ballShown;
     this.ball.visible = ballShown;
     this.hitBall.visible = false;
     if (bob) {
-      const r = bob.diameter / 2;
-      this.hookMesh.position.y = -view.stringLength - HOOK / 2;
-      this.ball.position.y = -(view.stringLength + HOOK + r);
+      // The hook is rigid: it sticks out of the ball towards the end of the thread.
+      const towardBall = ball.clone().sub(end);
+      if (towardBall.lengthSq() < 1e-12) towardBall.set(0, -1, 0);
+      towardBall.setLength(HOOK);
+      LabScene.along(this.hookMesh, end, end.clone().add(towardBall));
+      this.hookMesh.scale.y = 1; // its geometry already has the hook's length
+      this.ball.position.copy(ball);
       this.ball.scale.setScalar(r);
       this.hitBall.scale.setScalar(Math.max(0.035, r * 2.2));
       this.hitBall.position.copy(this.ball.position);
@@ -334,7 +386,8 @@ export class LabScene {
     const dt = this.lastNow ? Math.min(0.1, (now - this.lastNow) / 1000) : 0;
     this.lastNow = now;
     let animating = this.bench.update(now, dt);
-    this.drawSwing(now);
+    this.drawSwing(now, dt);
+    if (this.slack) animating = true; // the slack thread keeps moving
     if (this.fly && this.dragging === null && this.carrying === null) {
       // The same flight time on fast and slow computers.
       const k = 1 - Math.exp(-dt * 6);
@@ -376,16 +429,21 @@ export class LabScene {
     return this.raycaster.intersectObject(this.hitBall, false).length > 0;
   }
 
-  /** Angle of the pointer around the suspension point, in the swing plane z = 0. */
-  private pointerAngle(event: PointerEvent): number | null {
+  /** The pointer in the swing plane z = 0, from the suspension point. */
+  private pointerPoint(event: PointerEvent): THREE.Vector3 | null {
     this.aim(event);
     const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
     const point = new THREE.Vector3();
     if (!this.raycaster.ray.intersectPlane(plane, point) || !this.setup) {
       return null;
     }
-    const angle = Math.atan2(point.x, this.setup.clampHeight - point.y);
-    return Math.max(-MAX_DRAG, Math.min(MAX_DRAG, angle));
+    return point.sub(new THREE.Vector3(0, this.setup.clampHeight, 0));
+  }
+
+  /** Tell the engine where the hand moves the ball centre. */
+  private dragTo(event: PointerEvent): void {
+    const point = this.pointerPoint(event);
+    if (point) this.events.onDrag(point.x + this.grabOffset.x, point.y + this.grabOffset.y);
   }
 
   private setHover(label: string | null, event: PointerEvent | null): void {
@@ -406,8 +464,11 @@ export class LabScene {
       this.canvas.style.cursor = "grabbing";
       this.setHover(null, null);
       this.events.onGrab();
-      const angle = this.pointerAngle(event);
-      if (angle !== null) this.events.onDrag(angle);
+      const point = this.pointerPoint(event);
+      const centre = this.ball.position.clone().sub(new THREE.Vector3(0, this.setup?.clampHeight ?? 0, 0));
+      this.grabOffset.copy(point ? centre.sub(point) : new THREE.Vector3());
+      this.grabOffset.z = 0;
+      this.dragTo(event);
       return;
     }
     if (!this.assembling) {
@@ -433,8 +494,7 @@ export class LabScene {
 
   private onPointerMove = (event: PointerEvent): void => {
     if (this.dragging === event.pointerId) {
-      const angle = this.pointerAngle(event);
-      if (angle !== null) this.events.onDrag(angle);
+      this.dragTo(event);
       return;
     }
     if (this.carrying === event.pointerId) {
