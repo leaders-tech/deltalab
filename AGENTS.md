@@ -58,7 +58,8 @@ template; the template parts that remain are listed below.
 - Physics-first rule: the simulation in `frontend/src/lab/physics.ts` is the only source of "true" values. The UI never
   shows true lengths or periods; the student measures them with the instruments (tape, protractor, stopwatch). Do not
   add invented or random measurement data. Every change to the model needs `physics.test.ts` checks against formulas.
-- All user-facing text is Russian. Code, comments, and file headers stay in simple English.
+- User-facing text is in three languages: Russian (the source), English and Kazakh (see "Working defaults"). Code,
+  comments, and file headers stay in simple English.
 
 ## Working defaults
 
