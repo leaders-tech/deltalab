@@ -53,7 +53,7 @@ test("the main admin gives and takes admin rights", async ({ page }) => {
   await logIn(page, username, "pendulum-2026");
   await openAdminPanel(page);
   await expect(page.getByRole("heading", { name: "Пользователи" })).toBeVisible();
-  await expect(page.getByText("Вы админ: можете смотреть пользователей и репорты.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Вы админ: можете смотреть пользователей и репорты", { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: /Сделать админом|Забрать админку/ })).toHaveCount(0);
   await page.getByRole("link", { name: "Репорты" }).click();
   await expect(page.getByRole("heading", { name: "Репорты" })).toBeVisible();

@@ -1,6 +1,6 @@
 /*
 This file tests the olympiad preparation page: its title, the topic cards with the paragraph number and equipment,
-and the way back to "Мои проекты".
+and the tabs "Проекты | Обучение" (report #41).
 Edit this file when OlympiadPage.tsx or the topic list changes. Copy a test pattern here for another list page.
 */
 
@@ -13,7 +13,7 @@ import { OlympiadPage } from "./OlympiadPage";
 describe("OlympiadPage", () => {
   it("lists the topics by the paragraphs of the book", () => {
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/olympiad"]}>
         <OlympiadPage />
       </MemoryRouter>,
     );
@@ -22,6 +22,9 @@ describe("OlympiadPage", () => {
     expect(screen.getByText("§ 2.1")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Таблицы" })).toHaveAttribute("href", "/olympiad/2-1");
     expect(screen.getByText("Оборудование: спичечный коробок, линейка")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /К моим проектам/ })).toHaveAttribute("href", "/projects");
+    expect(screen.getByRole("link", { name: "Проекты" })).toHaveAttribute("href", "/projects");
+    const learning = screen.getByRole("link", { name: "Обучение" });
+    expect(learning).toHaveAttribute("href", "/olympiad");
+    expect(learning).toHaveClass("active");
   });
 });

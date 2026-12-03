@@ -1,6 +1,6 @@
 /*
-This file shows "My projects": the user's lab projects, the button to create a new one from a template, rename, and delete,
-and the button to the olympiad preparation section (/olympiad).
+This file shows "My projects": the user's lab projects, the button to create a new one from a template, rename, and delete.
+The tabs on top (SectionTabs.tsx) lead to the learning section, the olympiad preparation (/olympiad).
 Edit this file when the project list, the templates in the create dialog, or project actions change.
 Copy this file as a starting point when you add another logged-in list page.
 */
@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../app/auth";
 import { postJson } from "../shared/api";
+import { SectionTabs } from "./SectionTabs";
 import { PencilIcon, PendulumArt, PlusIcon, TrashIcon } from "../shared/icons";
 import type { Project, ProjectSummary } from "../shared/types";
 import { TEMPLATES, formatDate, measurementsLabel, templateName, templateReady, type Template } from "../shared/projects";
@@ -202,14 +203,12 @@ export function ProjectsPage() {
 
   return (
     <main className="page">
+      <SectionTabs />
       <div className="page-head">
         <div>
           <h1>{t("common.myProjects")}</h1>
           <p>{t("projects.hello", { name: user?.username ?? "" })}</p>
         </div>
-        <Link className="btn" to="/olympiad">
-          {t("common.olympiad")}
-        </Link>
       </div>
 
       {error ? (

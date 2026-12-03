@@ -1,7 +1,8 @@
 /*
 This file draws the experiment of the topic § 2.1 in 3D with three.js: a table, the crumpled matchbox and a wooden ruler
-lying on it. The student drags the ruler (mouse, finger or arrow keys) and turns the view; below the main view two
-magnifiers look straight down at the left and the right edge of the box where the ruler edge crosses them.
+lying on it (the scale on its far edge, like a real school ruler; tilted so that it always touches the box). The student
+drags the ruler (mouse, finger or arrow keys) and turns the view. Only as a hint (setZooms) two magnifiers below the
+main view look straight down at the left and the right edge of the box where the ruler edge crosses them.
 The box shape comes from matchbox.ts through matchboxShape.ts; the scene never prints a size of the box.
 Edit this file when the camera, the lights, the magnifiers, or moving the ruler change.
 Copy this file as a starting point when another olympiad topic needs its own 3D table.
@@ -12,7 +13,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { fitView } from "../lab/scene";
 import { EDGE_MARGIN, FACES, type Dimension } from "./matchbox";
-import { buildBoxGeometry, LENGTH_SPAN, placement, WIDTH_SPAN, type Placement } from "./matchboxShape";
+import { boxPoints, buildBoxGeometry, LENGTH_SPAN, placement, restHeight, restOn, WIDTH_SPAN, type Placement } from "./matchboxShape";
 import {
   bottomTexture,
   endTexture,
@@ -29,8 +30,8 @@ import {
 /** Where the ruler lies: its zero at `zero` mm along the box, its scale edge at `across` mm across the box. */
 export type RulerPlace = { zero: number; across: number };
 export type Rect = { x: number; y: number; width: number; height: number };
-/** The main view on top and two magnifiers below it, in CSS pixels from the top left corner of the canvas. */
-export type StageLayout = { main: Rect; zooms: [Rect, Rect] };
+/** The main view on top and, when they are shown, two magnifiers below it, in CSS pixels from the top left corner of the canvas. */
+export type StageLayout = { main: Rect; zooms: [Rect, Rect] | null };
 
 export type MatchboxEvents = {
   onRuler: (dim: Dimension, place: RulerPlace) => void;
@@ -39,10 +40,11 @@ export type MatchboxEvents = {
 
 const GAP = 10;
 const ZOOM_PX_PER_MM = 18; // the scale of the magnifiers: a half millimetre is 9 pixels
-const ZOOM_FRONT = 3.2; // mm of the box in front of the ruler edge seen in a magnifier; the rest shows the ruler scale
+const ZOOM_BEYOND = 3.2; // mm of the box beyond the ruler edge seen in a magnifier; the rest shows the ruler scale
 
-/** The magnifiers take the lower strip of the canvas, the main view the rest. */
-export function stageLayout(width: number, height: number): StageLayout {
+/** The magnifiers take the lower strip of the canvas, the main view the rest. Without magnifiers the main view takes it all. */
+export function stageLayout(width: number, height: number, zooms = true): StageLayout {
+  if (!zooms) return { main: { x: 0, y: 0, width, height }, zooms: null };
   const zoomHeight = Math.round(Math.min(Math.max(height * 0.38, 150), 280));
   const zoomWidth = Math.floor((width - 3 * GAP) / 2);
   const top = height - zoomHeight - GAP;
@@ -80,6 +82,8 @@ export class MatchboxScene {
   private ruler = new THREE.Group();
   private rulerHit: THREE.Mesh;
   private placements: Record<Dimension, Placement>;
+  private points: Record<Dimension, Float32Array>;
+  private zoomsOn = false;
   private places: Record<Dimension, RulerPlace> = { a: startPlace("a"), b: startPlace("b"), c: startPlace("c") };
   private dim: Dimension = "a";
   private turn: { from: THREE.Quaternion; fromPos: THREE.Vector3; start: number } | null = null;
@@ -143,15 +147,21 @@ export class MatchboxScene {
     this.scene.add(this.box);
     this.disposables.push(geometry, ...new Set(materials), ...materials.map((m) => m.map!));
     this.placements = { a: placement("a", geometry), b: placement("b", geometry), c: placement("c", geometry) };
+    this.points = {
+      a: boxPoints(geometry, this.placements.a),
+      b: boxPoints(geometry, this.placements.b),
+      c: boxPoints(geometry, this.placements.c),
+    };
 
-    // The ruler: its zero at the group origin, the scale along its front edge (z = 0), the body behind it.
+    // The ruler: its zero at the group origin, the scale along its far edge (z = 0), the body in front of it, towards
+    // the student: the numbers are below the strokes, as on a real school ruler (#39).
     const mm = 0.001;
     const total = RULER_START + RULER_LENGTH + RULER_END;
     const wood = new THREE.MeshStandardMaterial({ color: 0xd9b57a, roughness: 0.75 });
     const scale = new THREE.MeshStandardMaterial({ map: rulerTexture(), roughness: 0.7 });
     (scale.map as THREE.Texture).anisotropy = this.renderer.capabilities.getMaxAnisotropy();
     const body = new THREE.Mesh(new THREE.BoxGeometry(total * mm, RULER_THICKNESS * mm, RULER_WIDTH * mm), [wood, wood, scale, wood, wood, wood]);
-    body.position.set(((RULER_LENGTH + RULER_END - RULER_START) / 2) * mm, (RULER_THICKNESS / 2) * mm, (-RULER_WIDTH / 2) * mm);
+    body.position.set(((RULER_LENGTH + RULER_END - RULER_START) / 2) * mm, (RULER_THICKNESS / 2) * mm, (RULER_WIDTH / 2) * mm);
     // The ruler lies on top of everything: it only casts a shadow (receiving one would make stripes on its scale).
     body.castShadow = true;
     // A wider invisible copy makes the ruler easy to catch with a finger.
@@ -172,7 +182,9 @@ export class MatchboxScene {
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.12;
-    this.controls.minDistance = 0.07;
+    // Without magnifiers the student reads the ruler in the main view: the wheel zooms to the place under the cursor (#38).
+    this.controls.zoomToCursor = true;
+    this.controls.minDistance = 0.04;
     this.controls.maxDistance = 0.6;
     this.controls.minPolarAngle = 0.05;
     this.controls.maxPolarAngle = 1.35;
@@ -220,6 +232,13 @@ export class MatchboxScene {
     this.events.onRuler(dim, this.place(dim));
   }
 
+  /** Shows or hides the two magnifiers under the main view. */
+  setZooms(on: boolean): void {
+    if (on === this.zoomsOn) return;
+    this.zoomsOn = on;
+    this.resize();
+  }
+
   setAcross(across: number): void {
     this.setPlace({ ...this.places[this.dim], across });
   }
@@ -241,8 +260,22 @@ export class MatchboxScene {
   private placeRuler(): void {
     const p = this.placements[this.dim];
     const place = this.places[this.dim];
-    // The ruler lies flat on the highest point of the box.
-    this.ruler.position.set(p.worldX(place.zero), p.bounds.max.y + 0.0002, p.worldZ(place.across));
+    const x = p.worldX(place.zero);
+    const z = p.worldZ(place.across);
+    const mm = 0.001;
+    // The ruler lies on the box like a tangent: tilted along and across so that it touches the box (#40).
+    const rest = restOn(this.points[this.dim], {
+      minX: x - RULER_START * mm,
+      maxX: x + (RULER_LENGTH + RULER_END) * mm,
+      minZ: z,
+      maxZ: z + RULER_WIDTH * mm,
+    }) ?? { x, z, y: p.bounds.max.y, slopeX: 0, slopeZ: 0 };
+    const alongAxis = new THREE.Vector3(1, rest.slopeX, 0).normalize();
+    const upAxis = new THREE.Vector3(-rest.slopeX, 1, -rest.slopeZ).normalize();
+    const acrossAxis = new THREE.Vector3().crossVectors(alongAxis, upAxis);
+    this.ruler.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(alongAxis, upAxis, acrossAxis));
+    // A hair above the box, so that the box never shows through the ruler.
+    this.ruler.position.set(x, restHeight(rest, x, z) + 0.00005, z);
     this.dirty = true;
   }
 
@@ -251,11 +284,11 @@ export class MatchboxScene {
     const p = this.placements[this.dim];
     const b = p.bounds;
     // Only the part of the ruler with the numbers: the rest of it may go out of the picture.
-    const rulerBack = p.worldZ(this.places[this.dim].across) - 0.012;
+    const rulerFront = p.worldZ(this.places[this.dim].across) + 0.012;
     const points: THREE.Vector3[] = [];
     for (const x of [b.min.x - 0.014, b.max.x + 0.014]) {
       for (const y of [0, b.max.y + 0.002]) {
-        for (const z of [Math.min(b.min.z, rulerBack) - 0.003, b.max.z + 0.005]) points.push(new THREE.Vector3(x, y, z));
+        for (const z of [b.min.z - 0.005, Math.max(b.max.z, rulerFront) + 0.003]) points.push(new THREE.Vector3(x, y, z));
       }
     }
     const azimuth = 0.12;
@@ -283,7 +316,7 @@ export class MatchboxScene {
     const height = this.canvas.clientHeight;
     if (!width || !height) return;
     this.renderer.setSize(width, height, false);
-    this.layout = stageLayout(width, height);
+    this.layout = stageLayout(width, height, this.zoomsOn);
     this.camera.aspect = this.layout.main.width / this.layout.main.height;
     this.camera.updateProjectionMatrix();
     this.events.onLayout(this.layout);
@@ -292,6 +325,7 @@ export class MatchboxScene {
 
   /** The two magnifiers look straight down at the box edges where the ruler edge crosses them. */
   private aimZooms(): void {
+    if (!this.layout.zooms) return;
     const p = this.placements[this.dim];
     const place = this.places[this.dim];
     const face = FACES[this.dim];
@@ -299,13 +333,13 @@ export class MatchboxScene {
     const z = p.worldZ(place.across);
     edges.forEach((edge, i) => {
       const camera = this.zoomCameras[i];
-      const rect = this.layout.zooms[i];
+      const rect = this.layout.zooms![i];
       const halfWidth = rect.width / 2 / ZOOM_PX_PER_MM / 1000;
       const halfHeight = rect.height / 2 / ZOOM_PX_PER_MM / 1000;
       // The window sits on a whole millimetre near the edge plus a fixed shift, so its middle never gives the answer away.
       const x = p.worldX(Math.round(edge) + 0.35);
-      // Most of the window shows the ruler scale with its numbers, the bottom shows the box in front of the ruler edge.
-      const centreZ = z + ZOOM_FRONT / 1000 - halfHeight;
+      // The top of the window shows the box beyond the ruler edge, the rest the ruler scale with its numbers.
+      const centreZ = z - ZOOM_BEYOND / 1000 + halfHeight;
       Object.assign(camera, { left: -halfWidth, right: halfWidth, top: halfHeight, bottom: -halfHeight, near: 0.01, far: 1 });
       camera.position.set(x, 0.3, centreZ);
       camera.lookAt(x, 0, centreZ);
@@ -363,7 +397,7 @@ export class MatchboxScene {
     r.setScissorTest(true);
     this.viewport(this.layout.main);
     r.render(this.scene, this.camera);
-    if (this.turn) return;
+    if (this.turn || !this.layout.zooms) return;
     this.aimZooms();
     this.layout.zooms.forEach((rect, i) => {
       this.viewport(rect);
@@ -458,7 +492,7 @@ export class MatchboxScene {
   /** A point on the ruler body on the screen (CSS pixels from the canvas corner), for browser tests. */
   private rulerScreenPoint(): { x: number; y: number } {
     const main = this.layout.main;
-    const point = this.ruler.localToWorld(new THREE.Vector3(0.03, 0.0016, -0.012)).project(this.camera);
+    const point = this.ruler.localToWorld(new THREE.Vector3(0.03, 0.0016, 0.012)).project(this.camera);
     return { x: main.x + ((point.x + 1) / 2) * main.width, y: main.y + ((1 - point.y) / 2) * main.height };
   }
 

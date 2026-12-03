@@ -1,22 +1,21 @@
 /*
 This file shows "Подготовка к экспериментальной части олимпиад по физике": the list of topics (one per paragraph of
-the book by A. I. Slobodyanyuk). The page is opened by a button on "Мои проекты" and from the quick panel.
+the book by A. I. Slobodyanyuk). The page is opened by the tab "Обучение" next to "Проекты" (SectionTabs.tsx) and from the quick panel.
 Edit this file when the look of the topic list changes. The topics themselves are listed in src/olympiad/topics.ts.
 Copy this file as a starting point for another logged-in list page.
 */
 
 import { Link } from "react-router-dom";
 import { OLYMPIAD_TOPICS } from "../olympiad/topics";
+import { SectionTabs } from "./SectionTabs";
 import { t } from "../shared/i18n";
 
 export function OlympiadPage() {
   return (
     <main className="page">
+      <SectionTabs />
       <div className="page-head">
         <div>
-          <Link to="/projects" className="olymp-back">
-            ← {t("common.toMyProjects")}
-          </Link>
           <h1>{t("olymp.title")}</h1>
           <p>{t("olymp.lead")}</p>
         </div>

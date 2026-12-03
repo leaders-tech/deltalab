@@ -82,6 +82,8 @@ export function TablesTopic() {
   const [volumeCheck, setVolumeCheck] = useState<VolumeCheck | null>(null);
   // A new table after "Очистить всё" also forgets the last check of the old one.
   const [tableVersion, setTableVersion] = useState(0);
+  // The magnifiers are offered only when the readings do not fit the box (#38).
+  const [loupeOffered, setLoupeOffered] = useState(false);
 
   useEffect(() => {
     try {
@@ -128,7 +130,7 @@ export function TablesTopic() {
         <h2>{t("olymp.t21.labTitle")}</h2>
         <p className="muted">{t("olymp.t21.labLead")}</p>
         <div className="olymp-lab">
-          <MatchboxStage />
+          <MatchboxStage loupeOffered={loupeOffered} />
           <div>
             <MeasureTable
               key={tableVersion}
@@ -136,6 +138,9 @@ export function TablesTopic() {
               onChange={(columns) => {
                 setVolumeCheck(null);
                 setSaved((state) => ({ ...state, columns }));
+              }}
+              onCheck={(check) => {
+                if (check.problems.some((problem) => problem.rule === "readings")) setLoupeOffered(true);
               }}
             />
             <button type="button" className="btn ghost sm olymp-clear" onClick={clear}>
@@ -154,7 +159,9 @@ export function TablesTopic() {
           className="olymp-volume"
           onSubmit={(event) => {
             event.preventDefault();
-            setVolumeCheck(checkVolume(saved.columns, saved.volume, saved.volumeUnit));
+            const result = checkVolume(saved.columns, saved.volume, saved.volumeUnit);
+            setVolumeCheck(result);
+            if (result.ok && !result.withinTruth) setLoupeOffered(true);
           }}
         >
           <label className="inline-field">

@@ -57,6 +57,20 @@ describe("checkTable", () => {
     expect(checkTable(wrongUnit).problems).toContainEqual({ rule: "readings", column: 3, value: "15,00" });
   });
 
+  it("passes nothing about the readings while the table is empty or half filled (#36)", () => {
+    const empty: Column[] = [0, 1, 2].map(() => ({ name: "", unit: "", values: ["", "", ""], mean: "", instrument: "" }));
+    const check = checkTable(empty);
+    expect(check.ok).toBe(false);
+    expect(check.passed).toEqual([]);
+    const half = edit(good(), 1, { values: ["36,0", "", ""] });
+    expect(checkTable(half).passed).not.toContain("precision");
+    expect(checkTable(half).passed).not.toContain("readings");
+    // A wrong reading is still shown at once, even when other cells are empty.
+    expect(checkTable(edit(half, 0, { values: ["52", "", ""] })).problems).toContainEqual({ rule: "precision", column: 1, value: "52" });
+    // Readings that are not to 0.5 mm are not called "like the box".
+    expect(checkTable(edit(good(), 0, { values: ["52", "52", "52"] })).passed).not.toContain("readings");
+  });
+
   it("checks the mean and the instrument error typed by the student", () => {
     expect(checkTable(edit(good(), 0, { mean: "51,5" })).problems).toContainEqual({ rule: "processing", column: 1, what: "mean" });
     expect(checkTable(edit(good(), 0, { mean: "51,67" })).ok).toBe(true);

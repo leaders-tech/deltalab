@@ -93,11 +93,10 @@ async def exchange_code(settings: Settings, code: str) -> dict[str, Any]:
         "redirect_uri": settings.google_redirect_uri,
         "grant_type": "authorization_code",
     }
-    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
-        async with session.post(GOOGLE_TOKEN_URL, data=form) as response:
-            payload = await response.json(content_type=None)
-            if response.status != 200 or "id_token" not in payload:
-                raise ValueError(f"Google token answer {response.status}: {payload.get('error', 'no id_token')}")
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session, session.post(GOOGLE_TOKEN_URL, data=form) as response:
+        payload = await response.json(content_type=None)
+        if response.status != 200 or "id_token" not in payload:
+            raise ValueError(f"Google token answer {response.status}: {payload.get('error', 'no id_token')}")
     return read_id_token(settings, payload["id_token"])
 
 

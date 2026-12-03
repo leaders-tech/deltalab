@@ -40,7 +40,7 @@ function canvasOf(width: number, height: number): { canvas: HTMLCanvasElement; c
   return { canvas, ctx };
 }
 
-/** The top of the ruler. The scale is at the bottom of the picture: that is the front edge of the ruler. */
+/** The top of the ruler. The scale is at the top of the picture, the numbers below the strokes, as on a real school ruler. */
 export function rulerTexture(): THREE.CanvasTexture {
   const px = 16; // pixels per millimetre
   const total = RULER_START + RULER_LENGTH + RULER_END;
@@ -58,23 +58,23 @@ export function rulerTexture(): THREE.CanvasTexture {
     ctx.bezierCurveTo(canvas.width * 0.3, y + (random() - 0.5) * 30, canvas.width * 0.7, y + (random() - 0.5) * 30, canvas.width, y);
     ctx.stroke();
   }
-  const edge = canvas.height; // the front edge of the ruler
+  // The scale edge is the far edge of the ruler (the top of the picture): the strokes go down from it.
   ctx.fillStyle = "#24190c";
   for (let mm = 0; mm <= RULER_LENGTH; mm += 1) {
     const length = mm % 10 === 0 ? 5.5 : mm % 5 === 0 ? 4 : 2.6;
     const x = (RULER_START + mm) * px;
     const width = 0.16 * px;
-    ctx.fillRect(x - width / 2, edge - length * px, width, length * px);
+    ctx.fillRect(x - width / 2, 0, width, length * px);
   }
   ctx.font = `600 ${3.2 * px}px Inter, system-ui, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   for (let cm = 0; cm * 10 <= RULER_LENGTH; cm += 1) {
-    ctx.fillText(String(cm), (RULER_START + cm * 10) * px, edge - 8 * px);
+    ctx.fillText(String(cm), (RULER_START + cm * 10) * px, 8.2 * px);
   }
   ctx.font = `500 ${2.6 * px}px Inter, system-ui, sans-serif`;
   ctx.fillStyle = "#5c4421";
-  ctx.fillText(t("unit.cm"), (RULER_START + RULER_LENGTH - 4) * px, edge - 16 * px);
+  ctx.fillText(t("unit.cm"), (RULER_START + RULER_LENGTH - 4) * px, 16 * px);
   return texture(canvas);
 }
 

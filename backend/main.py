@@ -11,8 +11,8 @@ import logging
 from aiohttp import web
 
 from backend.app_keys import AUTH_LIMITER, DB, REPORT_LIMITER, SETTINGS
-from backend.auth.rate_limit import RateLimiter
 from backend.auth.google import setup_google_routes
+from backend.auth.rate_limit import RateLimiter
 from backend.auth.routes import setup_auth_routes
 from backend.config import Settings, load_settings, validate_settings
 from backend.db.connection import open_db

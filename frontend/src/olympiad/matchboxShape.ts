@@ -1,8 +1,9 @@
 /*
 This file turns the crumpled matchbox of matchbox.ts into 3D: the bent box geometry and where the box lies on the table
-for each size being measured (on its bottom for the length and the width, on its side for the height).
+for each size being measured (on its bottom for the length and the width, on its side for the height), and how the
+ruler lies on the crumpled box (tilted so that it touches the box, never hanging over it).
 It only does maths with three.js objects, no drawing, so it is tested in matchboxShape.test.ts.
-Edit this file when the box shape in 3D or the way it lies for a measurement changes.
+Edit this file when the box shape in 3D, the way it lies for a measurement or the way the ruler lies on it changes.
 Do not copy this file. Copy matchbox.ts first when another topic needs its own equipment.
 */
 
@@ -88,4 +89,89 @@ export function placement(dim: Dimension, geometry: THREE.BufferGeometry): Place
     worldZ: (across) => at(0, across).z,
     acrossAt: (z) => ((z - z0) * 1000) / zSign,
   };
+}
+
+/** The points of the box mesh on the table (metres, x y z one after another): where a ruler laid on it can touch. */
+export function boxPoints(geometry: THREE.BufferGeometry, p: Placement): Float32Array {
+  const position = geometry.attributes.position as THREE.BufferAttribute;
+  const result = new Float32Array(position.count * 3);
+  const point = new THREE.Vector3();
+  for (let i = 0; i < position.count; i += 1) {
+    point.fromBufferAttribute(position, i).applyMatrix4(p.matrix);
+    result[3 * i] = point.x;
+    result[3 * i + 1] = point.y;
+    result[3 * i + 2] = point.z;
+  }
+  return result;
+}
+
+/** The part of the table under the ruler (metres). */
+export type Footprint = { minX: number; maxX: number; minZ: number; maxZ: number };
+/** The flat bottom of the ruler: height y over the point (x, z) and its slopes along x and along z. */
+export type Rest = { x: number; z: number; y: number; slopeX: number; slopeZ: number };
+
+/** A ruler held on a crumpled box is not tilted much: it is pressed down near its middle. */
+const MAX_SLOPE = 0.15;
+
+export function restHeight(rest: Rest, x: number, z: number): number {
+  return rest.y + rest.slopeX * (x - rest.x) + rest.slopeZ * (z - rest.z);
+}
+
+/** Slope of the upper hull of the points (s, height) over the place `at`: the line a straight edge pressed down there lies on. */
+function hullSlope(pairs: [number, number][], at: number): number {
+  pairs.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  const hull: [number, number][] = [];
+  for (const point of pairs) {
+    if (hull.length && hull[hull.length - 1][0] === point[0]) continue; // the higher point with this s is already in
+    while (hull.length >= 2) {
+      const a = hull[hull.length - 2];
+      const b = hull[hull.length - 1];
+      // b is not above the line from a to the new point: the edge does not touch it.
+      if ((b[0] - a[0]) * (point[1] - a[1]) - (b[1] - a[1]) * (point[0] - a[0]) >= 0) hull.pop();
+      else break;
+    }
+    hull.push(point);
+  }
+  for (let i = 0; i + 1 < hull.length; i += 1) {
+    if (hull[i][0] <= at && at <= hull[i + 1][0]) {
+      const slope = (hull[i + 1][1] - hull[i][1]) / (hull[i + 1][0] - hull[i][0]);
+      return Math.min(Math.max(slope, -MAX_SLOPE), MAX_SLOPE);
+    }
+  }
+  return 0;
+}
+
+/**
+How a rigid ruler lies on the box when it is pressed down in the middle of the part over the box: tilted along the
+box and across it like a tangent, touching the box and never going into it (#40). Null when no part of the box is under it.
+*/
+export function restOn(points: Float32Array, area: Footprint): Rest | null {
+  const alongX: [number, number][] = [];
+  const alongZ: [number, number][] = [];
+  const inside: number[] = [];
+  for (let i = 0; i < points.length; i += 3) {
+    const x = points[i];
+    const z = points[i + 2];
+    if (x < area.minX || x > area.maxX || z < area.minZ || z > area.maxZ) continue;
+    alongX.push([x, points[i + 1]]);
+    alongZ.push([z, points[i + 1]]);
+    inside.push(i);
+  }
+  if (!inside.length) return null;
+  const middle = (pairs: [number, number][]) => {
+    let min = Infinity;
+    let max = -Infinity;
+    for (const [s] of pairs) {
+      min = Math.min(min, s);
+      max = Math.max(max, s);
+    }
+    return (min + max) / 2;
+  };
+  const x = middle(alongX);
+  const z = middle(alongZ);
+  const slopeX = hullSlope(alongX, x);
+  const slopeZ = hullSlope(alongZ, z);
+  let y = -Infinity;
+  for (const i of inside) y = Math.max(y, points[i + 1] - slopeX * (points[i] - x) - slopeZ * (points[i + 2] - z));
+  return { x, z, y, slopeX, slopeZ };
 }

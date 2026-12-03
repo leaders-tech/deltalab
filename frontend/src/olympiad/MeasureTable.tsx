@@ -56,9 +56,9 @@ function problemText(problem: Problem, columns: Column[]): string {
   }
 }
 
-type Props = { columns: Column[]; onChange: (columns: Column[]) => void };
+type Props = { columns: Column[]; onChange: (columns: Column[]) => void; onCheck?: (check: Check) => void };
 
-export function MeasureTable({ columns, onChange }: Props) {
+export function MeasureTable({ columns, onChange, onCheck }: Props) {
   const [check, setCheck] = useState<Check | null>(null);
   const rows = columns[0].values.length;
 
@@ -190,7 +190,15 @@ export function MeasureTable({ columns, onChange }: Props) {
       </div>
 
       <div className="olymp-actions">
-        <button type="button" className="btn" onClick={() => setCheck(checkTable(columns))}>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            const result = checkTable(columns);
+            setCheck(result);
+            onCheck?.(result);
+          }}
+        >
           {t("olymp.t21.check")}
         </button>
         <button type="button" className="btn secondary" disabled={rows >= MAX_ROWS} onClick={() => setRows(rows + 1)}>

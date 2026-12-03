@@ -110,8 +110,10 @@ export function checkTable(columns: Column[]): Check {
       }
     }
   });
-  pass("precision", precision);
-  pass("readings", readings);
+  // With empty cells there is nothing to check yet: these rules are not passed until the whole table is filled (#36).
+  const filled = passed.includes("count");
+  if (precision.length || filled) pass("precision", precision);
+  if (readings.length || (filled && precision.length === 0)) pass("readings", readings);
 
   const processing: Problem[] = [];
   columns.forEach((column, i) => {

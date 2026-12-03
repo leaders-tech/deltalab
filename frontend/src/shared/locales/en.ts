@@ -40,6 +40,9 @@ export const en: Messages = {
   "common.registered": "Signed up",
   "common.role": "Role",
   "common.olympiad": "Olympiad preparation",
+  "tabs.label": "Sections",
+  "tabs.projects": "Projects",
+  "tabs.learning": "Learning",
 
   "role.owner": "main admin",
   "role.admin": "admin",
@@ -566,7 +569,7 @@ export const en: Messages = {
   "olymp.t21.indirect": "The volume is not in the table. It is an indirect measurement: it is calculated once, from the mean values of $a$, $b$ and $c$.",
   "olymp.t21.labTitle": "Experiment",
   "olymp.t21.labLead":
-    "Drag the ruler with the mouse or your finger, or more precisely with the arrow keys (click the table first). Read the ruler where the edge of the box crosses the graduated edge of the ruler. The magnifiers below look at both edges straight from above.",
+    "Drag the ruler with the mouse or your finger, or more precisely with the arrow keys (click the table first). Read the ruler where the edge of the box crosses the graduated edge of the ruler. To see the strokes, zoom in with the mouse wheel or two fingers.",
   "olymp.t21.dims": "What to measure",
   "olymp.t21.dimA": "Length $a$",
   "olymp.t21.dimB": "Width $b$",
@@ -577,6 +580,10 @@ export const en: Messages = {
   "olymp.t21.place": "Where to put the ruler",
   "olymp.t21.zoomNear": "Magnifier: left edge",
   "olymp.t21.zoomFar": "Magnifier: right edge",
+  "olymp.t21.loupeShow": "Show magnifiers",
+  "olymp.t21.loupeHide": "Hide magnifiers",
+  "olymp.t21.loupeHint":
+    "Your readings do not agree with this box. Look at the box edges through the magnifiers: the “Show magnifiers” button is now in the 3D window.",
   "olymp.t21.zeroHint": "You can put the zero of the ruler on the edge of the box, or read the ruler at both edges and subtract.",
   "olymp.t21.tableTitle": "Table 1",
   "olymp.t21.quantity": "Physical quantity",

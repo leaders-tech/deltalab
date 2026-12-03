@@ -1,6 +1,7 @@
 /*
-This file checks the olympiad preparation in the browser: a student goes from "Мои проекты" by the separate button
-to the topic list, opens § 2.1, moves the ruler, fills Table 1 by the rules, checks it and checks the volume.
+This file checks the olympiad preparation in the browser: a student goes from "Мои проекты" by the tab "Обучение"
+to the topic list, opens § 2.1, moves the ruler, gets the magnifiers only as a hint after a reading that does not fit
+the box, fills Table 1 by the rules, checks it and checks the volume.
 Edit this file when the olympiad pages or the § 2.1 flow change.
 Copy a test pattern here when another olympiad topic gets its own flow.
 */
@@ -29,7 +30,8 @@ test("student fills the table of § 2.1 and gets the volume of the matchbox", as
   await page.getByRole("button", { name: "Создать аккаунт" }).click();
   await expect(page.getByRole("heading", { name: "Мои проекты" })).toBeVisible();
 
-  await page.getByRole("link", { name: "Подготовка к олимпиадам" }).click();
+  // Projects and learning are two tabs (#41).
+  await page.getByRole("navigation", { name: "Разделы" }).getByRole("link", { name: "Обучение" }).click();
   await expect(page).toHaveURL(/\/olympiad$/);
   await expect(page.getByRole("heading", { name: "Подготовка к экспериментальной части олимпиад по физике" })).toBeVisible();
   await page.getByRole("link", { name: "Таблицы" }).click();
@@ -38,7 +40,9 @@ test("student fills the table of § 2.1 and gets the volume of the matchbox", as
   // The ruler is dragged in 3D and moved by the arrow keys; the box turns onto its side for the height.
   const canvas = page.locator(".olymp-stage canvas");
   await canvas.scrollIntoViewIfNeeded();
-  await expect(page.getByText("Лупа: левый край")).toBeVisible();
+  // No magnifiers in a real experiment: they are hidden until the readings do not fit the box (#38).
+  await expect(page.getByText("Лупа: левый край")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Показать лупы" })).toHaveCount(0);
   // Only the dev server exposes the ruler position (the Docker e2e run uses a production build).
   if (await canvas.evaluate((c) => "olympDebug" in c)) {
     await expect.poll(() => settled(canvas), { timeout: 20_000 }).toBe(true);
@@ -58,6 +62,26 @@ test("student fills the table of § 2.1 and gets the volume of the matchbox", as
   }
   await page.getByRole("button", { name: /Высота/ }).click();
   await expect(page.getByText("Для высоты коробок положили на бок")).toBeVisible();
+
+  // An empty table gets no ticks (#36), and the volume message keeps a gap from the form (#37).
+  await page.getByRole("button", { name: "Проверить таблицу" }).click();
+  await expect(page.locator(".olymp-check li.ok")).toHaveCount(0);
+  await page.getByRole("textbox", { name: /Объём/ }).fill("17");
+  await page.getByRole("button", { name: "Проверить объём" }).click();
+  const needTable = page.getByText("Сначала заполните таблицу без ошибок: объём считают по средним из неё.");
+  await expect(needTable).toBeVisible();
+  const form = (await page.locator(".olymp-volume").boundingBox())!;
+  expect((await needTable.boundingBox())!.y - (form.y + form.height)).toBeGreaterThanOrEqual(12);
+
+  // A reading that cannot be this box offers the magnifiers as a hint.
+  await page.getByLabel("Обозначение величины, столбец «длина»").fill("a");
+  await page.getByLabel("Единица измерения, столбец «длина»").selectOption("mm");
+  await page.getByLabel("a, измерение 1").fill("61,5");
+  await page.getByRole("button", { name: "Проверить таблицу" }).click();
+  await expect(page.getByText(/«61,5» в столбце «a» не похоже/)).toBeVisible();
+  await page.getByRole("button", { name: "Показать лупы" }).click();
+  await expect(page.getByText("Лупа: левый край")).toBeVisible();
+  await expect(page.getByText("Лупа: правый край")).toBeVisible();
 
   for (const column of COLUMNS) {
     await page.getByLabel(`Обозначение величины, столбец «${column.hint}»`).fill(column.name);

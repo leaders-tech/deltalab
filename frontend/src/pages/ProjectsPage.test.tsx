@@ -1,5 +1,5 @@
 /*
-This file tests the "My projects" page: the "New project" card, removed labs, and the button to the olympiad preparation.
+This file tests the "My projects" page: the "New project" card, removed labs, and the tabs "Проекты | Обучение".
 Edit this file when the project list page changes. Copy a test pattern here when you add another project list check.
 */
 
@@ -48,7 +48,7 @@ describe("ProjectsPage", () => {
     expect(svg.querySelector("path")!.getAttribute("d")).toBe("M12 5v14M5 12h14");
   });
 
-  it("has a separate button to the olympiad preparation section", async () => {
+  it("has the tabs «Проекты | Обучение» instead of a separate olympiad button (report #41)", async () => {
     render(
       <AuthContext.Provider value={{ user, loading: false, login: vi.fn(), register: vi.fn(), logout: vi.fn() }}>
         <MemoryRouter>
@@ -56,9 +56,13 @@ describe("ProjectsPage", () => {
         </MemoryRouter>
       </AuthContext.Provider>,
     );
-    const button = await screen.findByRole("link", { name: "Подготовка к олимпиадам" });
-    expect(button).toHaveAttribute("href", "/olympiad");
-    expect(button).toHaveClass("btn");
+    const tabs = await screen.findByRole("navigation", { name: "Разделы" });
+    const projects = screen.getByRole("link", { name: "Проекты" });
+    const learning = screen.getByRole("link", { name: "Обучение" });
+    expect(tabs).toContainElement(projects);
+    expect(projects).toHaveAttribute("href", "/projects");
+    expect(learning).toHaveAttribute("href", "/olympiad");
+    expect(screen.queryByRole("link", { name: "Подготовка к олимпиадам" })).not.toBeInTheDocument();
   });
 
   it("marks projects of a removed lab as unavailable instead of showing their raw template id", async () => {

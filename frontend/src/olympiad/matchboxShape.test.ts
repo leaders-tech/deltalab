@@ -1,14 +1,15 @@
 /*
 This file tests the matchbox in 3D: seen from above, where the ruler edge crosses the box, the drawn box ends exactly
 where matchbox.ts says (so what the student reads on the ruler is the true size), for the length, the width and the
-height (the box on its side). It also checks that the box lies on the table, in its middle.
+height (the box on its side). It also checks that the box lies on the table, in its middle, and that the ruler laid on
+the crumpled box touches it without going into it (#40).
 Edit this file when matchboxShape.ts changes. Copy a test pattern here when another topic gets 3D equipment.
 */
 
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { DIMENSIONS, FACES, sizeAt } from "./matchbox";
-import { buildBoxGeometry, placement } from "./matchboxShape";
+import { boxPoints, buildBoxGeometry, placement, restHeight, restOn } from "./matchboxShape";
 
 const geometry = buildBoxGeometry();
 
@@ -65,5 +66,55 @@ describe("matchbox in 3D", () => {
     // For the height the box lies on its side: it is as high as the box is wide.
     expect(placement("c", geometry).bounds.max.y * 1000).toBeGreaterThan(35);
     expect(placement("a", geometry).bounds.max.y * 1000).toBeLessThan(17);
+  });
+});
+
+describe("the ruler on the crumpled box (#40)", () => {
+  const mm = 0.001;
+  for (const dim of DIMENSIONS) {
+    it(`${dim}: touches the box like a tangent and never goes into it`, () => {
+      const p = placement(dim, geometry);
+      const points = boxPoints(geometry, p);
+      const face = FACES[dim];
+      for (const across of [1, face.span * 0.25, face.span * 0.5, face.span * 0.75, face.span - 1]) {
+        for (const zero of [-6, 0, 3]) {
+          const x = p.worldX(zero);
+          const z = p.worldZ(across);
+          const area = { minX: x - 5 * mm, maxX: x + 155 * mm, minZ: z, maxZ: z + 25 * mm };
+          const rest = restOn(points, area)!;
+          expect(rest, `${across} ${zero}`).not.toBeNull();
+          let gap = Infinity;
+          for (let i = 0; i < points.length; i += 3) {
+            if (points[i] < area.minX || points[i] > area.maxX || points[i + 2] < area.minZ || points[i + 2] > area.maxZ) continue;
+            const under = restHeight(rest, points[i], points[i + 2]) - points[i + 1];
+            expect(under, `a point of the box above the ruler at ${across} ${zero}`).toBeGreaterThan(-1e-9);
+            gap = Math.min(gap, under);
+          }
+          expect(gap * 1000, `the ruler hangs over the box at ${across} ${zero}`).toBeLessThan(0.001);
+          expect(Math.abs(rest.slopeX)).toBeLessThanOrEqual(0.15);
+          expect(Math.abs(rest.slopeZ)).toBeLessThanOrEqual(0.15);
+        }
+      }
+    });
+  }
+
+  it("lies lower than the highest point of the box where the box under it is pressed in", () => {
+    // The box on its side for the height: its top goes up and down along the length, so a flat ruler at the highest
+    // point of the whole box would hang in the air over most places (report #40).
+    const p = placement("c", geometry);
+    const points = boxPoints(geometry, p);
+    let lower = 0;
+    for (let across = 2; across < FACES.c.span - 2; across += 2) {
+      const x = p.worldX(0);
+      const z = p.worldZ(across);
+      const rest = restOn(points, { minX: x - 5 * mm, maxX: x + 155 * mm, minZ: z, maxZ: z + 25 * mm })!;
+      if (restHeight(rest, x, z) < p.bounds.max.y - 0.2 * mm) lower += 1;
+    }
+    expect(lower).toBeGreaterThan(3);
+  });
+
+  it("is not found where no part of the box is under it", () => {
+    const p = placement("a", geometry);
+    expect(restOn(boxPoints(geometry, p), { minX: 0.5, maxX: 0.6, minZ: 0.5, maxZ: 0.6 })).toBeNull();
   });
 });

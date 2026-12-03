@@ -18,7 +18,7 @@
   `src/pages/OlympiadPage.tsx` and `src/pages/OlympiadTopicPage.tsx`. A new topic: add it to `topics.ts`, copy
   `TablesTopic.tsx` for its block, register the block in `TOPIC_PAGES` of `OlympiadTopicPage.tsx`, texts in all three
   locales. Equipment models follow the physics-first rule: the page never prints the true values. Equipment is 3D
-  (three.js, like the lab): `MatchboxScene.ts` is the example of a 3D table with magnifiers; its dev server exposes
+  (three.js, like the lab): `MatchboxScene.ts` is the example of a 3D table with optional magnifiers; its dev server exposes
   `canvas.olympDebug` for the Playwright drag test.
 - The pendulum lab lives in `src/lab/`. Keep the layers apart: `physics.ts` knows nothing about the screen,
   `engine.ts` runs time and the stopwatch, `scene.ts` only draws, `ui/*` are React panels.
