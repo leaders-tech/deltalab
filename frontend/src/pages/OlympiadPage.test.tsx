@@ -1,0 +1,27 @@
+/*
+This file tests the olympiad preparation page: its title, the topic cards with the paragraph number and equipment,
+and the way back to "Мои проекты".
+Edit this file when OlympiadPage.tsx or the topic list changes. Copy a test pattern here for another list page.
+*/
+
+import "@testing-library/jest-dom/vitest";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { MemoryRouter } from "react-router-dom";
+import { OlympiadPage } from "./OlympiadPage";
+
+describe("OlympiadPage", () => {
+  it("lists the topics by the paragraphs of the book", () => {
+    render(
+      <MemoryRouter>
+        <OlympiadPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("heading", { name: "Подготовка к экспериментальной части олимпиад по физике" })).toBeInTheDocument();
+    expect(screen.getByText(/Жаутыковской олимпиадой/)).toBeInTheDocument();
+    expect(screen.getByText("§ 2.1")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Таблицы" })).toHaveAttribute("href", "/olympiad/2-1");
+    expect(screen.getByText("Оборудование: спичечный коробок, линейка")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /К моим проектам/ })).toHaveAttribute("href", "/projects");
+  });
+});

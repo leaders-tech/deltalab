@@ -1,5 +1,5 @@
 /*
-This file tests the "My projects" page: the "New project" card.
+This file tests the "My projects" page: the "New project" card, removed labs, and the button to the olympiad preparation.
 Edit this file when the project list page changes. Copy a test pattern here when you add another project list check.
 */
 
@@ -46,6 +46,19 @@ describe("ProjectsPage", () => {
     expect(svg.getAttribute("viewBox")).toBe("0 0 24 24");
     // Both strokes go through the middle of the 24×24 box and are as long on each side of it.
     expect(svg.querySelector("path")!.getAttribute("d")).toBe("M12 5v14M5 12h14");
+  });
+
+  it("has a separate button to the olympiad preparation section", async () => {
+    render(
+      <AuthContext.Provider value={{ user, loading: false, login: vi.fn(), register: vi.fn(), logout: vi.fn() }}>
+        <MemoryRouter>
+          <ProjectsPage />
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    );
+    const button = await screen.findByRole("link", { name: "Подготовка к олимпиадам" });
+    expect(button).toHaveAttribute("href", "/olympiad");
+    expect(button).toHaveClass("btn");
   });
 
   it("marks projects of a removed lab as unavailable instead of showing their raw template id", async () => {

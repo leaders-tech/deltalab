@@ -1,5 +1,6 @@
 /*
-This file shows "My projects": the user's lab projects, the button to create a new one from a template, rename, and delete.
+This file shows "My projects": the user's lab projects, the button to create a new one from a template, rename, and delete,
+and the button to the olympiad preparation section (/olympiad).
 Edit this file when the project list, the templates in the create dialog, or project actions change.
 Copy this file as a starting point when you add another logged-in list page.
 */
@@ -206,6 +207,9 @@ export function ProjectsPage() {
           <h1>{t("common.myProjects")}</h1>
           <p>{t("projects.hello", { name: user?.username ?? "" })}</p>
         </div>
+        <Link className="btn" to="/olympiad">
+          {t("common.olympiad")}
+        </Link>
       </div>
 
       {error ? (

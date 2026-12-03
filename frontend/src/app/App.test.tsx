@@ -93,6 +93,17 @@ describe("App routes", () => {
     expect(screen.getByRole("heading", { name: "Вход" })).toBeInTheDocument();
   });
 
+  it("opens the olympiad preparation and its topic for a logged-in user, and sends guests to login", () => {
+    const { unmount } = renderApp("/olympiad", userValue);
+    expect(screen.getByRole("heading", { name: "Подготовка к экспериментальной части олимпиад по физике" })).toBeInTheDocument();
+    unmount();
+    const topic = renderApp("/olympiad/2-1", userValue);
+    expect(screen.getByRole("heading", { level: 1, name: "Таблицы" })).toBeInTheDocument();
+    topic.unmount();
+    renderApp("/olympiad/2-1", null);
+    expect(screen.getByRole("heading", { name: "Вход" })).toBeInTheDocument();
+  });
+
   it("shows sign-up for anonymous visitors", () => {
     renderApp("/register", null);
     expect(screen.getByRole("heading", { name: "Регистрация" })).toBeInTheDocument();

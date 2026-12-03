@@ -1,6 +1,6 @@
 /*
-This file builds the app routes: sign-up, login, the project list, the lab, settings, and the admin panel
-(users and the report log). A logged-in user reaches them from the "Мой аккаунт" drop-down (AccountMenu.tsx).
+This file builds the app routes: sign-up, login, the project list, the lab, the olympiad preparation
+(/olympiad and one topic /olympiad/:topicId), settings, and the admin panel (users and the report log). A logged-in user reaches them from the "Мой аккаунт" drop-down (AccountMenu.tsx).
 Every page, the lab included, also gets the "Сообщить о проблеме" button in the corner.
 The landing page at "/" is a separate plain HTML page (index.html + src/landing), not part of this React app.
 Edit this file when top-level pages, navigation, or auth guard behavior changes.
@@ -13,6 +13,8 @@ import { useAuth } from "./auth";
 import { LoginPage } from "../pages/LoginPage";
 import { RegisterPage } from "../pages/RegisterPage";
 import { ProjectsPage } from "../pages/ProjectsPage";
+import { OlympiadPage } from "../pages/OlympiadPage";
+import { OlympiadTopicPage } from "../pages/OlympiadTopicPage";
 import { AdminPage } from "../pages/AdminPage";
 import { ReportsPage } from "../pages/ReportsPage";
 import { SettingsPage } from "../pages/SettingsPage";
@@ -148,6 +150,22 @@ function LayoutRoutes() {
           element={
             <RequireAuth>
               <ProjectsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/olympiad"
+          element={
+            <RequireAuth>
+              <OlympiadPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/olympiad/:topicId"
+          element={
+            <RequireAuth>
+              <OlympiadTopicPage />
             </RequireAuth>
           }
         />

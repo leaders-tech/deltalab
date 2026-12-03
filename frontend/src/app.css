@@ -2132,3 +2132,283 @@ dl.kv dd {
   gap: 10px;
   margin: 10px 0;
 }
+
+/* ---------- olympiad preparation (src/pages/Olympiad*.tsx, src/olympiad/) ---------- */
+.olymp-back {
+  display: inline-block;
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+.olymp-page .page-head {
+  margin-bottom: 20px;
+}
+.olymp-page .page-head .badge,
+.olymp-topic .badge {
+  display: block;
+  margin-bottom: 6px;
+}
+.olymp-topic-text {
+  color: var(--deep);
+  margin-top: 8px;
+  font-size: 15px;
+}
+.olymp-source {
+  margin-top: 24px;
+}
+.olymp-card {
+  background: var(--paper);
+  border-radius: var(--radius);
+  padding: 24px 28px;
+  margin-bottom: 20px;
+}
+.olymp-card h2 {
+  font-size: 21px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.olymp-card > p + p {
+  margin-top: 8px;
+}
+.olymp-task {
+  font-size: 17px;
+  font-weight: 600;
+}
+.olymp-rules {
+  display: grid;
+  gap: 8px;
+  padding-left: 22px;
+  margin-bottom: 12px;
+}
+.olymp-lab {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+  margin-top: 16px;
+}
+.olymp-ruler {
+  display: grid;
+  gap: 12px;
+}
+.olymp-dims {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.olymp-dims .btn[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.olymp-scene {
+  display: block;
+  width: 100%;
+  max-height: 460px;
+  background: #f7f4ee;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  touch-action: none;
+  user-select: none;
+}
+.olymp-ruler-drag {
+  cursor: grab;
+}
+.olymp-ruler-drag:active {
+  cursor: grabbing;
+}
+.olymp-ruler-drag:focus {
+  outline: none;
+}
+.olymp-scene:has(.olymp-ruler-drag:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.olymp-place {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--deep);
+}
+.olymp-place input {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.olymp-zooms {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.olymp-zoom {
+  margin: 0;
+}
+.olymp-zoom svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: #f7f4ee;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.olymp-zoom figcaption {
+  margin-top: 4px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--gray);
+}
+.olymp-data caption {
+  text-align: left;
+  font-size: 15px;
+  font-weight: 600;
+  padding-bottom: 8px;
+}
+.olymp-data th,
+.olymp-data td {
+  vertical-align: middle;
+}
+.olymp-col-hint {
+  display: block;
+  text-align: center;
+  font-size: 11px;
+  color: var(--gray);
+}
+.olymp-data th.left {
+  min-width: 96px;
+  white-space: normal;
+  color: var(--deep);
+}
+.olymp-data th.olymp-n {
+  width: 28px;
+  padding-left: 4px;
+  text-align: center;
+}
+.olymp-head {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.olymp-cell {
+  width: 68px;
+  min-height: 34px;
+  padding: 4px 8px;
+  text-align: right;
+}
+.olymp-head .olymp-cell {
+  text-align: center;
+}
+.olymp-unit {
+  width: 68px;
+  min-height: 34px;
+  padding: 4px 6px;
+}
+.olymp-volume .olymp-unit {
+  width: auto;
+}
+.olymp-proc th,
+.olymp-proc td {
+  border-top: 2px solid var(--line);
+}
+.olymp-auto td {
+  color: var(--deep);
+}
+.olymp-auto-note {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--gray);
+}
+.olymp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.olymp-check {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.olymp-check li {
+  position: relative;
+  padding-left: 24px;
+}
+.olymp-check li::before {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-weight: 700;
+}
+.olymp-check li.ok::before {
+  content: "✓";
+  color: var(--good);
+}
+.olymp-check li.bad::before {
+  content: "✗";
+  color: var(--bad);
+}
+.olymp-check li.done {
+  font-weight: 600;
+}
+.olymp-formulas {
+  margin-top: 16px;
+  font-size: 14px;
+}
+.olymp-formulas summary {
+  cursor: pointer;
+  color: var(--link);
+}
+.olymp-formulas p {
+  margin-top: 8px;
+}
+.olymp-clear {
+  margin-top: 10px;
+}
+.olymp-volume {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+.olymp-volume .inline-field .input {
+  width: 140px;
+}
+.olymp-volume-result {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.olymp-answer {
+  font-size: 19px;
+  font-weight: 600;
+}
+@media (max-width: 1100px) {
+  .olymp-lab {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.olymp-data tr:last-child th {
+  border-bottom: 0;
+}
+@media (max-width: 760px) {
+  .olymp-card {
+    padding: 18px 16px;
+  }
+  .olymp-data th,
+  .olymp-data td {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  .olymp-data th.left {
+    min-width: 78px;
+  }
+  .olymp-cell,
+  .olymp-unit {
+    width: 58px;
+  }
+}
+.olymp-dims .btn[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--accent-h);
+}

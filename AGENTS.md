@@ -33,6 +33,13 @@ template; the template parts that remain are listed below.
     when tight, sagging and swinging when slack, trembling for a moment after it snaps tight), `equipment.ts` (3D models
     of the equipment, where each piece lies on the table and where it is mounted), `bench.ts` (dragging equipment from the
     table into the setup in stage 1; the star knobs of the boss turn while it slides along the rod), `TapeZoom.tsx`, `ui/*` (the four stages).
+  - Olympiad preparation ("Подготовка к экспериментальной части олимпиад по физике"): a separate button on
+    "Мои проекты" and a link in the quick panel open `/olympiad` (`frontend/src/pages/OlympiadPage.tsx`); one topic per
+    paragraph of A. I. Slobodyanyuk's book "Физическая олимпиада: экспериментальный тур" at `/olympiad/<paragraph>`
+    (`OlympiadTopicPage.tsx`, topics listed in `frontend/src/olympiad/topics.ts`). Each topic has its own block in
+    `frontend/src/olympiad/`: § 2.1 is `TablesTopic.tsx` (theory, the crumpled matchbox and ruler `RulerView.tsx` drawn
+    from `matchbox.ts`, the student's table `MeasureTable.tsx` checked by `tableCheck.ts`). Theory is written in our own
+    words, never copied from the book. The student's work there is kept only in the browser (localStorage).
   - Problem reports: logged-in users send them with the "Сообщить о проблеме" button, which is on every page: the
     landing page (`frontend/src/landing/report.js`), and the corner of every React page, the lab
     included (`frontend/src/shared/ProblemReport.tsx`, rendered once in `frontend/src/app/App.tsx`). Both forms share the file limits in

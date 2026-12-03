@@ -1,6 +1,6 @@
 /*
 This file is the quick panel on the left: a button next to the logo opens a side panel with the account
-(settings, all projects), the names of the user's projects (a click opens the project), and, for admins,
+(settings, all projects, the olympiad preparation), the names of the user's projects (a click opens the project), and, for admins,
 the admin panel (users, reports). One module serves every page: the landing page (main.js) and the React app
 (src/app/QuickPanel.tsx), so the panel looks and works the same everywhere.
 Edit this file whenever a page or section is added, renamed, or removed on the site: the panel must list it too.
@@ -25,6 +25,7 @@ export function quickSections(user: User, projects: ProjectSummary[] | null): Qu
       links: [
         { label: t("common.home"), href: "/" },
         { label: t("common.myProjects"), href: "/projects" },
+        { label: t("common.olympiad"), href: "/olympiad" },
         { label: t("common.settings"), href: "/settings" },
       ],
     },

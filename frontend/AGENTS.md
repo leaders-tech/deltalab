@@ -14,6 +14,10 @@
 - Formulas and physics symbols are LaTeX drawn by KaTeX: `src/shared/tex.ts` (helpers, `renderTexIn` for the
   landing page `data-tex` attributes), `src/shared/Tex.tsx` (`<Tex tex=…>`, `<TexText text="… $…$ …">`). Numbers from
   `fmt`/`withError` go into LaTeX through `numTex`. The downloaded report uses MathML only (no KaTeX CSS there).
+- The olympiad preparation lives in `src/olympiad/` (topic blocks, their equipment models and checks) with the pages
+  `src/pages/OlympiadPage.tsx` and `src/pages/OlympiadTopicPage.tsx`. A new topic: add it to `topics.ts`, copy
+  `TablesTopic.tsx` for its block, register the block in `TOPIC_PAGES` of `OlympiadTopicPage.tsx`, texts in all three
+  locales. Equipment models follow the physics-first rule: the page never prints the true values.
 - The pendulum lab lives in `src/lab/`. Keep the layers apart: `physics.ts` knows nothing about the screen,
   `engine.ts` runs time and the stopwatch, `scene.ts` only draws, `ui/*` are React panels.
 - Stage 1 is assembled by dragging equipment in 3D: `equipment.ts` builds the parts and says where they lie and mount,
