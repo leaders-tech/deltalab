@@ -1,7 +1,7 @@
 /*
-This file tests the topic § 2.1 page block: the theory with the rules of a table, the equipment (box and ruler with
-magnifiers, never a printed size of the box), filling and checking the table, the volume, and keeping the work.
-Edit this file when TablesTopic.tsx, MeasureTable.tsx or RulerView.tsx change.
+This file tests the topic § 2.1 page block: the theory with the rules of a table, the 3D window (here without WebGL,
+never a printed size of the box), filling and checking the table, the volume, and keeping the work.
+Edit this file when TablesTopic.tsx, MeasureTable.tsx or MatchboxStage.tsx change.
 Copy a test pattern here when you add the block of another olympiad topic.
 */
 
@@ -46,19 +46,18 @@ describe("TablesTopic", () => {
     expect(screen.getByText(/По книге А\. И\. Слободянюка/)).toBeInTheDocument();
   });
 
-  it("gives the box and the ruler with two magnifiers, and never prints a size of the box", async () => {
+  it("gives the 3D box and ruler (a message when the browser has no WebGL) and never prints a size of the box", async () => {
     const { container } = render(<TablesTopic />);
-    expect(screen.getByRole("img", { name: "Спичечный коробок и линейка" })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Лупа: левый край" })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Лупа: правый край" })).toBeInTheDocument();
-    const ruler = screen.getByRole("slider", { name: /Линейка/ });
-    const before = container.querySelector(".olymp-scene g[transform]")!.getAttribute("transform");
-    fireEvent.keyDown(ruler, { key: "ArrowRight", shiftKey: true });
-    expect(container.querySelector(".olymp-scene g[transform]")!.getAttribute("transform")).not.toBe(before);
-
+    // jsdom has no WebGL: the page says so instead of breaking, the rest of the topic works.
+    expect(await screen.findByText(/браузер не поддерживает WebGL/)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /спичечный коробок и деревянная линейка/ })).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: "Где приложить линейку" })).toBeDisabled();
+    for (const name of [/Ширина/, /Высота/, /Длина/]) {
+      await userEvent.click(screen.getByRole("button", { name }));
+      expect(screen.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
+    }
+    const text = container.textContent ?? "";
     for (const dim of ["a", "b", "c"] as const) {
-      await userEvent.click(screen.getByRole("button", { name: new RegExp(dim === "a" ? "Длина" : dim === "b" ? "Ширина" : "Высота") }));
-      const text = container.textContent ?? "";
       for (const shown of [trueSize(dim).toFixed(1), trueSize(dim).toFixed(1).replace(".", ",")]) {
         expect(text).not.toContain(shown);
       }

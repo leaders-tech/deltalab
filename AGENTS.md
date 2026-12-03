@@ -37,8 +37,10 @@ template; the template parts that remain are listed below.
     "Мои проекты" and a link in the quick panel open `/olympiad` (`frontend/src/pages/OlympiadPage.tsx`); one topic per
     paragraph of A. I. Slobodyanyuk's book "Физическая олимпиада: экспериментальный тур" at `/olympiad/<paragraph>`
     (`OlympiadTopicPage.tsx`, topics listed in `frontend/src/olympiad/topics.ts`). Each topic has its own block in
-    `frontend/src/olympiad/`: § 2.1 is `TablesTopic.tsx` (theory, the crumpled matchbox and ruler `RulerView.tsx` drawn
-    from `matchbox.ts`, the student's table `MeasureTable.tsx` checked by `tableCheck.ts`). Theory is written in our own
+    `frontend/src/olympiad/`: § 2.1 is `TablesTopic.tsx` (theory; the 3D window `MatchboxStage.tsx` + `MatchboxScene.ts`
+    with the crumpled matchbox from `matchbox.ts` / `matchboxShape.ts` and a wooden ruler, two magnifiers looking straight
+    down at the box edges; the student's table `MeasureTable.tsx` checked by `tableCheck.ts`). Equipment is always 3D,
+    like the pendulum lab; the topic page is loaded lazily because it brings three.js. Theory is written in our own
     words, never copied from the book. The student's work there is kept only in the browser (localStorage).
   - Problem reports: logged-in users send them with the "Сообщить о проблеме" button, which is on every page: the
     landing page (`frontend/src/landing/report.js`), and the corner of every React page, the lab

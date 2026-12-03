@@ -5,7 +5,14 @@ Edit this file when the olympiad pages or the § 2.1 flow change.
 Copy a test pattern here when another olympiad topic gets its own flow.
 */
 
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
+
+type Place = { zero: number; across: number };
+type OlympDebug = { rulerScreenPoint: () => { x: number; y: number }; place: () => Place; settled: () => boolean };
+type DebugCanvas = HTMLCanvasElement & { olympDebug: OlympDebug };
+
+const place = (canvas: Locator) => canvas.evaluate((c) => (c as DebugCanvas).olympDebug.place());
+const settled = (canvas: Locator) => canvas.evaluate((c) => (c as DebugCanvas).olympDebug.settled());
 
 const COLUMNS = [
   { hint: "длина", name: "a", values: ["51,5", "52,0", "51,5"], mean: "51,7" },
@@ -28,20 +35,29 @@ test("student fills the table of § 2.1 and gets the volume of the matchbox", as
   await page.getByRole("link", { name: "Таблицы" }).click();
   await expect(page).toHaveURL(/\/olympiad\/2-1$/);
 
-  // The ruler moves by dragging and by the arrow keys; the magnifiers follow it.
-  const scene = page.getByRole("img", { name: "Спичечный коробок и линейка" });
-  await expect(scene).toBeVisible();
-  const ruler = page.locator(".olymp-ruler-drag > g[transform]");
-  const before = await ruler.getAttribute("transform");
-  await scene.scrollIntoViewIfNeeded();
-  const box = (await scene.boundingBox())!;
-  await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.3);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.35, { steps: 5 });
-  await page.mouse.up();
-  await expect(ruler).not.toHaveAttribute("transform", before!);
+  // The ruler is dragged in 3D and moved by the arrow keys; the box turns onto its side for the height.
+  const canvas = page.locator(".olymp-stage canvas");
+  await canvas.scrollIntoViewIfNeeded();
+  await expect(page.getByText("Лупа: левый край")).toBeVisible();
+  // Only the dev server exposes the ruler position (the Docker e2e run uses a production build).
+  if (await canvas.evaluate((c) => "olympDebug" in c)) {
+    await expect.poll(() => settled(canvas), { timeout: 20_000 }).toBe(true);
+    const before = await place(canvas);
+    const point = await canvas.evaluate((c) => (c as DebugCanvas).olympDebug.rulerScreenPoint());
+    const box = (await canvas.boundingBox())!;
+    await page.mouse.move(box.x + point.x, box.y + point.y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + point.x + 40, box.y + point.y + 25, { steps: 8 });
+    await page.mouse.up();
+    const dragged = await place(canvas);
+    expect(dragged.zero).toBeGreaterThan(before.zero + 2);
+    expect(Math.abs(dragged.across - before.across)).toBeGreaterThan(1);
+    await canvas.focus();
+    await page.keyboard.press("ArrowRight");
+    expect((await place(canvas)).zero).toBeCloseTo(dragged.zero + 0.1, 5);
+  }
   await page.getByRole("button", { name: /Высота/ }).click();
-  await expect(page.getByRole("img", { name: "Лупа: правый край" })).toBeVisible();
+  await expect(page.getByText("Для высоты коробок положили на бок")).toBeVisible();
 
   for (const column of COLUMNS) {
     await page.getByLabel(`Обозначение величины, столбец «${column.hint}»`).fill(column.name);
@@ -59,5 +75,6 @@ test("student fills the table of § 2.1 and gets the volume of the matchbox", as
 
   // The work stays after a reload.
   await page.reload();
-  await expect(page.getByLabel("b, измерение 2")).toHaveValue("37,0");
+  // The topic page and three.js load again after the reload: give them time on a slow computer.
+  await expect(page.getByLabel("b, измерение 2")).toHaveValue("37,0", { timeout: 20_000 });
 });

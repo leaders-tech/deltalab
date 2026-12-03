@@ -7,7 +7,7 @@ Copy this file as a starting point for the page of the next olympiad topic.
 
 import { useEffect, useState } from "react";
 import { MeasureTable } from "./MeasureTable";
-import { RulerView } from "./RulerView";
+import { MatchboxStage } from "./MatchboxStage";
 import { checkVolume, emptyColumn, formatWithError, MAX_ROWS, MIN_ROWS, type Column, type VolumeCheck, type VolumeUnit } from "./tableCheck";
 import { Tex, TexText } from "../shared/Tex";
 import { numTex } from "../shared/tex";
@@ -128,7 +128,7 @@ export function TablesTopic() {
         <h2>{t("olymp.t21.labTitle")}</h2>
         <p className="muted">{t("olymp.t21.labLead")}</p>
         <div className="olymp-lab">
-          <RulerView />
+          <MatchboxStage />
           <div>
             <MeasureTable
               key={tableVersion}

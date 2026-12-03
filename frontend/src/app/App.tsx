@@ -14,7 +14,6 @@ import { LoginPage } from "../pages/LoginPage";
 import { RegisterPage } from "../pages/RegisterPage";
 import { ProjectsPage } from "../pages/ProjectsPage";
 import { OlympiadPage } from "../pages/OlympiadPage";
-import { OlympiadTopicPage } from "../pages/OlympiadTopicPage";
 import { AdminPage } from "../pages/AdminPage";
 import { ReportsPage } from "../pages/ReportsPage";
 import { SettingsPage } from "../pages/SettingsPage";
@@ -28,6 +27,8 @@ import { LangSelect } from "../shared/LangSelect";
 
 // The lab brings three.js (about 0.5 MB), so it is loaded only when a project is opened.
 const LabPage = lazy(() => import("../pages/LabPage").then((module) => ({ default: module.LabPage })));
+// A topic of the olympiad preparation also brings three.js (its equipment is in 3D).
+const OlympiadTopicPage = lazy(() => import("../pages/OlympiadTopicPage").then((module) => ({ default: module.OlympiadTopicPage })));
 
 function Layout({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
@@ -165,7 +166,9 @@ function LayoutRoutes() {
           path="/olympiad/:topicId"
           element={
             <RequireAuth>
-              <OlympiadTopicPage />
+              <Suspense fallback={<Loading />}>
+                <OlympiadTopicPage />
+              </Suspense>
             </RequireAuth>
           }
         />
