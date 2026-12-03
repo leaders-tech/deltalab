@@ -1411,6 +1411,12 @@ table.data tbody tr:hover {
   background: #fafafc;
 }
 
+/* Table 1 of the olympiad is a form, not a list: no row lights up under the mouse, so the merged cell
+   "Результаты измерений" does not turn grey with the first row (#42). */
+table.olymp-data tbody tr:hover {
+  background: transparent;
+}
+
 .row-del {
   border: 0;
   background: transparent;

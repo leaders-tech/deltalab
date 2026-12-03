@@ -63,6 +63,12 @@ test("student fills the table of § 2.1 and gets the volume of the matchbox", as
   await page.getByRole("button", { name: /Высота/ }).click();
   await expect(page.getByText("Для высоты коробок положили на бок")).toBeVisible();
 
+  // The mouse over the first row lights up neither the row nor the merged cell «Результаты измерений» (#42).
+  const results = page.locator(".olymp-data th[rowspan]");
+  await page.locator(".olymp-data tbody tr").first().locator("th.olymp-n").hover();
+  await expect(page.locator(".olymp-data tbody tr").first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(results).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+
   // An empty table gets no ticks (#36), and the volume message keeps a gap from the form (#37).
   await page.getByRole("button", { name: "Проверить таблицу" }).click();
   await expect(page.locator(".olymp-check li.ok")).toHaveCount(0);
