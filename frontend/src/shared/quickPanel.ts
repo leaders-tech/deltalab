@@ -27,6 +27,7 @@ export function quickSections(user: User, projects: ProjectSummary[] | null): Qu
         { label: t("common.myProjects"), href: "/projects" },
         { label: t("common.olympiad"), href: "/olympiad" },
         { label: t("common.settings"), href: "/settings" },
+        { label: t("auth.privacyLink"), href: "/privacy" },
       ],
     },
     {

@@ -26,6 +26,8 @@ def build_access_token(settings: Settings, user: dict[str, Any]) -> str:
         "user_id": user["id"],
         "username": user["username"],
         "is_admin": bool(user["is_admin"]),
+        # The sign-up time tells this account apart from a later account that gets the same id after a deletion.
+        "created_at": user.get("created_at"),
         "exp": expires_at.isoformat(timespec="seconds"),
     }
     return _serializer(settings).dumps(payload)
@@ -43,6 +45,7 @@ def read_access_token(settings: Settings, token: str) -> dict[str, Any] | None:
         "id": int(payload["user_id"]),
         "username": str(payload["username"]),
         "is_admin": bool(payload["is_admin"]),
+        "created_at": payload.get("created_at"),
     }
 
 

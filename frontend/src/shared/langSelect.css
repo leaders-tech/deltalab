@@ -29,7 +29,7 @@
 }
 .lang-select-button:focus-visible,
 .lang-select-menu button:focus-visible {
-  outline: 2px solid #770101;
+  outline: 2px solid #000000;
   outline-offset: 1px;
 }
 .lang-chev {
@@ -83,7 +83,7 @@
 .lang-check {
   width: 16px;
   height: 16px;
-  color: #770101;
+  color: #000000;
   visibility: hidden;
 }
 .lang-select-menu button[aria-checked="true"] .lang-check {

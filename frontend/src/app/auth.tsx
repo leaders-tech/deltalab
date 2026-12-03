@@ -15,6 +15,8 @@ type AuthContextValue = {
   login: (username: string, password: string) => Promise<void>;
   register: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** Load the current user again, for example after the first password of a Google account is set. */
+  reload?: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -82,6 +84,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       async logout() {
         await postJson<{ logged_out: boolean }>("/auth/logout");
         setUser(null);
+      },
+      async reload() {
+        setUser(await loadCurrentUser());
       },
     }),
     [loading, user],

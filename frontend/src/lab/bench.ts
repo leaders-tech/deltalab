@@ -49,7 +49,7 @@ const WAIT_MS = 700; // how long a dropped piece waits for the page to accept it
 const GROW_MS = 350; // the string and the tape unroll this long after they are fixed
 export const KNOB_TURN = 20; // rad per metre: the star knobs of the boss turn this much while it slides along the rod
 const KNOB_EASE = 9; // 1/s: the knobs catch up with the slide smoothly and stop a moment after it
-const ACCENT = 0x770101;
+const ACCENT = 0x000000;
 
 // Pieces that look different once mounted: the coil becomes a straight string, a ball moves to the swing, the case becomes the hanging tape.
 const REPLACED = new Set<PartId>(["string", "steel30", "brass20", "wood30", "tape"]);

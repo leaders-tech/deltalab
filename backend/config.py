@@ -29,6 +29,9 @@ class Settings:
     frontend_origin: str
     debug_logs: bool = True
     admin_password: str = DEFAULT_ADMIN_PASSWORD
+    # "Войти через Google": both come from Google Cloud Console (OAuth client). Empty means the Google button is off.
+    google_client_id: str = ""
+    google_client_secret: str = ""
     access_cookie_name: str = "deltalab_access"
     refresh_cookie_name: str = "deltalab_refresh"
     # Not secret: only tells the pages "someone is logged in here", so anonymous visitors skip the session check.
@@ -51,6 +54,16 @@ class Settings:
             if parsed.hostname == "localhost":
                 origins.add(urlunsplit((parsed.scheme, f"127.0.0.1:{parsed.port}", parsed.path, parsed.query, parsed.fragment)).rstrip("/"))
         return origins
+
+    @property
+    def google_enabled(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret)
+
+    @property
+    def google_redirect_uri(self) -> str:
+        """Where Google sends the user back. Add exactly this address to the OAuth client in Google Cloud Console.
+        The pages and /api share one host: in prod behind the proxy, in dev through the Vite proxy."""
+        return f"{self.frontend_origin.rstrip('/')}/api/auth/google/callback"
 
     @property
     def migrations_path(self) -> Path:
@@ -81,6 +94,8 @@ def load_settings() -> Settings:
         frontend_origin=frontend_origin,
         debug_logs=debug_logs,
         admin_password=admin_password,
+        google_client_id=os.getenv("GOOGLE_CLIENT_ID", "").strip(),
+        google_client_secret=os.getenv("GOOGLE_CLIENT_SECRET", "").strip(),
     )
     validate_settings(settings)
     return settings

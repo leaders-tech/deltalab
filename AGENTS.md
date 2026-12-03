@@ -57,9 +57,20 @@ template; the template parts that remain are listed below.
     `OWNER_USERNAMES` in `backend/db/users.py`: `admin` (password from `ADMIN_PASSWORD`) and `dnxsqw` (`is_owner` in API
     answers). The name alone is not enough: the account must also be an admin, and nobody can change a main admin's role. Admins see users and
     reports and mark reports as fixed. Only the main admin gives or takes admin rights (`/api/admin/users/set-admin`,
-    buttons on `/admin`) and deletes (`require_owner` in `backend/auth/access.py`). Admin checks read the role from
-    the database on every request, so taking rights away works at once. New admin-only actions use `require_admin`;
-    giving rights and deleting use `require_owner`.
+    buttons on `/admin`, `require_owner` in `backend/auth/access.py`). Any admin deletes a student's account
+    (`/api/admin/users/delete`, "Удалить" on `/admin`); another admin's account only the main admin; main admins and
+    your own account never. Every login check (`require_user`) reads the account from the database, so taking rights
+    away and deleting an account work at once; the access cookie also carries the sign-up time, so a new account that
+    gets a deleted account's id is not opened by the old cookie. New admin-only actions use `require_admin`;
+    giving rights uses `require_owner`.
+  - Login with Google: `backend/auth/google.py` (`/api/auth/google/start` → Google → `/api/auth/google/callback`,
+    `/api/auth/providers` tells the pages whether to show the button), the button `frontend/src/shared/GoogleSignIn.tsx`
+    under the login and sign-up forms. Keys: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (tlfpaas Secrets; empty =
+    the button is hidden). The account keeps only the Google id (`users.google_sub`, migration 006), not the email;
+    the login is made from the email name with a number when taken (`create_google_user` in `backend/db/users.py`).
+    A Google account has an empty password until its owner sets one in the settings. The privacy page `/privacy`
+    (`frontend/src/pages/PrivacyPage.tsx`) is linked from the Google Cloud Console: update it whenever the site keeps
+    new data.
   - Backend: sign-up and the login rate limit (`backend/auth/routes.py`, `backend/auth/rate_limit.py`), projects
     (`backend/projects/routes.py`, `backend/db/projects.py`, `backend/migrations/003_create_projects.py`).
 - Remaining template (kept on purpose, reworked where needed): cookie login with refresh sessions, the `admin` account
@@ -167,7 +178,8 @@ template; the template parts that remain are listed below.
 - tlfpaas sets these runtime values itself: `APP_MODE=prod`, `DB_PATH=/data/app.sqlite3`,
   `FRONTEND_ORIGIN=https://<project host>`, `VITE_BACKEND_URL=/api`. Do not commit `.docker.env` to change them.
 - Production needs two secrets in the tlfpaas Secrets page (https://deploy.tlfedu.tech/my/projects), followed by
-  `Redeploy now`:
+  `Redeploy now` (plus `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` for "Войти через Google"; without them the
+  button is hidden):
   - `COOKIE_SECRET` — a long random string (32+ characters);
   - `ADMIN_PASSWORD` — the password of user `admin` (12+ characters). The backend creates `admin` on startup and resets
     its password when this secret changes.

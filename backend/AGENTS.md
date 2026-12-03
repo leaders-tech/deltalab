@@ -5,7 +5,8 @@
 - This backend is starter template material. None of its code, demo behavior, tables, routes, dependencies, or architecture must be preserved for its own sake.
 - Replace or remove starter parts as the user's requested application takes shape. The defaults below apply until the user needs a different design.
 - With every application feature request, update this file and the root `AGENTS.md` to identify remaining template parts and actual user application parts. Update `backend/db/AGENTS.md` too when database ownership changes.
-- User application: sign-up (`/api/auth/register`), the password change of the settings page
+- User application: login with Google (`backend/auth/google.py`), account deletion by admins
+  (`/api/admin/users/delete`, test_delete_users.py), sign-up (`/api/auth/register`), the password change of the settings page
   (`/api/auth/change-password`, logs out the user's other browsers), and the in-memory login/sign-up rate limit
   (`backend/auth/rate_limit.py`), lab projects (`backend/projects/routes.py`, `backend/db/projects.py`), the admin
   user list with project counts and roles (the main admins `admin` and `dnxsqw` give and take admin rights; `require_admin` and

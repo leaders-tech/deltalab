@@ -9,8 +9,12 @@ export type User = {
   username: string;
   /** Admin: sees users and reports, marks reports as fixed. */
   is_admin: boolean;
-  /** Main admin (the admin accounts "admin" and "dnxsqw"): also gives and takes admin rights and deletes. */
+  /** Main admin (the admin accounts "admin" and "dnxsqw"): also gives and takes admin rights and deletes admins. */
   is_owner: boolean;
+  /** False for an account made with Google until its owner sets a password in the settings. */
+  has_password?: boolean;
+  /** The account was made with "Войти через Google". */
+  has_google?: boolean;
   created_at: string;
   updated_at: string;
   project_count?: number;

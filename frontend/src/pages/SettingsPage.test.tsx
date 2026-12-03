@@ -19,9 +19,9 @@ const base = { created_at: "2026-11-17T08:43:00+00:00", updated_at: "2026-11-17T
 const student: User = { ...base, id: 3, username: "student", is_admin: false, is_owner: false };
 const admin: User = { ...base, id: 1, username: "admin", is_admin: true, is_owner: true };
 
-function renderPage(user: User) {
+function renderPage(user: User, reload = vi.fn()) {
   return render(
-    <AuthContext.Provider value={{ user, loading: false, login: vi.fn(), register: vi.fn(), logout: vi.fn() }}>
+    <AuthContext.Provider value={{ user, loading: false, login: vi.fn(), register: vi.fn(), logout: vi.fn(), reload }}>
       <SettingsPage />
     </AuthContext.Provider>,
   );
@@ -67,6 +67,20 @@ describe("SettingsPage", () => {
     renderPage(student);
     await fill("wrong-pass", "new-pass-456", "new-pass-456");
     expect(await screen.findByRole("alert")).toHaveTextContent("Текущий пароль введён неверно.");
+  });
+
+  it("sets the first password of a Google account without the current one", async () => {
+    postJson.mockResolvedValueOnce({ changed: true });
+    const reload = vi.fn().mockResolvedValue(undefined);
+    renderPage({ ...student, has_password: false, has_google: true }, reload);
+    expect(screen.queryByLabelText("Текущий пароль")).not.toBeInTheDocument();
+    expect(screen.getByText(/пароля у аккаунта пока нет/)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Новый пароль"), "first-pass-1");
+    await userEvent.type(screen.getByLabelText("Новый пароль ещё раз"), "first-pass-1");
+    await userEvent.click(screen.getByRole("button", { name: "Задать пароль" }));
+    expect(postJson).toHaveBeenCalledWith("/auth/change-password", { current_password: "", new_password: "first-pass-1" });
+    expect(await screen.findByRole("status")).toHaveTextContent("Пароль задан.");
+    expect(reload).toHaveBeenCalled();
   });
 
   it("has no password form for the account admin", () => {

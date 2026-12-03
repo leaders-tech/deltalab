@@ -125,7 +125,7 @@ export function makeMaterials(): Materials {
     brass: new THREE.MeshStandardMaterial({ color: 0xc8a24c, metalness: 0.85, roughness: 0.32 }), // screws
     thread: new THREE.MeshStandardMaterial({ color: 0x1d1d1f, roughness: 0.6 }),
     white: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 }),
-    accent: new THREE.MeshStandardMaterial({ color: 0x770101, roughness: 0.4 }),
+    accent: new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.4 }),
     yellow: new THREE.MeshStandardMaterial({ color: 0xf3d54e, roughness: 0.45 }),
     // Invisible meshes that make small parts easier to catch with the mouse.
     mark: new THREE.MeshBasicMaterial({ visible: false }),

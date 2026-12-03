@@ -19,6 +19,7 @@ import { ReportsPage } from "../pages/ReportsPage";
 import { SettingsPage } from "../pages/SettingsPage";
 import { AccountMenu } from "./AccountMenu";
 import { NotFoundPage } from "../pages/NotFoundPage";
+import { PrivacyPage } from "../pages/PrivacyPage";
 import { LogoFull } from "../shared/icons";
 import { ProblemReport } from "../shared/ProblemReport";
 import { QuickPanel } from "./QuickPanel";
@@ -146,6 +147,7 @@ function LayoutRoutes() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
         <Route
           path="/projects"
           element={

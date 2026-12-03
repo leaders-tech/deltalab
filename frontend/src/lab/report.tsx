@@ -80,7 +80,7 @@ h1{font-size:28px;margin:0 0 4px}h2{font-size:19px;margin:28px 0 8px}
 .muted{color:#6e6e73}.big{font-size:26px;font-weight:700;margin:4px 0}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
 th,td{padding:6px 8px;border-bottom:1px solid #e5e5ea;text-align:right}th{color:#6e6e73;font-weight:500}.l{text-align:left}
-.note{border-left:3px solid #770101;padding:2px 0 2px 10px;margin:8px 0}
+.note{border-left:3px solid #000000;padding:2px 0 2px 10px;margin:8px 0}
 svg{max-width:100%;height:auto}
 .chart-wrap>div{position:relative;margin:20px 0}.axis-title{position:absolute;font-size:14px;white-space:nowrap}.axis-title.y{top:-14px}.axis-title.x{bottom:-10px}
 math{font-size:1.05em}

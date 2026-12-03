@@ -1,4 +1,5 @@
 """Handle sign-up, login, refresh, logout, password change, and current-user auth endpoints.
+Login with Google is in backend/auth/google.py and uses start_session_on from here.
 
 Edit this file when auth endpoint behavior, cookies, or refresh-session rules change.
 Copy the route and helper pattern here when you add another small auth endpoint group.
@@ -91,6 +92,13 @@ def check_new_password(username: str, password: str) -> None:
 
 async def _start_session(request: web.Request, user_row: Any) -> web.Response:
     """Create a refresh session for this user and return a response with both login cookies."""
+    response = ok({"user": row_to_user(user_row)})
+    await start_session_on(request, user_row, response)
+    return response
+
+
+async def start_session_on(request: web.Request, user_row: Any, response: web.StreamResponse) -> None:
+    """Create a refresh session for this user and put the login cookies on the given response (JSON or redirect)."""
     db = request.app[DB]
     settings = request.app[SETTINGS]
     old_cookie = _parse_refresh_cookie(request.cookies.get(settings.refresh_cookie_name))
@@ -103,10 +111,7 @@ async def _start_session(request: web.Request, user_row: Any) -> web.Response:
     expires_at = (datetime.now(tz=UTC) + timedelta(seconds=settings.refresh_ttl_seconds)).isoformat(timespec="seconds")
     await create_session(db, session_id, user_row["id"], hash_refresh_token(settings, raw_token), expires_at)
 
-    user = row_to_user(user_row)
-    response = ok({"user": user})
-    _set_auth_cookies(response, settings, user, f"{session_id}.{raw_token}")
-    return response
+    _set_auth_cookies(response, settings, row_to_user(user_row), f"{session_id}.{raw_token}")
 
 
 async def login(request: web.Request) -> web.Response:
@@ -196,7 +201,7 @@ async def logout(request: web.Request) -> web.Response:
 
 
 async def me(request: web.Request) -> web.Response:
-    user = require_user(request)
+    user = await require_user(request)
     db = request.app[DB]
     user_row = await get_user_by_id(db, user["id"])
     if user_row is None:
@@ -207,7 +212,7 @@ async def me(request: web.Request) -> web.Response:
 async def change_password(request: web.Request) -> web.Response:
     """Settings page: a new password. Other browsers of this user are logged out, this one stays logged in."""
     require_allowed_origin(request)
-    user = require_user(request)
+    user = await require_user(request)
     check_rate_limit(request, request.app[AUTH_LIMITER], "password")
     payload = await read_json(request)
     current = str(payload.get("current_password", ""))
@@ -218,10 +223,12 @@ async def change_password(request: web.Request) -> web.Response:
         raise AppError(401, "not_authenticated", "Пользователь не найден.")
     if user_row["username"].lower() == ADMIN_USERNAME:
         raise AppError(400, "bad_request", "Пароль аккаунта admin меняется только в секрете ADMIN_PASSWORD на tlfpaas.")
-    if not current or not verify_password(user_row["password_hash"], current):
+    # An account made with Google has no password yet: the first password is set without the current one.
+    has_password = bool(user_row["password_hash"])
+    if has_password and (not current or not verify_password(user_row["password_hash"], current)):
         raise AppError(400, "wrong_password", "Текущий пароль введён неверно.")
     check_new_password(user_row["username"], new)
-    if new == current:
+    if has_password and new == current:
         raise AppError(400, "weak_password", "Новый пароль совпадает со старым.")
 
     await set_user_password(db, user_row["id"], hash_password(new))

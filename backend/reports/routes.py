@@ -118,7 +118,7 @@ async def read_report_form(request: web.Request) -> tuple[dict[str, str], list[d
 async def reports_create(request: web.Request) -> web.Response:
     require_allowed_origin(request)
     # Only registered users may send reports, so every report has an author and the log is hard to spam.
-    user = require_user(request)
+    user = await require_user(request)
     fields, files = await read_report_form(request)
     message = fields.get("message", "").strip()
     if len(message) < MIN_MESSAGE_LENGTH:

@@ -62,14 +62,14 @@ def project_for_client(project: dict[str, Any]) -> dict[str, Any]:
 
 
 async def projects_list(request: web.Request) -> web.Response:
-    user = require_user(request)
+    user = await require_user(request)
     projects = await list_projects(request.app[DB], user["id"])
     return ok({"projects": [project_for_client(project) for project in projects]})
 
 
 async def projects_create(request: web.Request) -> web.Response:
     require_allowed_origin(request)
-    user = require_user(request)
+    user = await require_user(request)
     payload = await read_json(request)
     template = payload.get("template")
     if template not in TEMPLATES:
@@ -83,7 +83,7 @@ async def projects_create(request: web.Request) -> web.Response:
 
 
 async def projects_get(request: web.Request) -> web.Response:
-    user = require_user(request)
+    user = await require_user(request)
     payload = await read_json(request)
     project = await get_project(request.app[DB], user["id"], read_project_id(payload))
     if project is None:
@@ -93,7 +93,7 @@ async def projects_get(request: web.Request) -> web.Response:
 
 async def projects_save(request: web.Request) -> web.Response:
     require_allowed_origin(request)
-    user = require_user(request)
+    user = await require_user(request)
     payload = await read_json(request)
     project_id = read_project_id(payload)
     updated_at = await save_project_state(request.app[DB], user["id"], project_id, dump_state(payload.get("state")))
@@ -104,7 +104,7 @@ async def projects_save(request: web.Request) -> web.Response:
 
 async def projects_rename(request: web.Request) -> web.Response:
     require_allowed_origin(request)
-    user = require_user(request)
+    user = await require_user(request)
     payload = await read_json(request)
     project_id = read_project_id(payload)
     title = read_title(payload)
@@ -116,7 +116,7 @@ async def projects_rename(request: web.Request) -> web.Response:
 
 async def projects_delete(request: web.Request) -> web.Response:
     require_allowed_origin(request)
-    user = require_user(request)
+    user = await require_user(request)
     payload = await read_json(request)
     project_id = read_project_id(payload)
     if not await delete_project(request.app[DB], user["id"], project_id):

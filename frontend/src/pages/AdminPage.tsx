@@ -1,6 +1,7 @@
 /*
 This file shows the admin-only page: every registered user, their role, and how many projects each one has.
-The main admins ("admin" and "dnxsqw") also give and take admin rights here; other admins only see the list.
+The main admins ("admin" and "dnxsqw") also give and take admin rights here. Any admin deletes a student's account;
+another admin's account only the main admin; main admins and your own account have no delete button.
 It is the first tab of the admin panel (see AdminTabs.tsx); the second tab is the report log.
 Edit this file when the admin page, the user list, or the role rules change.
 Copy this file as a starting point when you add another admin-only page.
@@ -53,6 +54,24 @@ export function AdminPage() {
     }
   };
 
+  const canDelete = (target: User) => !target.is_owner && target.id !== me?.id && (!target.is_admin || canManage);
+
+  const remove = async (target: User) => {
+    if (!window.confirm(t("admin.deleteConfirm", { name: target.username }))) {
+      return;
+    }
+    setError("");
+    setBusyId(target.id);
+    try {
+      await postJson<{ deleted: boolean }>("/admin/users/delete", { id: target.id });
+      setUsers((current) => current.filter((item) => item.id !== target.id));
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : t("admin.deleteFailed"));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const admins = users.filter((user) => user.is_admin).length;
 
   return (
@@ -79,12 +98,16 @@ export function AdminPage() {
               <th>{t("admin.projects")}</th>
               <th>{t("common.registered")}</th>
               {canManage ? <th>{t("admin.rights")}</th> : null}
+              <th>{t("admin.actions")}</th>
             </tr>
           </thead>
           <tbody>
             {users.map((user) => (
               <tr key={user.id}>
-                <td>{user.username}</td>
+                <td>
+                  {user.username}
+                  {user.has_google ? <span className="badge admin-google">{t("admin.googleBadge")}</span> : null}
+                </td>
                 <td>{roleName(user)}</td>
                 <td>{user.project_count ?? 0}</td>
                 <td>{formatDate(user.created_at)}</td>
@@ -113,6 +136,19 @@ export function AdminPage() {
                     )}
                   </td>
                 ) : null}
+                <td>
+                  {canDelete(user) ? (
+                    <button
+                      className="btn danger sm"
+                      type="button"
+                      disabled={busyId === user.id}
+                      aria-label={t("admin.deleteNamed", { name: user.username })}
+                      onClick={() => void remove(user)}
+                    >
+                      {t("admin.delete")}
+                    </button>
+                  ) : null}
+                </td>
               </tr>
             ))}
           </tbody>

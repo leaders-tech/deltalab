@@ -2,6 +2,7 @@
 This file shows the settings page of any logged-in user: who you are (login, role, sign-up date), the site language,
 and a password change.
 The account "admin" has no password form: its password comes only from the ADMIN_PASSWORD secret.
+An account made with Google has no password yet: the form then sets the first one without the current password.
 Edit this file when a new personal setting is added.
 Copy a settings card here when you add another setting.
 */
@@ -15,21 +16,22 @@ import { roleName } from "../shared/roles";
 import { LANGS, lang, setLang, t } from "../shared/i18n";
 
 export function SettingsPage() {
-  const { user } = useAuth();
+  const { user, reload } = useAuth();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [repeat, setRepeat] = useState("");
   const [error, setError] = useState("");
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<"" | "set" | "changed">("");
   const [busy, setBusy] = useState(false);
 
   if (!user) return null;
   const secretPassword = user.username.toLowerCase() === "admin";
+  const noPassword = user.has_password === false;
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError("");
-    setDone(false);
+    setDone("");
     if (next.length < 8) {
       setError(t("rules.passwordShort"));
       return;
@@ -44,7 +46,8 @@ export function SettingsPage() {
       setCurrent("");
       setNext("");
       setRepeat("");
-      setDone(true);
+      setDone(noPassword ? "set" : "changed");
+      if (noPassword) await reload?.();
     } catch (changeError) {
       setError(changeError instanceof Error ? changeError.message : t("settings.failed"));
     } finally {
@@ -105,17 +108,21 @@ export function SettingsPage() {
           <p className="muted">{t("settings.adminSecret")}</p>
         ) : (
           <form onSubmit={submit} noValidate>
-            <label className="field">
-              <span>{t("settings.current")}</span>
-              <input
-                className="input"
-                type="password"
-                autoComplete="current-password"
-                maxLength={128}
-                value={current}
-                onChange={(event) => setCurrent(event.target.value)}
-              />
-            </label>
+            {noPassword ? (
+              <p className="muted">{t("settings.noPassword", { name: user.username })}</p>
+            ) : (
+              <label className="field">
+                <span>{t("settings.current")}</span>
+                <input
+                  className="input"
+                  type="password"
+                  autoComplete="current-password"
+                  maxLength={128}
+                  value={current}
+                  onChange={(event) => setCurrent(event.target.value)}
+                />
+              </label>
+            )}
             <label className="field">
               <span>{t("settings.new")}</span>
               <input
@@ -146,11 +153,11 @@ export function SettingsPage() {
             ) : null}
             {done ? (
               <p role="status" className="alert ok">
-                {t("settings.changed")}
+                {done === "set" ? t("settings.passwordSet") : t("settings.changed")}
               </p>
             ) : null}
             <button className="btn" type="submit" disabled={busy}>
-              {busy ? t("common.saving") : t("settings.change")}
+              {busy ? t("common.saving") : noPassword ? t("settings.setPassword") : t("settings.change")}
             </button>
           </form>
         )}

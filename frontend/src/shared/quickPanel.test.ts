@@ -31,7 +31,7 @@ describe("quickSections", () => {
   it("gives a student the account (with the olympiad preparation) and the project names, no admin panel", () => {
     const sections = quickSections(student, [project(7, "Маятник 1"), project(5, "Маятник 0")]);
     expect(sections.map((s) => s.title)).toEqual(["Аккаунт", "Проекты"]);
-    expect(sections[0].links.map((l) => l.href)).toEqual(["/", "/projects", "/olympiad", "/settings"]);
+    expect(sections[0].links.map((l) => l.href)).toEqual(["/", "/projects", "/olympiad", "/settings", "/privacy"]);
     expect(sections[0].links[2].label).toBe("Подготовка к олимпиадам");
     expect(sections[1].links).toEqual([
       { label: "Маятник 1", href: "/projects/7" },

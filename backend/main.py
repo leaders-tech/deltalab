@@ -12,6 +12,7 @@ from aiohttp import web
 
 from backend.app_keys import AUTH_LIMITER, DB, REPORT_LIMITER, SETTINGS
 from backend.auth.rate_limit import RateLimiter
+from backend.auth.google import setup_google_routes
 from backend.auth.routes import setup_auth_routes
 from backend.config import Settings, load_settings, validate_settings
 from backend.db.connection import open_db
@@ -67,6 +68,7 @@ def create_app(settings: Settings | None = None) -> web.Application:
     app[REPORT_LIMITER] = RateLimiter(limit=10, window_seconds=10 * 60)
 
     setup_auth_routes(app)
+    setup_google_routes(app)
     setup_api_routes(app)
     setup_project_routes(app)
     setup_report_routes(app)

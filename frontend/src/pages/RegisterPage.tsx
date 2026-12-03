@@ -1,5 +1,6 @@
 /*
 This file shows the sign-up page: a username and a password, then the user lands on the project list.
+Below the form is the "Войти через Google" button: a Google account gets its own login without a form.
 Edit this file when sign-up fields, checks, or the redirect after sign-up change.
 Copy this file as a starting point when you add another form page with checks in the browser.
 */
@@ -8,6 +9,7 @@ import { useActionState, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../app/auth";
 import { checkSignUp, safeNext } from "../shared/authRules";
+import { GoogleSignIn } from "../shared/GoogleSignIn";
 import { t } from "../shared/i18n";
 
 export function RegisterPage() {
@@ -98,6 +100,7 @@ export function RegisterPage() {
             {busy ? t("register.busy") : t("register.submit")}
           </button>
         </form>
+        <GoogleSignIn />
         <p className="auth-foot">
           {t("register.haveAccount")} <Link to={`/login${params.get("next") ? `?next=${encodeURIComponent(next)}` : ""}`}>{t("common.login")}</Link>
         </p>

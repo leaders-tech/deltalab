@@ -236,6 +236,22 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "Report not found.",
         "kk": "Хабарлама табылмады.",
     },
+    "Нужен номер пользователя.": {
+        "en": "User number is missing.",
+        "kk": "Пайдаланушы нөмірі керек.",
+    },
+    "Свой аккаунт удалить нельзя.": {
+        "en": "You cannot delete your own account.",
+        "kk": "Өз аккаунтыңызды жоюға болмайды.",
+    },
+    "Главного админа удалить нельзя.": {
+        "en": "A main admin cannot be deleted.",
+        "kk": "Бас админді жоюға болмайды.",
+    },
+    "Аккаунт админа может удалить только главный админ.": {
+        "en": "Only a main admin can delete an admin's account.",
+        "kk": "Админ аккаунтын тек бас админ жоя алады.",
+    },
 }
 
 
