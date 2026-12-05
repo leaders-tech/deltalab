@@ -1,6 +1,7 @@
 /*
-This file paints the pictures on the 3D equipment of the topic § 2.1: the wooden ruler with its millimetre scale and the
-sides of the matchbox (label, striking strips, ends). They are drawn on 2D canvases, so no image files are needed.
+This file paints the pictures on the 3D equipment of the topic § 2.1: the wooden ruler with its millimetre scale (also
+used by the ruler standing by the vase in § 2.2) and the sides of the matchbox (label, striking strips, ends). They are
+drawn on 2D canvases, so no image files are needed.
 Edit this file when the look of the ruler or the box changes.
 Copy a function here when another olympiad topic needs a painted surface.
 */
@@ -40,10 +41,13 @@ function canvasOf(width: number, height: number): { canvas: HTMLCanvasElement; c
   return { canvas, ctx };
 }
 
-/** The top of the ruler. The scale is at the top of the picture, the numbers below the strokes, as on a real school ruler. */
-export function rulerTexture(): THREE.CanvasTexture {
+/**
+The top of the ruler. The scale is at the top of the picture, the numbers below the strokes, as on a real school ruler.
+`length` is the length of the scale, mm: 150 for the ruler of § 2.1, 200 for the ruler standing by the vase in § 2.2.
+*/
+export function rulerTexture(length = RULER_LENGTH): THREE.CanvasTexture {
   const px = 16; // pixels per millimetre
-  const total = RULER_START + RULER_LENGTH + RULER_END;
+  const total = RULER_START + length + RULER_END;
   const { canvas, ctx } = canvasOf(total * px, RULER_WIDTH * px);
   const random = seeded(7);
   ctx.fillStyle = "#e7c78f";
@@ -60,21 +64,21 @@ export function rulerTexture(): THREE.CanvasTexture {
   }
   // The scale edge is the far edge of the ruler (the top of the picture): the strokes go down from it.
   ctx.fillStyle = "#24190c";
-  for (let mm = 0; mm <= RULER_LENGTH; mm += 1) {
-    const length = mm % 10 === 0 ? 5.5 : mm % 5 === 0 ? 4 : 2.6;
+  for (let mm = 0; mm <= length; mm += 1) {
+    const stroke = mm % 10 === 0 ? 5.5 : mm % 5 === 0 ? 4 : 2.6;
     const x = (RULER_START + mm) * px;
     const width = 0.16 * px;
-    ctx.fillRect(x - width / 2, 0, width, length * px);
+    ctx.fillRect(x - width / 2, 0, width, stroke * px);
   }
   ctx.font = `600 ${3.2 * px}px Inter, system-ui, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  for (let cm = 0; cm * 10 <= RULER_LENGTH; cm += 1) {
+  for (let cm = 0; cm * 10 <= length; cm += 1) {
     ctx.fillText(String(cm), (RULER_START + cm * 10) * px, 8.2 * px);
   }
   ctx.font = `500 ${2.6 * px}px Inter, system-ui, sans-serif`;
   ctx.fillStyle = "#5c4421";
-  ctx.fillText(t("unit.cm"), (RULER_START + RULER_LENGTH - 4) * px, 16 * px);
+  ctx.fillText(t("unit.cm"), (RULER_START + length - 4) * px, 16 * px);
   return texture(canvas);
 }
 

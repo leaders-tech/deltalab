@@ -19,7 +19,9 @@
   `TablesTopic.tsx` for its block, register the block in `TOPIC_PAGES` of `OlympiadTopicPage.tsx`, texts in all three
   locales. Equipment models follow the physics-first rule: the page never prints the true values. Equipment is 3D
   (three.js, like the lab): `MatchboxScene.ts` is the example of a 3D table with optional magnifiers; its dev server exposes
-  `canvas.olympDebug` for the Playwright drag test.
+  `canvas.olympDebug` for the Playwright drag test. `VaseScene.ts` (§ 2.2) is the example of glass and water: the vase
+  shape and the water level come from `vase.ts`, the dev server exposes `canvas.vaseDebug` (level, settled). A graph on
+  millimetre paper with a line drawn by hand: `GraphPaper.tsx` + `graphCheck.ts`.
 - The pendulum lab lives in `src/lab/`. Keep the layers apart: `physics.ts` knows nothing about the screen,
   `engine.ts` runs time and the stopwatch, `scene.ts` only draws, `ui/*` are React panels.
 - Stage 1 is assembled by dragging equipment in 3D: `equipment.ts` builds the parts and says where they lie and mount,

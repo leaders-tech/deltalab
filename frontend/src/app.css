@@ -2515,6 +2515,200 @@ table.data.olymp-data {
   background: var(--accent-h);
 }
 
+/* ---------- § 2.2 "Графики": the vase, Table 2, the millimetre paper, the shape of the vase (src/olympiad/Graphs*.tsx, Vase*.tsx) ---------- */
+/* The vase, the cylinder and the ruler stand in a row: the window is lower than the one of § 2.1. */
+.olymp-stage.olymp-vase-stage {
+  height: min(70vh, 640px);
+  min-height: 460px;
+}
+.olymp-dims .olymp-poured {
+  align-self: center;
+  font-size: 14px;
+  color: var(--deep);
+}
+.olymp-table-title {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+.olymp-table .table-scroll + .table-scroll {
+  margin-top: 10px;
+}
+table.data.olymp-wide th.left {
+  min-width: 104px;
+  white-space: nowrap;
+}
+.olymp-wide td {
+  padding-left: 3px;
+  padding-right: 3px;
+  text-align: center;
+}
+.olymp-wide .olymp-cell {
+  width: 66px;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+.olymp-wide td.olymp-v {
+  color: var(--deep);
+  font-variant-numeric: tabular-nums;
+}
+.olymp-axes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+.olymp-axis {
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 14px 14px;
+  margin: 0;
+}
+.olymp-axis legend {
+  font-size: 14px;
+  font-weight: 600;
+  padding: 0 6px;
+}
+.olymp-axis label {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--deep);
+}
+.olymp-axis .input {
+  min-height: 34px;
+  padding: 4px 8px;
+}
+.olymp-scale {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.olymp-scale select {
+  width: 90px;
+}
+/* The sheet keeps the 4 : 3 shape of 20 × 15 cm; while drawing, a finger draws instead of scrolling the page.
+   On a phone the sheet keeps a readable size and scrolls sideways. */
+.olymp-paper-scroll {
+  max-width: 860px;
+  overflow-x: auto;
+  padding: 2px 2px 8px;
+}
+.olymp-paper {
+  position: relative;
+  min-width: 620px;
+  border-radius: 6px;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12);
+  overflow: hidden;
+}
+.olymp-paper svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+.olymp-paper.drawing svg {
+  cursor: crosshair;
+  touch-action: none;
+}
+.olymp-paper-tip {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 20px);
+  font-size: 12px;
+  color: #fff;
+  background: rgba(29, 29, 31, 0.82);
+  border-radius: 980px;
+  padding: 5px 12px;
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.olymp-shape {
+  display: grid;
+  grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+  gap: 8px 24px;
+  align-items: start;
+  margin-top: 12px;
+}
+.olymp-shape svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #fbfcfd;
+  border-radius: 12px;
+}
+.olymp-shape-side {
+  display: grid;
+  gap: 18px;
+  align-content: start;
+}
+.olymp-legend {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.olymp-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.olymp-legend .swatch {
+  display: inline-block;
+  width: 22px;
+  height: 12px;
+  flex: none;
+}
+.olymp-legend .swatch.fill {
+  background: rgba(140, 200, 234, 0.6);
+  border: 1.5px solid #1f3a8a;
+  border-radius: 3px;
+}
+.olymp-legend .swatch.dot {
+  width: 9px;
+  height: 9px;
+  margin: 0 6.5px;
+  border-radius: 50%;
+  background: #d9773d;
+}
+.olymp-legend .swatch.dash {
+  height: 0;
+  border-top: 2px dashed #4a4a4f;
+}
+.olymp-shape-text {
+  display: grid;
+  gap: 8px;
+  font-size: 15px;
+}
+@media (max-width: 760px) {
+  .olymp-stage.olymp-vase-stage {
+    height: 62vh;
+    min-height: 400px;
+  }
+  .olymp-axis label {
+    grid-template-columns: 110px minmax(0, 1fr);
+  }
+  .olymp-shape {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .olymp-shape svg {
+    max-width: 320px;
+  }
+  .olymp-wide .olymp-cell {
+    width: 60px;
+  }
+}
+
 /* ---------- "Войти через Google" under the login and sign-up forms (src/shared/GoogleSignIn.tsx) ---------- */
 .auth-or {
   display: flex;

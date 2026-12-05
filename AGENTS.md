@@ -51,7 +51,12 @@ template; the template parts that remain are listed below.
     lying on the box like a tangent (`restOn`); two magnifiers looking straight down at the box edges are hidden and
     offered only as a hint when the readings do not fit the box; the student's table `MeasureTable.tsx` checked by
     `tableCheck.ts`: ✓/✗ for the table rules, a warning "!" for a reading that does not fit the box, and after the
-    volume check the review of the result by the table, `reviewResult`). Equipment is always 3D,
+    volume check the review of the result by the table, `reviewResult`). § 2.2 is `GraphsTopic.tsx` (theory; the 3D
+    window `VaseStage.tsx` + `VaseScene.ts`: a glass vase, a measuring cylinder that pours 40 ml at a time and a 20 cm
+    ruler standing next to the vase, the water level from `vase.ts`; Table 2 laid out horizontally `VaseTable.tsx`; the
+    graph on millimetre paper `GraphPaper.tsx`: axis labels, start and cell value chosen by the student, the points
+    with error bars, a line drawn by hand; `graphCheck.ts` checks the table, the axes and the line; `VaseShape.tsx`
+    rebuilds the shape of the vase from the line by ΔV = πr²Δh next to the real vase). Equipment is always 3D,
     like the pendulum lab; the topic page is loaded lazily because it brings three.js. Theory is written in our own
     words, never copied from the book. The student's work there is kept only in the browser (localStorage).
   - Problem reports: logged-in users send them with the "Сообщить о проблеме" button, which is on every page: the

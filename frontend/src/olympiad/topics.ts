@@ -19,6 +19,14 @@ export const OLYMPIAD_TOPICS: OlympiadTopic[] = [
     lead: t("olymp.t21.lead"),
     equipment: t("olymp.t21.equipment"),
   },
+  {
+    id: "2-2",
+    section: "2.2",
+    title: t("olymp.t22.title"),
+    text: t("olymp.t22.card"),
+    lead: t("olymp.t22.lead"),
+    equipment: t("olymp.t22.equipment"),
+  },
 ];
 
 export function findTopic(id: string | undefined): OlympiadTopic | undefined {

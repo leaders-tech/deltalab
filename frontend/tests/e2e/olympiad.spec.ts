@@ -1,16 +1,21 @@
 /*
 This file checks the olympiad preparation in the browser: a student goes from "Мои проекты" by the tab "Обучение"
 to the topic list, opens § 2.1, moves the ruler, gets the magnifiers only as a hint after a reading that does not fit
-the box, fills Table 1 by the rules, checks it and checks the volume.
-Edit this file when the olympiad pages or the § 2.1 flow change.
+the box, fills Table 1 by the rules, checks it and checks the volume. In § 2.2 the student pours water into the vase,
+fills Table 2, sets the axes on the millimetre paper, draws the line by hand and gets the shape of the vase.
+Edit this file when the olympiad pages or the § 2.1 or § 2.2 flow change.
 Copy a test pattern here when another olympiad topic gets its own flow.
 */
 
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { trueReading } from "../../src/olympiad/vase";
 
 type Place = { zero: number; across: number };
 type OlympDebug = { rulerScreenPoint: () => { x: number; y: number }; place: () => Place; settled: () => boolean };
 type DebugCanvas = HTMLCanvasElement & { olympDebug: OlympDebug };
+
+type VaseDebug = { volume: () => number; level: () => number; settled: () => boolean };
+type VaseCanvas = HTMLCanvasElement & { vaseDebug: VaseDebug };
 
 const place = (canvas: Locator) => canvas.evaluate((c) => (c as DebugCanvas).olympDebug.place());
 const settled = (canvas: Locator) => canvas.evaluate((c) => (c as DebugCanvas).olympDebug.settled());
@@ -21,14 +26,18 @@ const COLUMNS = [
   { hint: "высота", name: "c", values: ["15,0", "14,5", "15,0"], mean: "14,8" },
 ];
 
-test("student fills the table of § 2.1 and gets the volume of the matchbox", async ({ page }) => {
-  const username = `ol${Date.now() % 1_000_000}${Math.floor(Math.random() * 100)}`;
+async function register(page: Page, prefix: string) {
+  const username = `${prefix}${Date.now() % 1_000_000}${Math.floor(Math.random() * 100)}`;
   await page.goto("/register");
   await page.getByLabel("Логин").fill(username);
   await page.getByLabel("Пароль", { exact: true }).fill("matchbox-2026");
   await page.getByLabel("Пароль ещё раз").fill("matchbox-2026");
   await page.getByRole("button", { name: "Создать аккаунт" }).click();
   await expect(page.getByRole("heading", { name: "Мои проекты" })).toBeVisible();
+}
+
+test("student fills the table of § 2.1 and gets the volume of the matchbox", async ({ page }) => {
+  await register(page, "ol");
 
   // Projects and learning are two tabs (#41).
   await page.getByRole("navigation", { name: "Разделы" }).getByRole("link", { name: "Обучение" }).click();
@@ -117,4 +126,68 @@ test("student fills the table of § 2.1 and gets the volume of the matchbox", as
   await page.reload();
   // The topic page and three.js load again after the reload: give them time on a slow computer.
   await expect(page.getByLabel("b, измерение 2")).toHaveValue("37,0", { timeout: 20_000 });
+});
+
+test("student pours water into the vase of § 2.2, draws the graph and gets the shape of the vase", async ({ page }) => {
+  test.setTimeout(120_000);
+  await register(page, "gr");
+  await page.getByRole("navigation", { name: "Разделы" }).getByRole("link", { name: "Обучение" }).click();
+  await page.getByRole("link", { name: "Графики" }).click();
+  await expect(page).toHaveURL(/\/olympiad\/2-2$/);
+
+  // Eight portions of 40 ml: the next pour waits until the stream stops.
+  const canvas = page.locator(".olymp-stage canvas");
+  await canvas.scrollIntoViewIfNeeded();
+  const pour = page.getByRole("button", { name: "Долить 40 мл" });
+  for (let n = 1; n <= 8; n += 1) {
+    await pour.click();
+    await expect(pour).toBeEnabled({ timeout: 10_000 });
+  }
+  await expect(page.getByRole("status").filter({ hasText: "В вазе" })).toHaveText("В вазе 320 мл: 8 × 40 мл");
+  await page.getByRole("button", { name: "Глаза на уровень воды" }).click();
+  // Only the dev server exposes the water level (the Docker e2e run uses a production build).
+  if (await canvas.evaluate((c) => "vaseDebug" in c)) {
+    await expect.poll(() => canvas.evaluate((c) => (c as VaseCanvas).vaseDebug.settled()), { timeout: 20_000 }).toBe(true);
+    const level = await canvas.evaluate((c) => (c as VaseCanvas).vaseDebug.level());
+    expect(level - 5).toBeCloseTo(trueReading(8), 3);
+  }
+
+  // Table 2: the levels read to 0,5 mm.
+  const readings = Array.from({ length: 8 }, (_, i) => (Math.round(trueReading(i + 1) * 2) / 2).toFixed(1).replace(".", ","));
+  for (let n = 1; n <= 8; n += 1) await page.getByLabel(new RegExp(`^Уровень h после порции ${n} `)).fill(readings[n - 1]);
+  await page.getByRole("button", { name: "Проверить таблицу" }).click();
+  await expect(page.getByText("Таблица готова. Теперь постройте график.")).toBeVisible();
+
+  // The axes: V from 0, 1 cm = 0,2 · 10² cm³; h from 10 mm, 1 cm = 5 mm.
+  await page.getByLabel("Горизонтальная ось: величина").selectOption("V");
+  await page.getByLabel("Горизонтальная ось: начало").fill("0");
+  await page.getByLabel("Горизонтальная ось: цена клетки 1 см").selectOption("0.2");
+  await page.getByLabel("Вертикальная ось: величина").selectOption("h");
+  await page.getByLabel("Вертикальная ось: начало").fill("10");
+  await page.getByLabel("Вертикальная ось: цена клетки 1 см").selectOption("5");
+  await expect(page.locator(".olymp-paper svg circle")).toHaveCount(16);
+
+  // The line is drawn by hand along the points.
+  await page.getByRole("button", { name: "Провести линию" }).click();
+  const svg = page.locator(".olymp-paper svg");
+  await svg.scrollIntoViewIfNeeded();
+  const box = (await svg.boundingBox())!;
+  const k = box.width / 200;
+  const points = readings.map((text, i) => [20 + ((0.4 * (i + 1)) / 0.2) * 10, 130 - ((Number(text.replace(",", ".")) - 10) / 5) * 10]);
+  await page.mouse.move(box.x + (points[0][0] - 2) * k, box.y + (points[0][1] + 1) * k);
+  await page.mouse.down();
+  for (const [x, y] of points) await page.mouse.move(box.x + x * k, box.y + y * k, { steps: 8 });
+  await page.mouse.move(box.x + (points[7][0] + 2) * k, box.y + (points[7][1] - 1) * k, { steps: 4 });
+  await page.mouse.up();
+  await page.getByRole("button", { name: "Проверить график" }).click();
+  await expect(page.getByText("График построен по правилам. Ниже — что по нему можно узнать.")).toBeVisible();
+
+  // The shape of the vase from the line, next to the real vase.
+  await expect(page.getByRole("img", { name: /Форма вазы, восстановленная по графику/ })).toBeVisible();
+  await expect(page.getByText(/По вашей линии радиус вазы в среднем отличается от настоящего на/)).toBeVisible();
+
+  // The work stays after a reload.
+  await page.reload();
+  await expect(page.getByLabel(/^Уровень h после порции 8 /)).toHaveValue(readings[7], { timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Провести заново" })).toBeVisible();
 });
