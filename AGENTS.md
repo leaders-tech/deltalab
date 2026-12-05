@@ -3,6 +3,14 @@
 DeltaLab is a virtual physics lab for grades 7–11 (a school startup project). It started from the school `templatePWA`
 template; the template parts that remain are listed below.
 
+## Project decisions: CONTEXT.md
+
+- `CONTEXT.md` in the repository root lists the owner's decisions: what the site must look like and do. Read it before
+  any work. It is in Russian on purpose.
+- Every change to the site and every new decision of the owner goes into `CONTEXT.md` in the same commit: fix the
+  section, keep the date, and add a line to its change log. The rules are in its section 0.
+- If code and `CONTEXT.md` disagree, do not silently pick one: say so, and ask the owner which one is right.
+
 ## Current ownership
 
 - User application:
