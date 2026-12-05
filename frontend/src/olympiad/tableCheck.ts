@@ -1,12 +1,13 @@
 /*
 This file checks the student's table of the topic § 2.1 against the rules of a good table, does the processing
-(average, errors) and checks the volume. It works only with the numbers the student typed.
+(average, errors), checks the volume and, after the volume, reviews the result: which readings or sizes made it wrong
+and where the big error comes from. A reading that does not fit the box is only a warning ("!"), not an error.
 Edit this file when the table rules or the error formulas change; update tableCheck.test.ts too.
 Copy a check function here when another olympiad topic needs a similar table check.
 */
 
 import { mean, parseNumber, fmt } from "../lab/analysis";
-import { DIMENSIONS, HALF_DIVISION, sizeRange, trueVolume } from "./matchbox";
+import { DIMENSIONS, HALF_DIVISION, sizeRange, trueSize, trueVolume } from "./matchbox";
 
 export type LengthUnit = "" | "mm" | "cm" | "m";
 export type VolumeUnit = "mm3" | "cm3";
@@ -61,9 +62,12 @@ export function processColumn(column: Column): Processing | null {
 }
 
 export type Rule = "names" | "units" | "count" | "precision" | "readings" | "processing";
+/** Below the smallest or above the largest size the box has anywhere. */
+export type Side = "low" | "high";
 /** A problem names the column (1, 2, 3) and the cell text when it is about one cell. */
-export type Problem = { rule: Rule; column?: number; value?: string; what?: "mean" | "instrument" };
-export type Check = { ok: boolean; passed: Rule[]; problems: Problem[] };
+export type Problem = { rule: Rule; column?: number; value?: string; what?: "mean" | "instrument"; side?: Side };
+/** Warnings ("!") do not stop the table from being accepted: readings that do not fit the box (#45). */
+export type Check = { ok: boolean; passed: Rule[]; problems: Problem[]; warnings: Problem[] };
 
 export function checkTable(columns: Column[]): Check {
   const problems: Problem[] = [];
@@ -105,15 +109,18 @@ export function checkTable(columns: Column[]): Check {
         continue;
       }
       const range = sizeRange(DIMENSIONS[i]);
-      if (mm < range.min - 1 || mm > range.max + 1) {
-        readings.push({ rule: "readings", column: i + 1, value: text.trim() });
+      // The same reading twice in a column is told once.
+      const told = readings.some((warning) => warning.column === i + 1 && warning.value === text.trim());
+      if (!told && (mm < range.min - 1 || mm > range.max + 1)) {
+        readings.push({ rule: "readings", column: i + 1, value: text.trim(), side: mm < range.min ? "low" : "high" });
       }
     }
   });
   // With empty cells there is nothing to check yet: these rules are not passed until the whole table is filled (#36).
   const filled = passed.includes("count");
   if (precision.length || filled) pass("precision", precision);
-  if (readings.length || (filled && precision.length === 0)) pass("readings", readings);
+  // A reading that does not fit the box is a warning: the table is still accepted, the review after the volume explains it.
+  if (filled && precision.length === 0 && readings.length === 0) passed.push("readings");
 
   const processing: Problem[] = [];
   columns.forEach((column, i) => {
@@ -135,7 +142,7 @@ export function checkTable(columns: Column[]): Check {
   });
   pass("processing", processing);
 
-  return { ok: problems.length === 0, passed, problems };
+  return { ok: problems.length === 0, passed, problems, warnings: readings };
 }
 
 /** A result with its error: the error keeps one significant digit (two when it starts with 1), the value as many places. */
@@ -168,4 +175,54 @@ export function checkVolume(columns: Column[], text: string, unit: VolumeUnit): 
   if (Math.abs(typed - volume) > volume * 0.005) return { ok: false, reason: "product" };
   const error = volume * relative;
   return { ok: true, volume, error, withinTruth: Math.abs(trueVolume() * scale - volume) <= error };
+}
+
+/** One line of the review after the volume check: why the result is wrong or where its error comes from (#45). */
+export type Finding =
+  | { kind: "reading"; column: number; value: string; side: Side }
+  | { kind: "mean"; column: number; side: Side }
+  | { kind: "spread"; column: number; random: number; instrument: number; unit: Exclude<LengthUnit, ""> }
+  | { kind: "largest"; column: number; part: number; total: number }
+  | { kind: "good" }
+  | { kind: "together" };
+
+/**
+Reviews a table that passed the check: readings that do not fit the box, means that miss the real size by more than
+their own error, columns where the random error is larger than the ruler's (the box is crumpled: more readings make it
+smaller), and the size that adds the most to the error of the volume. The real sizes are only compared, never told.
+*/
+export function reviewResult(columns: Column[]): Finding[] {
+  const check = checkTable(columns);
+  if (!check.ok) return [];
+  const findings: Finding[] = check.warnings.map((warning) => ({
+    kind: "reading" as const,
+    column: warning.column!,
+    value: warning.value!,
+    side: warning.side!,
+  }));
+  const terms: number[] = [];
+  let sizesOff = 0;
+  columns.forEach((column, i) => {
+    const unit = column.unit as Exclude<LengthUnit, "">;
+    const result = processColumn(column)!;
+    const meanMm = result.mean * MM_IN[unit];
+    const truth = trueSize(DIMENSIONS[i]);
+    if (Math.abs(meanMm - truth) > result.full * MM_IN[unit]) {
+      findings.push({ kind: "mean", column: i + 1, side: meanMm < truth ? "low" : "high" });
+      sizesOff += 1;
+    }
+    if (result.random > result.instrument) {
+      findings.push({ kind: "spread", column: i + 1, random: result.random, instrument: result.instrument, unit });
+    }
+    terms.push(result.full / result.mean);
+  });
+  const total = Math.sqrt(terms.reduce((sum, term) => sum + term ** 2, 0));
+  const largest = terms.indexOf(Math.max(...terms));
+  findings.push({ kind: "largest", column: largest + 1, part: terms[largest] * 100, total: total * 100 });
+
+  const volume = columns.reduce((product, column) => product * processColumn(column)!.mean * MM_IN[column.unit as Exclude<LengthUnit, "">], 1);
+  const within = Math.abs(trueVolume() - volume) <= volume * total;
+  if (within && !findings.some((finding) => finding.kind === "reading" || finding.kind === "mean")) findings.push({ kind: "good" });
+  if (!within && sizesOff === 0) findings.push({ kind: "together" });
+  return findings;
 }

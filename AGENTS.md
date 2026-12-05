@@ -50,7 +50,8 @@ template; the template parts that remain are listed below.
     with the crumpled matchbox from `matchbox.ts` / `matchboxShape.ts` and a wooden ruler with the scale on its far edge,
     lying on the box like a tangent (`restOn`); two magnifiers looking straight down at the box edges are hidden and
     offered only as a hint when the readings do not fit the box; the student's table `MeasureTable.tsx` checked by
-    `tableCheck.ts`). Equipment is always 3D,
+    `tableCheck.ts`: ✓/✗ for the table rules, a warning "!" for a reading that does not fit the box, and after the
+    volume check the review of the result by the table, `reviewResult`). Equipment is always 3D,
     like the pendulum lab; the topic page is loaded lazily because it brings three.js. Theory is written in our own
     words, never copied from the book. The student's work there is kept only in the browser (localStorage).
   - Problem reports: logged-in users send them with the "Сообщить о проблеме" button, which is on every page: the

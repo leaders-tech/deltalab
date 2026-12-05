@@ -18,6 +18,12 @@ function rule(selector: string): string {
 }
 
 describe("landing.css", () => {
+  it("shows «Скоро · …» as a plain caption, with no coloured background (report #46)", () => {
+    const rule = css.match(/\n\.new \{[^}]*\}/)![0];
+    expect(rule).not.toMatch(/background/);
+    expect(rule).not.toMatch(/padding/);
+  });
+
   it("starts the logo words together with the triangle (report #12)", () => {
     const delay = (text: string) => /animation:\s*\S+\s+[\d.]+s\s+([\d.]+)s/.exec(text)?.[1];
     expect(delay(rule(".hero-logo .dl-w"))).toBe(delay(rule(".hero-logo .dl-left")));

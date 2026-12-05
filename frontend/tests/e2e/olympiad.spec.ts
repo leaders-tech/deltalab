@@ -84,7 +84,9 @@ test("student fills the table of § 2.1 and gets the volume of the matchbox", as
   await page.getByLabel("Единица измерения, столбец «длина»").selectOption("mm");
   await page.getByLabel("a, измерение 1").fill("61,5");
   await page.getByRole("button", { name: "Проверить таблицу" }).click();
-  await expect(page.getByText(/«61,5» в столбце «a» не похоже/)).toBeVisible();
+  // Only a warning «!» that says which way the reading is off (#44, #45).
+  const warning = page.locator(".olymp-check li.warn", { hasText: "«61,5» в столбце «a» больше, чем этот коробок в любом месте" });
+  await expect(warning).toBeVisible();
   await page.getByRole("button", { name: "Показать лупы" }).click();
   await expect(page.getByText("Лупа: левый край")).toBeVisible();
   await expect(page.getByText("Лупа: правый край")).toBeVisible();
@@ -102,6 +104,14 @@ test("student fills the table of § 2.1 and gets the volume of the matchbox", as
   await page.getByRole("textbox", { name: /Объём/ }).fill("28,0");
   await page.getByRole("button", { name: "Проверить объём" }).click();
   await expect(page.getByText(/Настоящий объём коробка попадает в ваш интервал/)).toBeVisible();
+
+  // The review of the result is by the table, and the button under the volume leads to it (#45).
+  const review = page.getByRole("region", { name: "Разбор результата" });
+  await expect(review).toBeVisible();
+  await expect(review.getByText(/Больше всего в погрешность объёма вносит «c»/)).toBeVisible();
+  await page.getByRole("button", { name: "Разбор результата — у таблицы" }).click();
+  await expect(review).toBeFocused();
+  await expect(review).toBeInViewport();
 
   // The work stays after a reload.
   await page.reload();

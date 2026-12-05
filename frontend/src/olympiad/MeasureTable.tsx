@@ -1,8 +1,9 @@
 /*
 This file is the student's table of the topic § 2.1 (Table 1): the column headers (symbol and unit), the readings,
 the average and the instrument error typed by the student, and the random and total errors counted by the site.
-The "Проверить таблицу" button checks the table against the rules of the topic (tableCheck.ts).
-Edit this file when the table or the messages of the check change.
+The "Проверить таблицу" button checks the table against the rules of the topic (tableCheck.ts): ✓ and ✗ for the rules,
+"!" for readings that do not fit the box. After the volume check the review of the result is shown here, by the table.
+Edit this file when the table or the messages of the check or of the review change.
 Copy this file as a starting point for the table of another olympiad topic.
 */
 
@@ -17,6 +18,7 @@ import {
   processColumn,
   type Check,
   type Column,
+  type Finding,
   type LengthUnit,
   type Problem,
 } from "./tableCheck";
@@ -50,15 +52,59 @@ function problemText(problem: Problem, columns: Column[]): string {
     case "precision":
       return t("olymp.t21.bad3", { value: problem.value ?? "", column });
     case "readings":
-      return t("olymp.t21.badReading", { value: problem.value ?? "", column });
+      return t(problem.side === "high" ? "olymp.t21.warnReadingHigh" : "olymp.t21.warnReadingLow", { value: problem.value ?? "", column });
     case "processing":
       return problem.what === "instrument" ? t("olymp.t21.badInstrument", { column }) : t("olymp.t21.badMean", { column });
   }
 }
 
-type Props = { columns: Column[]; onChange: (columns: Column[]) => void; onCheck?: (check: Check) => void };
+/** Errors shown with the unit of their column, one significant digit like everywhere in the table. */
+function withUnit(value: number, unit: Exclude<LengthUnit, "">): string {
+  return `${formatWithError(0, value).error} ${t(UNIT_LABEL[unit])}`;
+}
 
-export function MeasureTable({ columns, onChange, onCheck }: Props) {
+function percent(value: number): string {
+  return formatWithError(0, value).error;
+}
+
+function findingText(finding: Finding, columns: Column[]): string {
+  const column = "column" in finding ? columnTitle(columns, finding.column - 1) : "";
+  switch (finding.kind) {
+    case "reading":
+      return t(finding.side === "high" ? "olymp.t21.warnReadingHigh" : "olymp.t21.warnReadingLow", { value: finding.value, column });
+    case "mean":
+      return t(finding.side === "high" ? "olymp.t21.reviewMeanHigh" : "olymp.t21.reviewMeanLow", { column });
+    case "spread":
+      return t("olymp.t21.reviewSpread", { column, random: withUnit(finding.random, finding.unit), instrument: withUnit(finding.instrument, finding.unit) });
+    case "largest":
+      return t("olymp.t21.reviewLargest", { column, part: percent(finding.part), total: percent(finding.total) });
+    case "good":
+      return t("olymp.t21.reviewGood");
+    case "together":
+      return t("olymp.t21.reviewTogether");
+  }
+}
+
+const FINDING_MARK: Record<Finding["kind"], string> = {
+  reading: "warn",
+  mean: "warn",
+  spread: "info",
+  together: "warn",
+  largest: "info",
+  good: "ok",
+};
+
+/** The id of the review, for the button under the volume that leads back to the table. */
+export const REVIEW_ID = "olymp-review";
+
+type Props = {
+  columns: Column[];
+  onChange: (columns: Column[]) => void;
+  onCheck?: (check: Check) => void;
+  review?: Finding[] | null;
+};
+
+export function MeasureTable({ columns, onChange, onCheck, review }: Props) {
   const [check, setCheck] = useState<Check | null>(null);
   const rows = columns[0].values.length;
 
@@ -221,8 +267,26 @@ export function MeasureTable({ columns, onChange, onCheck }: Props) {
               <TexText text={problemText(problem, columns)} />
             </li>
           ))}
+          {check.warnings.map((warning, i) => (
+            <li key={`warn-${i}`} className="warn">
+              <TexText text={problemText(warning, columns)} />
+            </li>
+          ))}
           {check.ok ? <li className="ok done">{t("olymp.t21.allGood")}</li> : null}
         </ul>
+      ) : null}
+
+      {review && review.length ? (
+        <section className="olymp-review" id={REVIEW_ID} tabIndex={-1} aria-labelledby={`${REVIEW_ID}-title`}>
+          <h3 id={`${REVIEW_ID}-title`}>{t("olymp.t21.reviewTitle")}</h3>
+          <ul className="olymp-check">
+            {review.map((finding, i) => (
+              <li key={i} className={FINDING_MARK[finding.kind]}>
+                <TexText text={findingText(finding, columns)} />
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       <details className="olymp-formulas">

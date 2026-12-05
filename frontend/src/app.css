@@ -2405,6 +2405,31 @@ table.data.olymp-data {
   content: "✗";
   color: var(--bad);
 }
+/* "!" — a warning that does not stop the table: a reading that does not fit the box (#45). */
+.olymp-check li.warn::before {
+  content: "!";
+  left: 4px;
+  color: #b26a00;
+}
+.olymp-check li.info::before {
+  content: "•";
+  left: 3px;
+  color: var(--gray);
+}
+/* The review of the result after the volume check, by the table (#45). */
+.olymp-review {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hair);
+}
+.olymp-review h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.olymp-review:focus {
+  outline: none;
+}
 .olymp-check li.done {
   font-weight: 600;
 }

@@ -1,12 +1,13 @@
 /*
 This file tests the checks of the student's table in the topic § 2.1: the rules of a good table (headings, units,
 the same precision of 0.5 mm, at least three readings, readings that fit the box, the right mean and instrument
-error), the random and total errors, the rounding of a result and the volume check.
+error), the warning "!" for a reading that does not fit the box, the random and total errors, the rounding of a
+result, the volume check and the review of the result after it.
 Edit this file when tableCheck.ts changes. Copy a test pattern here when another olympiad topic checks a table.
 */
 
 import { describe, expect, it } from "vitest";
-import { checkTable, checkVolume, formatWithError, processColumn, studentT, type Column } from "./tableCheck";
+import { checkTable, checkVolume, formatWithError, processColumn, reviewResult, studentT, type Column } from "./tableCheck";
 
 function good(): Column[] {
   return [
@@ -50,11 +51,23 @@ describe("checkTable", () => {
     expect(checkTable(edit(columns, 0, { values: ["5,2", "5,20", "5,15"] })).problems[0]).toEqual({ rule: "precision", column: 1, value: "5,2" });
   });
 
-  it("finds a reading that cannot be a size of this box", () => {
-    expect(checkTable(edit(good(), 0, { values: ["61,5", "52,0", "51,5"] })).problems).toContainEqual({ rule: "readings", column: 1, value: "61,5" });
+  it("warns about a reading that cannot be a size of this box and says whether it is too small or too large (#44)", () => {
+    expect(checkTable(edit(good(), 0, { values: ["61,5", "52,0", "51,5"] })).warnings).toContainEqual({ rule: "readings", column: 1, value: "61,5", side: "high" });
     // Millimetres typed into a column of centimetres.
     const wrongUnit = edit(good(), 2, { unit: "cm", values: ["15,00", "14,50", "15,00"] });
-    expect(checkTable(wrongUnit).problems).toContainEqual({ rule: "readings", column: 3, value: "15,00" });
+    expect(checkTable(wrongUnit).warnings).toContainEqual({ rule: "readings", column: 3, value: "15,00", side: "high" });
+  });
+
+  it("only warns («!») about such a reading: the table is still accepted (#45)", () => {
+    // Report #44: 5.00 cm, while the box is longer than 51 mm everywhere.
+    const columns = edit(good(), 0, { unit: "cm", values: ["5,15", "5,00", "5,00"], mean: "5,05", instrument: "0,05" });
+    const check = checkTable(columns);
+    expect(check.ok).toBe(true);
+    expect(check.problems).toEqual([]);
+    // The same reading twice is told once.
+    expect(check.warnings).toEqual([{ rule: "readings", column: 1, value: "5,00", side: "low" }]);
+    expect(check.passed).not.toContain("readings");
+    expect(checkVolume(columns, String((5.05 * 3.65 * 1.48333).toFixed(2)), "cm3").ok).toBe(true);
   });
 
   it("passes nothing about the readings while the table is empty or half filled (#36)", () => {
@@ -133,5 +146,62 @@ describe("checkVolume", () => {
     expect(checkVolume(good(), "28,0", "mm3")).toEqual({ ok: false, reason: "product" });
     expect(checkVolume(good(), "много", "cm3")).toEqual({ ok: false, reason: "number" });
     expect(checkVolume(edit(good(), 0, { unit: "" }), "28,0", "cm3")).toEqual({ ok: false, reason: "table" });
+  });
+});
+
+describe("reviewResult (#45)", () => {
+  // The table of report #45 with the right means: V = (26.8 ± 3.0) cm³, the real 28.2 cm³ is inside, every mean within its error.
+  function danyaTable(): Column[] {
+    return [
+      { name: "l", unit: "cm", values: ["5.15", "5.10", "5.10"], mean: "5.12", instrument: "0.05" },
+      { name: "w", unit: "cm", values: ["3.60", "3.50", "3.60"], mean: "3.57", instrument: "0.05" },
+      { name: "h", unit: "cm", values: ["1.50", "1.40", "1.50"], mean: "1.47", instrument: "0.05" },
+    ];
+  }
+
+  it("says nothing before the table is right", () => {
+    expect(reviewResult(edit(good(), 0, { unit: "" }))).toEqual([]);
+  });
+
+  it("names the readings that do not fit the box", () => {
+    const columns = edit(good(), 0, { unit: "cm", values: ["5,15", "5,00", "5,00"], mean: "5,05", instrument: "0,05" });
+    expect(reviewResult(columns)).toContainEqual({ kind: "reading", column: 1, value: "5,00", side: "low" });
+  });
+
+  it("names the size whose mean misses the real size by more than its error, and which way", () => {
+    const review = reviewResult(edit(good(), 2, { values: ["14,0", "14,0", "14,0"], mean: "14,0" }));
+    expect(review).toContainEqual({ kind: "mean", column: 3, side: "low" });
+    expect(review.some((finding) => finding.kind === "mean" && finding.column !== 3)).toBe(false);
+  });
+
+  it("names the columns where the random error is larger than the ruler's", () => {
+    const review = reviewResult(danyaTable());
+    for (const column of [1, 2, 3]) {
+      expect(review).toContainEqual(expect.objectContaining({ kind: "spread", column, unit: "cm" }));
+    }
+  });
+
+  it("names the size that adds the most to the volume error", () => {
+    const largest = reviewResult(good()).find((finding) => finding.kind === "largest");
+    // The height is the smallest size, so its 0.5 mm weighs the most.
+    expect(largest).toMatchObject({ kind: "largest", column: 3 });
+    if (largest?.kind === "largest") expect(largest.part).toBeLessThan(largest.total + 1e-9);
+  });
+
+  it("says when every mean alone is within its error but the volume together is not", () => {
+    const columns: Column[] = [
+      { name: "a", unit: "mm", values: ["51,0", "51,5", "51,0"], mean: "51,2", instrument: "0,5" },
+      { name: "b", unit: "mm", values: ["35,5", "36,0", "35,5"], mean: "35,7", instrument: "0,5" },
+      { name: "c", unit: "mm", values: ["14,5", "14,5", "14,5"], mean: "14,5", instrument: "0,5" },
+    ];
+    const review = reviewResult(columns);
+    expect(review.some((finding) => finding.kind === "mean")).toBe(false);
+    expect(review).toContainEqual({ kind: "together" });
+  });
+
+  it("says the result is good when nothing is wrong", () => {
+    expect(reviewResult(good())).toContainEqual({ kind: "good" });
+    expect(reviewResult(danyaTable())).toContainEqual({ kind: "good" });
+    expect(reviewResult(edit(good(), 2, { values: ["14,0", "14,0", "14,0"], mean: "14,0" }))).not.toContainEqual({ kind: "good" });
   });
 });

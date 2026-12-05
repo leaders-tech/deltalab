@@ -6,9 +6,9 @@ Copy this file as a starting point for the page of the next olympiad topic.
 */
 
 import { useEffect, useState } from "react";
-import { MeasureTable } from "./MeasureTable";
+import { MeasureTable, REVIEW_ID } from "./MeasureTable";
 import { MatchboxStage } from "./MatchboxStage";
-import { checkVolume, emptyColumn, formatWithError, MAX_ROWS, MIN_ROWS, type Column, type VolumeCheck, type VolumeUnit } from "./tableCheck";
+import { checkVolume, emptyColumn, formatWithError, MAX_ROWS, MIN_ROWS, reviewResult, type Column, type VolumeCheck, type VolumeUnit } from "./tableCheck";
 import { Tex, TexText } from "../shared/Tex";
 import { numTex } from "../shared/tex";
 import { t, type Key } from "../shared/i18n";
@@ -73,6 +73,19 @@ function VolumeResult({ result, unit }: { result: VolumeCheck; unit: VolumeUnit 
         <TexText text={t("olymp.t21.volumeError")} />
       </p>
       <p className={result.withinTruth ? "alert ok" : "alert"}>{t(result.withinTruth ? "olymp.t21.truthOk" : "olymp.t21.truthBad")}</p>
+      <p>
+        <button
+          type="button"
+          className="btn secondary sm"
+          onClick={() => {
+            const review = document.getElementById(REVIEW_ID);
+            review?.scrollIntoView({ behavior: "smooth", block: "center" });
+            review?.focus({ preventScroll: true });
+          }}
+        >
+          {t("olymp.t21.reviewGo")}
+        </button>
+      </p>
     </div>
   );
 }
@@ -140,8 +153,9 @@ export function TablesTopic() {
                 setSaved((state) => ({ ...state, columns }));
               }}
               onCheck={(check) => {
-                if (check.problems.some((problem) => problem.rule === "readings")) setLoupeOffered(true);
+                if (check.warnings.length) setLoupeOffered(true);
               }}
+              review={volumeCheck?.ok ? reviewResult(saved.columns) : null}
             />
             <button type="button" className="btn ghost sm olymp-clear" onClick={clear}>
               {t("olymp.t21.clear")}
