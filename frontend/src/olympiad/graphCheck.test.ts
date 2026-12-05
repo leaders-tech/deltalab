@@ -1,6 +1,6 @@
 /*
-This file tests the checks of the topic § 2.2: Table 2 (enough readings, the same precision to 0,5 mm, a warning for a
-reading that does not fit the vase), the axes (labels, V along the horizontal, round start, all points on the sheet,
+This file tests the checks of the topic § 2.2: Table 2 (enough readings, the volume row written by the student, the same
+precision to 0,5 mm, a warning for a volume or a reading that does not fit the water really poured), the axes (labels, V along the horizontal, round start, all points on the sheet,
 no scale that is too small), the hand-drawn line (whole range, smooth, close to the points) and the shape of the vase
 rebuilt from the line and from the table.
 Edit this file when graphCheck.ts changes.
@@ -27,10 +27,12 @@ import {
   toPaper,
   trueRadiusAt,
   volumeOf,
+  idealPours,
+  idealVolumes,
   type Axis,
   type LinePoint,
 } from "./graphCheck";
-import { MAX_PORTIONS, PORTION_ML, trueReading, volumeBelow, BOTTOM, RULER_ZERO } from "./vase";
+import { MAX_PORTIONS, PORTION_ML, readingAt, trueReading, volumeBelow, BOTTOM, RULER_ZERO } from "./vase";
 
 /** What a careful student writes: the level rounded to 0,5 mm, one decimal, a comma. */
 function readings(count = MAX_PORTIONS): string[] {
@@ -67,7 +69,7 @@ describe("Table 2", () => {
     expect(checkReadings(gap).problems[0].rule).toBe("count");
     const good = checkReadings(readings(8));
     expect(good.ok).toBe(true);
-    expect(good.passed).toEqual(["count", "precision", "readings"]);
+    expect(good.passed).toEqual(["count", "volumes", "precision", "readings"]);
   });
 
   it("wants every reading to 0,5 mm with one decimal, as in § 2.1", () => {
@@ -86,8 +88,45 @@ describe("Table 2", () => {
     off[5] = (Math.round(trueReading(6)) + 4).toFixed(1).replace(".", ",");
     const check = checkReadings(off);
     expect(check.ok).toBe(true);
-    expect(check.warnings).toEqual([{ rule: "readings", n: 6, value: off[5], side: "high" }]);
+    expect(check.warnings).toEqual([{ rule: "readings", row: "h", n: 6, value: off[5], side: "high" }]);
     expect(check.passed).not.toContain("readings");
+  });
+
+  it("checks the levels against the water really poured, not against 40 ml portions (#49)", () => {
+    // Uneven portions: 38, 41, 40, … ml, the student wrote what the cylinder showed.
+    const pours: number[] = [];
+    let total = 0;
+    for (let i = 0; i < 10; i += 1) pours.push((total += i % 3 === 0 ? 38 : i % 3 === 1 ? 41 : 40));
+    const volumes = pours.map((ml) => (ml / 100).toFixed(2).replace(".", ","));
+    const levels = pours.map((ml) => (Math.round(readingAt(ml) * 2) / 2).toFixed(1).replace(".", ","));
+    const check = checkReadings(levels, volumes, pours);
+    expect(check.ok).toBe(true);
+    expect(check.warnings).toEqual([]);
+    expect(check.passed).toEqual(["count", "volumes", "precision", "readings"]);
+    expect(tablePoints(levels, volumes)[1]).toEqual({ n: 2, V: 0.79, h: parseFloat(levels[1].replace(",", ".")) });
+  });
+
+  it("wants the volume row filled with numbers that grow, and warns when it does not fit the water poured", () => {
+    const pours = idealPours(10);
+    const volumes = idealVolumes(10);
+    const levels = readings(10);
+    const missing = [...volumes];
+    missing[3] = "";
+    expect(checkReadings(levels, missing, pours).problems[0].rule).toBe("count");
+    const notGrowing = [...volumes];
+    notGrowing[4] = "0,40";
+    expect(checkReadings(levels, notGrowing, pours).problems[0]).toEqual({ rule: "volumes", n: 5, value: "0,40", row: "V" });
+    // Millilitres written instead of 10² cm³: 40 instead of 0,40.
+    const millilitres = pours.map(String);
+    const check = checkReadings(levels, millilitres, pours);
+    expect(check.ok).toBe(true);
+    expect(check.warnings[0]).toEqual({ rule: "readings", row: "V", n: 1, value: "40", side: "high" });
+    // Within half a division per portion and 1 ml the volume is fine.
+    const close = [...volumes];
+    close[9] = "4,04";
+    expect(checkReadings(levels, close, pours).warnings).toEqual([]);
+    close[9] = "4,08";
+    expect(checkReadings(levels, close, pours).warnings).toEqual([{ rule: "readings", row: "V", n: 10, value: "4,08", side: "high" }]);
   });
 
   it("turns the readings into points: V in 10² cm³", () => {

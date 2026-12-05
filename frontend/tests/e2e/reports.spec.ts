@@ -144,6 +144,7 @@ test("the report button works on the app pages and inside the lab", async ({ pag
   await page.getByLabel("Название проекта").fill("Маятник для репорта");
   await page.getByRole("button", { name: "Создать", exact: true }).click();
   await expect(page).toHaveURL(/\/projects\/\d+$/);
+  await page.getByRole("button", { name: "Начать работу" }).click();
   const labUrl = page.url();
   await page.getByRole("button", { name: "Сообщить о проблеме" }).click();
   dialog = page.getByRole("dialog", { name: "Что-то не так?" });

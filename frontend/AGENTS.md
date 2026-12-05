@@ -20,7 +20,8 @@
   locales. Equipment models follow the physics-first rule: the page never prints the true values. Equipment is 3D
   (three.js, like the lab): `MatchboxScene.ts` is the example of a 3D table with optional magnifiers; its dev server exposes
   `canvas.olympDebug` for the Playwright drag test. `VaseScene.ts` (§ 2.2) is the example of glass and water: the vase
-  shape and the water level come from `vase.ts`, the dev server exposes `canvas.vaseDebug` (level, settled). A graph on
+  shape and the water level come from `vase.ts`, the jug and the cylinder pour by poses (`JUG_POSE`, `CYLINDER_POSE`,
+  tested in `VaseScene.test.ts`), the dev server exposes `canvas.vaseDebug` (volume, cylinder, level, settled). A graph on
   millimetre paper with a line drawn by hand: `GraphPaper.tsx` + `graphCheck.ts`.
 - The pendulum lab lives in `src/lab/`. Keep the layers apart: `physics.ts` knows nothing about the screen,
   `engine.ts` runs time and the stopwatch, `scene.ts` only draws, `ui/*` are React panels.

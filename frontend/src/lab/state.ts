@@ -47,6 +47,8 @@ export type LabState = {
   graph: { kind: "T2" | "T"; throughOrigin: boolean; bob: BobId | "all" };
   conclusion: string;
   counter: boolean;
+  /** The foreword (task, equipment, order of work) was read: it opens by itself only before that (#48). */
+  intro: boolean;
 };
 
 export const DEFAULT_SETUP: Setup = {
@@ -72,6 +74,7 @@ export function defaultState(): LabState {
     graph: { kind: "T2", throughOrigin: false, bob: "all" },
     conclusion: "",
     counter: false,
+    intro: false,
   };
 }
 
@@ -146,6 +149,8 @@ export function normalizeState(raw: unknown): LabState {
     },
     conclusion: text(s.conclusion, 20_000),
     counter: bool(s.counter),
+    // Projects started before #48 have no flag: whoever already began the work does not need the foreword again.
+    intro: s.intro === undefined ? setup.stand || measurements.length > 0 : bool(s.intro),
   };
 }
 

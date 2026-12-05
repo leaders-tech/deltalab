@@ -16,7 +16,8 @@ template; the template parts that remain are listed below.
 - User application:
   - Landing page at `/`: `frontend/index.html` + `frontend/src/landing/` (plain JS + three.js): the big logo, the yellow
     "Шаги как на экспериментальном туре" window where the setup assembles while the page scrolls, the draggable 3D demo
-    ("Попробуй сам"), and "what comes next" (mechanics, electricity, thermodynamics). It is a separate Vite page, not
+    ("Попробуй сам"), and "what comes next": electricity, thermodynamics, optics, and the springs (mechanics) last, in
+    the order of `frontend/src/landing/nextTopics.ts`. It is a separate Vite page, not
     part of the React app. Landing texts speak about experiments in general, not about the pendulum only.
   - React app for every other address (`frontend/app.html`, `frontend/src/main.tsx`): sign-up `/register`, login
     `/login`, "Мои проекты" `/projects`, one lab project `/projects/:id`, settings `/settings` (password change), and the
@@ -31,6 +32,12 @@ template; the template parts that remain are listed below.
   - Formulas: every physics or maths symbol on the site is LaTeX drawn by KaTeX (`frontend/src/shared/tex.ts`):
     `data-tex` attributes on the landing page, `<Tex>` / `<TexText>` (`$…$` inside text) in the app
     (`frontend/src/shared/Tex.tsx`), MathML in the downloaded report. Do not write formulas as plain text.
+  - Full screen: every 3D window (both olympiad topics and the pendulum lab) has the button in its top left corner,
+    `frontend/src/shared/Fullscreen.tsx` (`useFullscreen` + `FullscreenButton`): the browser full screen, or the window
+    laid over the page where the browser cannot; the page under it does not scroll.
+  - The pendulum lab page `frontend/src/pages/LabPage.tsx` opens a new project with the foreword
+    (`frontend/src/lab/ui/IntroDialog.tsx`: task, equipment, order of work; `LabState.intro` says it was read); the
+    side panel and the journal fold away with an animation (`Foldable` in LabPage.tsx).
   - The pendulum lab: `frontend/src/lab/` — `physics.ts` (physical truth: a ball on a string with air drag on
     the ball and the thread and the loss in the suspension, so the swing fades as in a school stand: 10° → 5° in about
     two minutes for the steel ball; `SlackFlight` is the ball falling on a slack thread until it snaps tight;
@@ -52,8 +59,10 @@ template; the template parts that remain are listed below.
     offered only as a hint when the readings do not fit the box; the student's table `MeasureTable.tsx` checked by
     `tableCheck.ts`: ✓/✗ for the table rules, a warning "!" for a reading that does not fit the box, and after the
     volume check the review of the result by the table, `reviewResult`). § 2.2 is `GraphsTopic.tsx` (theory; the 3D
-    window `VaseStage.tsx` + `VaseScene.ts`: a glass vase, a measuring cylinder that pours 40 ml at a time and a 20 cm
-    ruler standing next to the vase, the water level from `vase.ts`; Table 2 laid out horizontally `VaseTable.tsx`; the
+    window `VaseStage.tsx` + `VaseScene.ts`: a glass vase, a jug the student holds a button to pour from into a
+    measuring cylinder, the cylinder poured into the vase, a 20 cm ruler standing next to the vase, the water level
+    from `vase.ts` and the water really poured kept to check the table; Table 2 laid out horizontally `VaseTable.tsx`,
+    both rows written by the student; the
     graph on millimetre paper `GraphPaper.tsx`: axis labels, start and cell value chosen by the student, the points
     with error bars, a line drawn by hand; `graphCheck.ts` checks the table, the axes and the line; `VaseShape.tsx`
     rebuilds the shape of the vase from the line by ΔV = πr²Δh next to the real vase). Equipment is always 3D,

@@ -1,5 +1,6 @@
 /*
-This file checks the work of the olympiad topic § 2.2 "Графики": Table 2 (the water levels after each portion), the axes
+This file checks the work of the olympiad topic § 2.2 "Графики": Table 2 (the volume the student poured, measured in
+the cylinder, and the water level after each portion; both are compared with the water really poured), the axes
 of the graph on the millimetre paper (labels, round start, scale), the line drawn by hand (smooth, close to the points,
 over the whole range), and rebuilds the shape of the vase from the line: ΔV = πr²·Δh, so r = √(ΔV / (π·Δh)).
 A reading that does not fit the vase is only a warning ("!"), as in § 2.1.
@@ -8,7 +9,7 @@ Copy a check function here when another olympiad topic needs a similar graph che
 */
 
 import { parseNumber } from "../lab/analysis";
-import { BOTTOM, HALF_DIVISION, innerRadius, INNER_HEIGHT, PORTION_ML, RULER_ZERO, trueReading } from "./vase";
+import { BOTTOM, CYLINDER_DIVISION, HALF_DIVISION, innerRadius, INNER_HEIGHT, MAX_PORTIONS, PORTION_ML, readingAt, RULER_ZERO } from "./vase";
 
 // ---------- Table 2 ----------
 
@@ -20,17 +21,35 @@ export const READING_TOLERANCE = 1.5;
 export const V_UNIT_CM3 = 100;
 
 export type Side = "low" | "high";
-export type TableRule = "count" | "precision" | "readings";
-/** `n` is the number of the portion (the column), `value` the text of the cell. */
-export type TableProblem = { rule: TableRule; n?: number; value?: string; side?: Side };
+export type TableRule = "count" | "volumes" | "precision" | "readings";
+/** `n` is the number of the portion (the column), `value` the text of the cell, `row` the row of the table it is in. */
+export type TableProblem = { rule: TableRule; n?: number; value?: string; side?: Side; row?: "V" | "h" };
 export type TableCheck = { ok: boolean; passed: TableRule[]; problems: TableProblem[]; warnings: TableProblem[] };
 
 /** One point of the graph: V in 10² cm³, h in mm. */
 export type DataPoint = { n: number; V: number; h: number };
 
-/** Volume after n portions in the units of Table 2 (10² cm³). */
+/** Volume after n portions of exactly 40 ml in the units of Table 2 (10² cm³). */
 export function volumeOf(n: number): number {
   return (n * PORTION_ML) / V_UNIT_CM3;
+}
+
+/** The volume row of a student who poured exactly 40 ml every time: 0,40 0,80 … (used when nothing else is known). */
+export function idealVolumes(count = MAX_PORTIONS): string[] {
+  return Array.from({ length: count }, (_, i) => volumeOf(i + 1).toFixed(2).replace(".", ","));
+}
+
+/** The water in the vase after each portion of exactly 40 ml, ml. */
+export function idealPours(count = MAX_PORTIONS): number[] {
+  return Array.from({ length: count }, (_, i) => (i + 1) * PORTION_ML);
+}
+
+/**
+How far the written volume may be from the water really in the vase, ml: half a division of the cylinder for every
+portion read, and a millilitre more.
+*/
+export function volumeTolerance(n: number): number {
+  return 1 + 0.5 * CYLINDER_DIVISION * n;
 }
 
 function decimalsOf(text: string): number {
@@ -46,23 +65,52 @@ export function filledCount(readings: string[]): number {
   return count;
 }
 
-/** The points of the graph: every cell that holds a number. */
-export function tablePoints(readings: string[]): DataPoint[] {
+/** The points of the graph: every column where both V and h hold a number. */
+export function tablePoints(readings: string[], volumes: string[] = idealVolumes(readings.length)): DataPoint[] {
   return readings.flatMap((text, i) => {
     const h = parseNumber(text);
-    return text.trim() && Number.isFinite(h) ? [{ n: i + 1, V: volumeOf(i + 1), h }] : [];
+    const V = parseNumber(volumes[i] ?? "");
+    return text.trim() && Number.isFinite(h) && Number.isFinite(V) ? [{ n: i + 1, V, h }] : [];
   });
 }
 
-export function checkReadings(readings: string[]): TableCheck {
+/**
+Checks Table 2. `volumes` is the row V written by the student (10² cm³), `pours` the water really in the vase after each
+portion (ml), which the site knows; without them the portions are taken as exactly 40 ml.
+*/
+export function checkReadings(readings: string[], volumes: string[] = idealVolumes(readings.length), pours: number[] = idealPours(readings.length)): TableCheck {
   const problems: TableProblem[] = [];
   const passed: TableRule[] = [];
   const warnings: TableProblem[] = [];
-  const last = readings.reduce((found, text, i) => (text.trim() ? i + 1 : found), 0);
-  const filled = filledCount(readings);
+  const columns = Math.max(readings.length, volumes.length);
+  const both = Array.from({ length: columns }, (_, i) => ((readings[i] ?? "").trim() && (volumes[i] ?? "").trim() ? "x" : ""));
+  const last = Array.from({ length: columns }, (_, i) => (readings[i] ?? "").trim() || (volumes[i] ?? "").trim()).reduce(
+    (found, text, i) => (text ? i + 1 : found),
+    0,
+  );
+  const filled = filledCount(both);
   const enough = filled >= MIN_POINTS && filled === last;
   if (enough) passed.push("count");
   else problems.push({ rule: "count" });
+
+  // The volume in the vase is a number in 10² cm³ that grows with every portion; it should agree with the water poured.
+  const volumeProblems: TableProblem[] = [];
+  let previous = 0;
+  volumes.forEach((text, i) => {
+    if (!text.trim()) return;
+    const value = parseNumber(text);
+    if (!Number.isFinite(value) || value <= previous) {
+      volumeProblems.push({ rule: "volumes", n: i + 1, value: text.trim(), row: "V" });
+      return;
+    }
+    previous = value;
+    const truth = pours[i];
+    if (truth !== undefined && Math.abs(value * V_UNIT_CM3 - truth) > volumeTolerance(i + 1)) {
+      warnings.push({ rule: "readings", row: "V", n: i + 1, value: text.trim(), side: value * V_UNIT_CM3 < truth ? "low" : "high" });
+    }
+  });
+  if (volumeProblems.length) problems.push(volumeProblems[0]);
+  else if (enough) passed.push("volumes");
 
   // Every reading to half a division, written the same way as in § 2.1: 47,0 and 47,5, not 47.
   const precision: TableProblem[] = [];
@@ -74,14 +122,15 @@ export function checkReadings(readings: string[]): TableCheck {
       precision.push({ rule: "precision", n: i + 1, value: text.trim() });
       return;
     }
-    const truth = trueReading(i + 1);
+    if (pours[i] === undefined) return;
+    const truth = readingAt(pours[i]);
     if (Math.abs(value - truth) > READING_TOLERANCE) {
-      warnings.push({ rule: "readings", n: i + 1, value: text.trim(), side: value < truth ? "low" : "high" });
+      warnings.push({ rule: "readings", row: "h", n: i + 1, value: text.trim(), side: value < truth ? "low" : "high" });
     }
   });
   if (precision.length) problems.push(precision[0]);
   else if (enough) passed.push("precision");
-  if (enough && !precision.length && !warnings.length) passed.push("readings");
+  if (enough && !precision.length && !volumeProblems.length && !warnings.length) passed.push("readings");
   return { ok: problems.length === 0, passed, problems, warnings };
 }
 

@@ -13,11 +13,18 @@ import {
   depthOf,
   INNER_HEIGHT,
   innerRadius,
+  canTransfer,
+  CYLINDER_MAX_ML,
+  CYLINDER_SCALE_ML,
+  fillCylinder,
+  JUG_RATE,
   levelAboveTable,
+  levelAt,
   MAX_PORTIONS,
   OUTER_MAX,
   PORTION_ML,
   PROFILE,
+  readingAt,
   RULER_ZERO,
   trueReading,
   volumeBelow,
@@ -72,5 +79,27 @@ describe("vase", () => {
   it("reads the level from the ruler zero, which is the margin of the ruler above the table", () => {
     expect(RULER_ZERO).toBe(RULER_START);
     expect(trueReading(3)).toBeCloseTo(levelAboveTable(3) - RULER_ZERO, 9);
+  });
+
+  it("gives the level for any volume, not only for whole portions of 40 ml (#49)", () => {
+    expect(levelAt(120)).toBeCloseTo(levelAboveTable(3), 9);
+    expect(readingAt(118.5)).toBeLessThan(readingAt(120));
+    expect(readingAt(0)).toBeCloseTo(BOTTOM - RULER_ZERO, 9);
+  });
+
+  it("fills the cylinder from the jug while the button is held, never over its brim", () => {
+    expect(fillCylinder(0, JUG_RATE.stream, 3)).toBeCloseTo(36, 9);
+    expect(fillCylinder(36, JUG_RATE.drops, 4)).toBeCloseTo(40, 9);
+    expect(fillCylinder(60, JUG_RATE.stream, 10)).toBe(CYLINDER_MAX_ML);
+    expect(fillCylinder(10, JUG_RATE.stream, -1)).toBe(10);
+    // Above the scale there is a little room, so 50 ml can be read without spilling.
+    expect(CYLINDER_MAX_ML).toBeGreaterThan(CYLINDER_SCALE_ML + 5);
+  });
+
+  it("lets the cylinder be poured into the vase only when there is water and room", () => {
+    expect(canTransfer(0, 40, 0)).toBe(true);
+    expect(canTransfer(0, 0, 0)).toBe(false);
+    expect(canTransfer(760, 40, MAX_PORTIONS)).toBe(false);
+    expect(canTransfer(capacityMl() - 40, 40, 5)).toBe(false);
   });
 });

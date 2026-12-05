@@ -1,14 +1,15 @@
 /*
 This file checks the olympiad preparation in the browser: a student goes from "Мои проекты" by the tab "Обучение"
 to the topic list, opens § 2.1, moves the ruler, gets the magnifiers only as a hint after a reading that does not fit
-the box, fills Table 1 by the rules, checks it and checks the volume. In § 2.2 the student pours water into the vase,
+the box, fills Table 1 by the rules, checks it and checks the volume. In § 2.2 the student fills the cylinder from the
+jug by holding a button, pours it into the vase, opens the 3D window on the whole screen,
 fills Table 2, sets the axes on the millimetre paper, draws the line by hand and gets the shape of the vase.
 Edit this file when the olympiad pages or the § 2.1 or § 2.2 flow change.
 Copy a test pattern here when another olympiad topic gets its own flow.
 */
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { trueReading } from "../../src/olympiad/vase";
+import { readingAt } from "../../src/olympiad/vase";
 
 type Place = { zero: number; across: number };
 type OlympDebug = { rulerScreenPoint: () => { x: number; y: number }; place: () => Place; settled: () => boolean };
@@ -129,34 +130,59 @@ test("student fills the table of § 2.1 and gets the volume of the matchbox", as
 });
 
 test("student pours water into the vase of § 2.2, draws the graph and gets the shape of the vase", async ({ page }) => {
-  test.setTimeout(120_000);
+  // Eight portions poured by holding a button take their real time.
+  test.setTimeout(200_000);
   await register(page, "gr");
   await page.getByRole("navigation", { name: "Разделы" }).getByRole("link", { name: "Обучение" }).click();
   await page.getByRole("link", { name: "Графики" }).click();
   await expect(page).toHaveURL(/\/olympiad\/2-2$/);
 
-  // Eight portions of 40 ml: the next pour waits until the stream stops.
+  // Eight portions poured by hand (#49): hold the button, the jug fills the cylinder, then pour it into the vase.
   const canvas = page.locator(".olymp-stage canvas");
   await canvas.scrollIntoViewIfNeeded();
-  const pour = page.getByRole("button", { name: "Долить 40 мл" });
+  const jug = page.getByRole("button", { name: "Наливать в мензурку" });
+  const transfer = page.getByRole("button", { name: "Перелить в вазу" });
+  await expect(transfer).toBeDisabled();
   for (let n = 1; n <= 8; n += 1) {
-    await pour.click();
-    await expect(pour).toBeEnabled({ timeout: 10_000 });
+    await jug.hover();
+    await page.mouse.down();
+    await page.waitForTimeout(3000);
+    await page.mouse.up();
+    await expect(transfer).toBeEnabled();
+    await transfer.click();
+    await expect(page.getByRole("status").filter({ hasText: "Порций в вазе" })).toHaveText(`Порций в вазе: ${n}`);
   }
-  await expect(page.getByRole("status").filter({ hasText: "В вазе" })).toHaveText("В вазе 320 мл: 8 × 40 мл");
-  await page.getByRole("button", { name: "Глаза на уровень воды" }).click();
+  // What the cylinder really held each time: a careful student reads the same on its scale.
+  const pours: number[] = await page.evaluate(() => JSON.parse(localStorage.getItem("deltalab_olymp_2-2")!).pours);
+  expect(pours).toHaveLength(8);
+  for (let i = 0; i < 8; i += 1) expect(pours[i] - (i ? pours[i - 1] : 0)).toBeGreaterThan(30);
+  await page.getByRole("button", { name: "Глаза на уровень воды в вазе" }).click();
   // Only the dev server exposes the water level (the Docker e2e run uses a production build).
   if (await canvas.evaluate((c) => "vaseDebug" in c)) {
     await expect.poll(() => canvas.evaluate((c) => (c as VaseCanvas).vaseDebug.settled()), { timeout: 20_000 }).toBe(true);
     const level = await canvas.evaluate((c) => (c as VaseCanvas).vaseDebug.level());
-    expect(level - 5).toBeCloseTo(trueReading(8), 3);
+    expect(level - 5).toBeCloseTo(readingAt(pours[7]), 3);
   }
 
-  // Table 2: the levels read to 0,5 mm.
-  const readings = Array.from({ length: 8 }, (_, i) => (Math.round(trueReading(i + 1) * 2) / 2).toFixed(1).replace(".", ","));
-  for (let n = 1; n <= 8; n += 1) await page.getByLabel(new RegExp(`^Уровень h после порции ${n} `)).fill(readings[n - 1]);
+  // The 3D window opens on the whole screen with its controls, and the page under it does not scroll.
+  await page.getByRole("button", { name: "На весь экран" }).first().click();
+  await expect(page.locator(".olymp-ruler.olymp-full")).toBeVisible();
+  await expect(page.locator(".olymp-full").getByRole("button", { name: "Перелить в вазу" })).toBeVisible();
+  await expect(page.locator("html")).toHaveClass(/no-scroll/);
+  await page.getByRole("button", { name: "Выйти из полноэкранного режима" }).click();
+  await expect(page.locator(".olymp-full")).toHaveCount(0);
+  await expect(page.locator("html")).not.toHaveClass(/no-scroll/);
+
+  // Table 2: the volume added up from the cylinder (10² cm³) and the levels read to 0,5 mm.
+  const volumes = pours.map((ml) => (ml / 100).toFixed(2).replace(".", ","));
+  const readings = pours.map((ml) => (Math.round(readingAt(ml) * 2) / 2).toFixed(1).replace(".", ","));
+  for (let n = 1; n <= 8; n += 1) {
+    await page.getByLabel(`Объём V после порции ${n}`).fill(volumes[n - 1]);
+    await page.getByLabel(`Уровень h после порции ${n}`).fill(readings[n - 1]);
+  }
   await page.getByRole("button", { name: "Проверить таблицу" }).click();
   await expect(page.getByText("Таблица готова. Теперь постройте график.")).toBeVisible();
+  await expect(page.getByText("Отсчёты похожи на уровни воды в этой вазе.")).toBeVisible();
 
   // The axes: V from 0, 1 cm = 0,2 · 10² cm³; h from 10 mm, 1 cm = 5 mm.
   await page.getByLabel("Горизонтальная ось: величина").selectOption("V");
@@ -173,7 +199,7 @@ test("student pours water into the vase of § 2.2, draws the graph and gets the 
   await svg.scrollIntoViewIfNeeded();
   const box = (await svg.boundingBox())!;
   const k = box.width / 200;
-  const points = readings.map((text, i) => [20 + ((0.4 * (i + 1)) / 0.2) * 10, 130 - ((Number(text.replace(",", ".")) - 10) / 5) * 10]);
+  const points = readings.map((text, i) => [20 + (pours[i] / 100 / 0.2) * 10, 130 - ((Number(text.replace(",", ".")) - 10) / 5) * 10]);
   await page.mouse.move(box.x + (points[0][0] - 2) * k, box.y + (points[0][1] + 1) * k);
   await page.mouse.down();
   for (const [x, y] of points) await page.mouse.move(box.x + x * k, box.y + y * k, { steps: 8 });
@@ -188,6 +214,6 @@ test("student pours water into the vase of § 2.2, draws the graph and gets the 
 
   // The work stays after a reload.
   await page.reload();
-  await expect(page.getByLabel(/^Уровень h после порции 8 /)).toHaveValue(readings[7], { timeout: 20_000 });
+  await expect(page.getByLabel("Уровень h после порции 8")).toHaveValue(readings[7], { timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Провести заново" })).toBeVisible();
 });

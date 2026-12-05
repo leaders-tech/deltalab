@@ -1,6 +1,7 @@
 /*
 This file shows the 3D window of the lab and starts the lab engine for it. In stage 1 it turns equipment dragged in 3D
 into setup changes (with the same rules as the equipment list) and shows hints and the name of the piece under the mouse.
+The button in the top left corner opens the lab on the whole screen (#48, #49).
 Edit this file when the 3D window, its hints, or its buttons change.
 Copy this file as a starting point when another experiment needs its own 3D window.
 */
@@ -8,6 +9,7 @@ Copy this file as a starting point when another experiment needs its own 3D wind
 import { useEffect, useRef, useState } from "react";
 import { LabEngine } from "../engine";
 import { placeItem, removeItem, type Setup } from "../state";
+import { FullscreenButton, type FullscreenState } from "../../shared/Fullscreen";
 import { t } from "../../shared/i18n";
 
 type Props = {
@@ -18,11 +20,12 @@ type Props = {
   /** Stage 1: equipment can be dragged from the table into the setup. */
   assembling: boolean;
   onSetupChange: (setup: Setup) => void;
+  fullscreen?: FullscreenState;
 };
 
 const HINT_MS = 3500;
 
-export function LabStage({ setup, hidden, onEngine, tip, assembling, onSetupChange }: Props) {
+export function LabStage({ setup, hidden, onEngine, tip, assembling, onSetupChange, fullscreen }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const labelRef = useRef<HTMLSpanElement | null>(null);
   const [engine, setEngine] = useState<LabEngine | null>(null);
@@ -90,6 +93,7 @@ export function LabStage({ setup, hidden, onEngine, tip, assembling, onSetupChan
     <div className={hidden ? "stage3d hidden" : "stage3d"}>
       <canvas ref={canvasRef} role="img" aria-label={t("lab.scene")} />
       {failed ? <p className="no3d">{t("lab.noWebgl")}</p> : null}
+      {fullscreen ? <FullscreenButton state={fullscreen} /> : null}
       {!failed && engine ? (
         <div className="stage-tools">
           <button type="button" className="btn secondary sm" onClick={() => engine.scene.resetView()}>

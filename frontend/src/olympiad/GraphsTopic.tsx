@@ -1,6 +1,7 @@
 /*
 This file is the olympiad topic § 2.2 "Графики": the task, the rules of a good graph, the experiment with the vase
-(pour 40 ml at a time and read the level on the ruler), Table 2, the graph on millimetre paper with a line drawn by hand,
+(measure about 40 ml in the cylinder, pour it into the vase, read the level on the ruler; the site keeps the water really
+poured after each portion to check the table), Table 2, the graph on millimetre paper with a line drawn by hand,
 and what the graph tells: the shape of the vase. The student's work is kept only in this browser (localStorage).
 Edit this file when the texts or the order of the blocks of this topic change.
 Copy this file as a starting point for the page of the next olympiad topic.
@@ -8,8 +9,8 @@ Copy this file as a starting point for the page of the next olympiad topic.
 
 import { useEffect, useState } from "react";
 import { GraphPaper } from "./GraphPaper";
-import { emptyAxis, SCALES, tablePoints, type Axis, type LinePoint, type Quantity } from "./graphCheck";
-import { MAX_PORTIONS } from "./vase";
+import { emptyAxis, idealPours, idealVolumes, SCALES, tablePoints, type Axis, type LinePoint, type Quantity } from "./graphCheck";
+import { capacityMl, CYLINDER_MAX_ML, MAX_PORTIONS } from "./vase";
 import { VaseShape } from "./VaseShape";
 import { VaseStage } from "./VaseStage";
 import { VaseTable } from "./VaseTable";
@@ -20,11 +21,19 @@ const STORAGE_KEY = "deltalab_olymp_2-2";
 const RULES: Key[] = ["olymp.t22.rule1", "olymp.t22.rule2", "olymp.t22.rule3", "olymp.t22.rule4"];
 const MAX_LINE = 2000;
 
-type Saved = { portions: number; readings: string[]; x: Axis; y: Axis; line: LinePoint[] };
+/**
+`pours`: the water in the vase after each portion poured into it, ml (the site knows it, the page never shows it);
+`cylinder`: the water in the measuring cylinder, ml; `volumes` and `readings`: the rows V and h written by the student.
+*/
+type Saved = { pours: number[]; cylinder: number; volumes: string[]; readings: string[]; x: Axis; y: Axis; line: LinePoint[] };
+
+const emptyRow = () => Array.from({ length: MAX_PORTIONS }, () => "");
 
 function freshState(): Saved {
-  return { portions: 0, readings: Array.from({ length: MAX_PORTIONS }, () => ""), x: emptyAxis(), y: emptyAxis(), line: [] };
+  return { pours: [], cylinder: 0, volumes: emptyRow(), readings: emptyRow(), x: emptyAxis(), y: emptyAxis(), line: [] };
 }
+
+const lastFilled = (row: string[]) => row.reduce((found, value, i) => (value.trim() ? i + 1 : found), 0);
 
 const text = (value: unknown, length = 20) => (typeof value === "string" ? value.slice(0, length) : "");
 
@@ -41,8 +50,26 @@ export function loadSaved(raw: string | null): Saved {
   try {
     const data = JSON.parse(raw ?? "null") as Partial<Saved> | null;
     if (!data || typeof data !== "object") return empty;
-    const portions = Number.isInteger(data.portions) ? Math.min(Math.max(data.portions as number, 0), MAX_PORTIONS) : 0;
     const readings = empty.readings.map((_, i) => text(Array.isArray(data.readings) ? data.readings[i] : ""));
+    // Work saved before #49 had only the number of 40 ml portions and a volume row filled by the site.
+    const old = data as { portions?: unknown };
+    const oldPortions = Number.isInteger(old.portions) ? Math.min(Math.max(old.portions as number, 0), MAX_PORTIONS) : 0;
+    let pours: number[] = [];
+    if (Array.isArray(data.pours)) {
+      for (const value of data.pours.slice(0, MAX_PORTIONS)) {
+        const last = pours.length ? pours[pours.length - 1] : 0;
+        if (typeof value !== "number" || !Number.isFinite(value) || value <= last || value > capacityMl()) break;
+        pours.push(value);
+      }
+    } else {
+      pours = idealPours(oldPortions);
+    }
+    const cylinder = typeof data.cylinder === "number" && Number.isFinite(data.cylinder) ? Math.min(Math.max(data.cylinder, 0), CYLINDER_MAX_ML) : 0;
+    const ideal = idealVolumes(MAX_PORTIONS);
+    const oldColumns = Math.max(oldPortions, lastFilled(readings));
+    const volumes = empty.volumes.map((_, i) =>
+      Array.isArray(data.volumes) ? text(data.volumes[i]) : i < oldColumns && !Array.isArray(data.pours) ? ideal[i] : "",
+    );
     const line = Array.isArray(data.line)
       ? data.line
           .slice(0, MAX_LINE)
@@ -51,7 +78,7 @@ export function loadSaved(raw: string | null): Saved {
               Array.isArray(point) && point.length === 2 && point.every((value) => typeof value === "number" && Number.isFinite(value)),
           )
       : [];
-    return { portions, readings, x: readAxis(data.x), y: readAxis(data.y), line };
+    return { pours, cylinder, volumes, readings, x: readAxis(data.x), y: readAxis(data.y), line };
   } catch {
     return empty;
   }
@@ -78,9 +105,8 @@ export function GraphsTopic() {
     }
   }, [saved]);
 
-  const lastFilled = saved.readings.reduce((found, value, i) => (value.trim() ? i + 1 : found), 0);
-  const columns = Math.max(saved.portions, lastFilled);
-  const points = tablePoints(saved.readings.slice(0, columns));
+  const columns = Math.max(saved.pours.length, lastFilled(saved.readings), lastFilled(saved.volumes));
+  const points = tablePoints(saved.readings.slice(0, columns), saved.volumes.slice(0, columns));
 
   return (
     <>
@@ -111,12 +137,27 @@ export function GraphsTopic() {
         </p>
         <div className="olymp-lab">
           <VaseStage
-            portions={saved.portions}
-            onPour={() => setSaved((state) => ({ ...state, portions: Math.min(state.portions + 1, MAX_PORTIONS) }))}
-            onEmpty={() => setSaved((state) => ({ ...state, portions: 0 }))}
+            pours={saved.pours}
+            cylinder={saved.cylinder}
+            onCylinder={(ml) => setSaved((state) => ({ ...state, cylinder: Math.min(Math.max(ml, 0), CYLINDER_MAX_ML) }))}
+            onTransfer={() =>
+              setSaved((state) => {
+                const vase = state.pours.length ? state.pours[state.pours.length - 1] : 0;
+                if (state.cylinder <= 0 || state.pours.length >= MAX_PORTIONS) return state;
+                return { ...state, pours: [...state.pours, vase + state.cylinder], cylinder: 0 };
+              })
+            }
+            onEmptyVase={() => setSaved((state) => ({ ...state, pours: [] }))}
           />
           <div>
-            <VaseTable key={version} readings={saved.readings} columns={columns} onChange={(readings) => setSaved((state) => ({ ...state, readings }))} />
+            <VaseTable
+              key={version}
+              volumes={saved.volumes}
+              readings={saved.readings}
+              pours={saved.pours}
+              columns={columns}
+              onChange={(volumes, readings) => setSaved((state) => ({ ...state, volumes, readings }))}
+            />
             <button
               type="button"
               className="btn ghost sm olymp-clear"

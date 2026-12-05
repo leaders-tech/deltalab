@@ -1,16 +1,25 @@
 /*
-This file is the physical truth of the olympiad topic § 2.2: a glass vase of a curved shape, a measuring cylinder that
-pours 40 ml at a time, and a school ruler standing on the table next to the vase. The water level after each portion
-comes from the inner shape of the vase (the volume below a level is the sum of thin discs πr²·dy).
-The page never shows these levels: the student reads them on the ruler. No random noise is added.
+This file is the physical truth of the olympiad topic § 2.2: a glass vase of a curved shape, a jug, a measuring
+cylinder the student fills from the jug and pours into the vase (portions of about 40 ml, as even as the student makes
+them), and a school ruler standing on the table next to the vase. The water level comes from the inner shape of the
+vase (the volume below a level is the sum of thin discs πr²·dy). The page never shows the volumes or the levels: the
+student reads them on the scale of the cylinder and on the ruler. No random noise is added.
 Edit this file when the shape of the vase or the equipment changes; update vase.test.ts too.
 Copy this file as a starting point for the equipment of another olympiad topic.
 */
 
-/** One portion poured from the measuring cylinder, ml (= cm³). */
+/** The portion the task asks for, ml (= cm³): the student measures it in the cylinder himself. */
 export const PORTION_ML = 40;
-/** The vase takes 20 portions (800 ml) with room to spare. */
+/** Table 2 has room for 20 portions; the vase takes them (about 800 ml) with room to spare. */
 export const MAX_PORTIONS = 20;
+/** The measuring cylinder: its scale goes to 50 ml with a stroke every millilitre; above the scale it holds a little more. */
+export const CYLINDER_SCALE_ML = 50;
+export const CYLINDER_DIVISION = 1;
+export const CYLINDER_MAX_ML = 64;
+/** How fast water runs from the jug while the student holds the button, ml/s: a stream, or drop by drop to finish. */
+export const JUG_RATE = { stream: 12, drops: 1 } as const;
+/** The vase is not filled closer than this to the rim, ml: the student stops pouring before it overflows. */
+export const VASE_SPARE_ML = 30;
 /** Glass bottom thickness and wall thickness, mm. */
 export const BOTTOM = 10;
 export const WALL = 3;
@@ -102,14 +111,33 @@ export function capacityMl(): number {
   return VOLUME[VOLUME.length - 1] / 1000;
 }
 
-/** Height of the water surface above the table (mm) after the given number of portions. */
-export function levelAboveTable(portions: number): number {
-  return BOTTOM + depthOf(portions * PORTION_ML * 1000);
+/** Height of the water surface above the table (mm) with `ml` of water in the vase. */
+export function levelAt(ml: number): number {
+  return BOTTOM + depthOf(ml * 1000);
 }
 
-/** What a careful student reads on the ruler after the given number of portions, mm (not rounded). */
+/** What a careful student reads on the ruler with `ml` of water in the vase, mm (not rounded). */
+export function readingAt(ml: number): number {
+  return levelAt(ml) - RULER_ZERO;
+}
+
+/** The level after `portions` portions of exactly 40 ml (the ideal experiment, for the tests and the page texts). */
+export function levelAboveTable(portions: number): number {
+  return levelAt(portions * PORTION_ML);
+}
+
 export function trueReading(portions: number): number {
-  return levelAboveTable(portions) - RULER_ZERO;
+  return readingAt(portions * PORTION_ML);
+}
+
+/** Water in the cylinder after the jug ran at `rate` ml/s for `seconds`: never more than the cylinder holds. */
+export function fillCylinder(ml: number, rate: number, seconds: number): number {
+  return Math.min(CYLINDER_MAX_ML, Math.max(0, ml + rate * Math.max(seconds, 0)));
+}
+
+/** Whether the cylinder may be poured into the vase now: not empty, and the vase does not overflow. */
+export function canTransfer(vaseMl: number, cylinderMl: number, transfers: number): boolean {
+  return cylinderMl > 0.05 && transfers < MAX_PORTIONS && vaseMl + cylinderMl <= capacityMl() - VASE_SPARE_ML;
 }
 
 /** Outer radius of the glass (mm) at the height y above the table. */

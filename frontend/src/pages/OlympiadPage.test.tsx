@@ -24,7 +24,7 @@ describe("OlympiadPage", () => {
     expect(screen.getByText("Оборудование: спичечный коробок, линейка")).toBeInTheDocument();
     expect(screen.getByText("§ 2.2")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Графики" })).toHaveAttribute("href", "/olympiad/2-2");
-    expect(screen.getByText("Оборудование: ваза, мензурка, линейка, миллиметровая бумага")).toBeInTheDocument();
+    expect(screen.getByText("Оборудование: ваза, кувшин с водой, мензурка, линейка, миллиметровая бумага")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Проекты" })).toHaveAttribute("href", "/projects");
     const learning = screen.getByRole("link", { name: "Обучение" });
     expect(learning).toHaveAttribute("href", "/olympiad");

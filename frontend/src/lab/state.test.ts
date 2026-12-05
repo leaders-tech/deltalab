@@ -1,12 +1,14 @@
 /*
-This file checks the assembly rules of the pendulum setup: the order of equipment, the clamp height, and what hangs on what.
+This file checks the assembly rules of the pendulum setup: the order of equipment, the clamp height, and what hangs on what,
+and when the foreword of the lab opens by itself (#48).
 These rules are used both by the buttons in the equipment list and by dragging equipment in 3D.
 Edit this file when state.ts assembly rules change.
 Copy this pattern when another experiment gets its own assembly rules.
 */
 
+import { describe, expect, it } from "vitest";
 import { BOBS, CLAMP_MAX, CLAMP_MIN, maxStringLength } from "./physics";
-import { DEFAULT_SETUP, fitString, hangingOn, placeItem, removeItem, roundClampHeight, type PlaceOptions, type Setup, type SetupItemId } from "./state";
+import { DEFAULT_SETUP, defaultState, fitString, hangingOn, normalizeState, placeItem, removeItem, roundClampHeight, type PlaceOptions, type Setup, type SetupItemId } from "./state";
 
 const full: Setup = { ...DEFAULT_SETUP, stand: true, clamp: true, string: true, bob: "steel30", tape: true, protractor: true, stopwatch: true };
 
@@ -78,5 +80,22 @@ describe("taking equipment off", () => {
   it("leaves a string that already fits unchanged", () => {
     const setup = { ...full, stringLength: 0.5 };
     expect(fitString(setup)).toBe(setup);
+  });
+});
+
+describe("the foreword (#48)", () => {
+  it("opens by itself in a new project until it is read", () => {
+    expect(defaultState().intro).toBe(false);
+    expect(normalizeState({}).intro).toBe(false);
+    expect(normalizeState({ intro: true }).intro).toBe(true);
+    expect(normalizeState({ intro: "yes" }).intro).toBe(false);
+  });
+
+  it("does not open by itself in a project that was started before the foreword existed", () => {
+    expect(normalizeState({ setup: { stand: true } }).intro).toBe(true);
+    const measured = normalizeState({ measurements: [{ id: "a", L_cm: 60, N: 10, t: 15.5, angle: 5, bob: "steel30", at: "" }] });
+    expect(measured.intro).toBe(true);
+    // Once the flag is saved, it decides.
+    expect(normalizeState({ setup: { stand: true }, intro: false }).intro).toBe(false);
   });
 });

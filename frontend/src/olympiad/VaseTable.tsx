@@ -1,15 +1,14 @@
 /*
 This file is Table 2 of the topic § 2.2: laid out horizontally, as in the book, in blocks of ten portions. The upper row
-is the volume of water in units of 10² cm³ (filled by the site: every portion is 40 ml), the lower row the level h that
-the student reads on the ruler. "Проверить таблицу" checks it (graphCheck.ts): ✓ and ✗ for the rules, "!" for a reading
-that does not fit the vase.
+is the volume of water in the vase in units of 10² cm³ (the student adds up what the cylinder showed, #49), the lower row
+the level h that the student reads on the ruler. "Проверить таблицу" checks it (graphCheck.ts) against the water really
+poured: ✓ and ✗ for the rules, "!" for a volume or a reading that does not fit it.
 Edit this file when the table or the messages of its check change.
 Copy this file as a starting point for a horizontal table of another olympiad topic.
 */
 
 import { useState } from "react";
-import { fmt } from "../lab/analysis";
-import { checkReadings, volumeOf, type TableCheck, type TableProblem, type TableRule } from "./graphCheck";
+import { checkReadings, type TableCheck, type TableProblem, type TableRule } from "./graphCheck";
 import { TexText } from "../shared/Tex";
 import { t, type Key } from "../shared/i18n";
 
@@ -18,6 +17,7 @@ const BLOCK = 10;
 
 const RULE_OK: Record<TableRule, Key> = {
   count: "olymp.t22.okCount",
+  volumes: "olymp.t22.okVolumes",
   precision: "olymp.t22.okPrecision",
   readings: "olymp.t22.okReadings",
 };
@@ -27,23 +27,29 @@ function problemText(problem: TableProblem): string {
   switch (problem.rule) {
     case "count":
       return t("olymp.t22.badCount");
+    case "volumes":
+      return t("olymp.t22.badVolumes", params);
     case "precision":
       return t("olymp.t22.badHalf", params);
     case "readings":
+      if (problem.row === "V") return t(problem.side === "high" ? "olymp.t22.warnVHigh" : "olymp.t22.warnVLow", params);
       return t(problem.side === "high" ? "olymp.t22.warnHigh" : "olymp.t22.warnLow", params);
   }
 }
 
 type Props = {
+  volumes: string[];
   readings: string[];
+  /** The water really in the vase after each portion, ml: the check compares the table with it. */
+  pours: number[];
   columns: number;
-  onChange: (readings: string[]) => void;
+  onChange: (volumes: string[], readings: string[]) => void;
 };
 
-export function VaseTable({ readings, columns, onChange }: Props) {
-  // A check is shown only for the table it was made for: a new portion or a new reading hides it.
+export function VaseTable({ volumes, readings, pours, columns, onChange }: Props) {
+  // A check is shown only for the table it was made for: a new portion or a new number hides it.
   const [checked, setChecked] = useState<{ check: TableCheck; table: string } | null>(null);
-  const table = JSON.stringify([columns, readings]);
+  const table = JSON.stringify([columns, volumes, readings, pours]);
   const check = checked && checked.table === table ? checked.check : null;
   const blocks = Array.from({ length: Math.ceil(columns / BLOCK) }, (_, b) =>
     Array.from({ length: Math.min(BLOCK, columns - b * BLOCK) }, (_, i) => b * BLOCK + i),
@@ -62,8 +68,14 @@ export function VaseTable({ readings, columns, onChange }: Props) {
                   <TexText text={t("olymp.t22.rowV")} />
                 </th>
                 {block.map((i) => (
-                  <td key={i} className="olymp-v">
-                    {fmt(volumeOf(i + 1), 2)}
+                  <td key={i}>
+                    <input
+                      className="input olymp-cell"
+                      inputMode="decimal"
+                      value={volumes[i] ?? ""}
+                      aria-label={t("olymp.t22.cellV", { n: i + 1 })}
+                      onChange={(event) => onChange(volumes.map((value, k) => (k === i ? event.target.value : value)), readings)}
+                    />
                   </td>
                 ))}
               </tr>
@@ -77,8 +89,8 @@ export function VaseTable({ readings, columns, onChange }: Props) {
                       className="input olymp-cell"
                       inputMode="decimal"
                       value={readings[i] ?? ""}
-                      aria-label={t("olymp.t22.cell", { n: i + 1, v: fmt(volumeOf(i + 1), 2) })}
-                      onChange={(event) => onChange(readings.map((value, k) => (k === i ? event.target.value : value)))}
+                      aria-label={t("olymp.t22.cell", { n: i + 1 })}
+                      onChange={(event) => onChange(volumes, readings.map((value, k) => (k === i ? event.target.value : value)))}
                     />
                   </td>
                 ))}
@@ -89,7 +101,7 @@ export function VaseTable({ readings, columns, onChange }: Props) {
       ))}
 
       <div className="olymp-actions">
-        <button type="button" className="btn" disabled={columns === 0} onClick={() => setChecked({ check: checkReadings(readings), table })}>
+        <button type="button" className="btn" disabled={columns === 0} onClick={() => setChecked({ check: checkReadings(readings.slice(0, columns), volumes.slice(0, columns), pours), table })}>
           {t("olymp.t22.check")}
         </button>
       </div>
@@ -103,12 +115,12 @@ export function VaseTable({ readings, columns, onChange }: Props) {
           ))}
           {check.problems.map((problem) => (
             <li key={problem.rule} className="bad">
-              {problemText(problem)}
+              <TexText text={problemText(problem)} />
             </li>
           ))}
           {check.warnings.map((warning, i) => (
             <li key={`warn-${i}`} className="warn">
-              {problemText(warning)}
+              <TexText text={problemText(warning)} />
             </li>
           ))}
           {check.ok ? <li className="ok done">{t("olymp.t22.tableGood")}</li> : null}

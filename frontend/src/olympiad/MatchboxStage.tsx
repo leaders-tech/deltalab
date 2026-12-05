@@ -1,6 +1,6 @@
 /*
 This file is the 3D window of the topic § 2.1: the buttons to choose the size to measure, the 3D table with the matchbox
-and the ruler (MatchboxScene.ts), the slider that moves the ruler across, and the two magnifiers: they are hidden, as in a
+and the ruler (MatchboxScene.ts), the slider that moves the ruler across, the full screen button (#49), and the two magnifiers: they are hidden, as in a
 real experiment, and offered only as a hint when the readings do not fit the box (#38).
 Edit this file when the controls around the 3D window change.
 Copy this file as a starting point for the 3D window of another olympiad topic.
@@ -9,6 +9,7 @@ Copy this file as a starting point for the 3D window of another olympiad topic.
 import { useEffect, useRef, useState } from "react";
 import { DIMENSIONS, EDGE_MARGIN, FACES, type Dimension } from "./matchbox";
 import { MatchboxScene, startPlace, type RulerPlace, type StageLayout } from "./MatchboxScene";
+import { FullscreenButton, useFullscreen } from "../shared/Fullscreen";
 import { TexText } from "../shared/Tex";
 import { t, type Key } from "../shared/i18n";
 
@@ -18,6 +19,8 @@ type Props = { loupeOffered?: boolean };
 
 export function MatchboxStage({ loupeOffered = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const fullscreen = useFullscreen(boxRef);
   const [scene, setScene] = useState<MatchboxScene | null>(null);
   const [failed, setFailed] = useState(false);
   const [dim, setDim] = useState<Dimension>("a");
@@ -56,7 +59,7 @@ export function MatchboxStage({ loupeOffered = false }: Props) {
   const zooms = layout?.zooms ?? null;
 
   return (
-    <div className="olymp-ruler">
+    <div className={fullscreen.on ? "olymp-ruler olymp-full" : "olymp-ruler"} ref={boxRef}>
       <div className="olymp-dims" role="group" aria-label={t("olymp.t21.dims")}>
         {DIMENSIONS.map((item) => (
           <button key={item} type="button" className="btn sm secondary" aria-pressed={item === dim} onClick={() => choose(item)}>
@@ -72,6 +75,7 @@ export function MatchboxStage({ loupeOffered = false }: Props) {
       <div className="olymp-stage">
         <canvas ref={canvasRef} tabIndex={0} role="img" aria-label={t("olymp.t21.view")} />
         {failed ? <p className="no3d">{t("lab.noWebgl")}</p> : null}
+        <FullscreenButton state={fullscreen} />
         {!failed && scene ? (
           <>
             <div className="stage-tools">

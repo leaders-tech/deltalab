@@ -25,6 +25,8 @@ test("landing page links to sign-up", async ({ page }) => {
 });
 
 test("student signs up, builds a pendulum, measures, and the project is saved", async ({ page }) => {
+  // The foreword, folding and the full screen add steps with animations: more time on a slow computer.
+  test.setTimeout(90_000);
   await signUp(page);
   await expect(page.getByText("Пока нет ни одного проекта")).toBeVisible();
 
@@ -32,6 +34,38 @@ test("student signs up, builds a pendulum, measures, and the project is saved", 
   await page.getByLabel("Название проекта").fill("Маятник e2e");
   await page.getByRole("button", { name: "Создать", exact: true }).click();
   await expect(page).toHaveURL(/\/projects\/\d+$/);
+
+  // A new project opens with the foreword, as the first sheet of a round (#48).
+  const foreword = page.getByRole("dialog", { name: "Математический маятник" });
+  await expect(foreword).toBeVisible({ timeout: 20_000 });
+  await expect(foreword.getByText(/Определите ускорение свободного падения/)).toBeVisible();
+  await expect(foreword.getByText("рулетка, цена деления 1 мм;")).toBeVisible();
+  await foreword.getByRole("button", { name: "Начать работу" }).click();
+  await expect(foreword).toHaveCount(0);
+  // The lab opens wide after it with a short animation.
+  await expect(page.locator(".lab-reveal")).toHaveCount(0);
+  // It opens again from the top bar and closes with Esc.
+  await page.getByRole("button", { name: "Задание" }).click();
+  await expect(foreword).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(foreword).toHaveCount(0);
+
+  // The equipment panel folds away and the 3D window takes its place, then it comes back.
+  const stage = page.locator(".stage3d");
+  const narrow = (await stage.boundingBox())!.width;
+  await page.getByRole("button", { name: "Свернуть «Оборудование»" }).click();
+  await expect(page.getByRole("button", { name: "Развернуть «Оборудование»" })).toBeVisible();
+  await expect.poll(async () => (await stage.boundingBox())!.width).toBeGreaterThan(narrow + 250);
+  await expect(page.getByRole("button", { name: "Поставить: Нить" })).not.toBeVisible();
+  await page.getByRole("button", { name: "Развернуть «Оборудование»" }).click();
+  await expect(page.getByRole("button", { name: "Поставить: Нить" })).toBeVisible();
+
+  // The 3D window with its panel opens on the whole screen.
+  await page.getByRole("button", { name: "На весь экран" }).click();
+  await expect(page.locator(".lab-grid.lab-full")).toBeVisible();
+  await expect(page.locator("html")).toHaveClass(/no-scroll/);
+  await page.getByRole("button", { name: "Выйти из полноэкранного режима" }).click();
+  await expect(page.locator(".lab-full")).toHaveCount(0);
 
   // The order matters: the string needs the clamp first.
   await page.getByRole("button", { name: "Поставить: Нить" }).click();
@@ -61,12 +95,20 @@ test("student signs up, builds a pendulum, measures, and the project is saved", 
   await expect(page.getByText(/Записано:/)).toBeVisible();
   await expect(page.getByRole("table").getByText("62,2")).toBeVisible();
 
+  // The journal folds up to its name and opens again.
+  await page.getByRole("button", { name: "Свернуть «Журнал измерений»" }).click();
+  await expect(page.getByRole("table").getByText("62,2")).not.toBeVisible();
+  await page.getByRole("button", { name: "Развернуть «Журнал измерений»" }).click();
+  await expect(page.getByRole("table").getByText("62,2")).toBeVisible();
+
   await page.getByRole("button", { name: "3. График" }).click();
   await expect(page.getByText(/хотя бы при 3 разных длинах/)).toBeVisible();
 
   await expect(page.getByText("Сохранено")).toBeVisible();
   await page.reload();
   await expect(page.getByRole("button", { name: "3. График" })).toHaveAttribute("aria-current", "step");
+  // The foreword was read: it does not open by itself again.
+  await expect(page.getByRole("dialog", { name: "Математический маятник" })).toHaveCount(0);
   await expect(page.getByRole("table").getByText("62,2")).toBeVisible();
 
   await page.getByRole("link", { name: "← Проекты" }).click();
@@ -102,6 +144,9 @@ test("student assembles the pendulum by dragging equipment in 3D", async ({ page
   await page.getByLabel("Название проекта").fill("Маятник мышью");
   await page.getByRole("button", { name: "Создать", exact: true }).click();
   await expect(page).toHaveURL(/\/projects\/\d+$/);
+  await page.getByRole("button", { name: "Начать работу" }).click();
+  // Drags start when the lab has stopped growing after the foreword.
+  await expect(page.locator(".lab-reveal")).toHaveCount(0);
   const canvas = page.locator(".stage3d canvas");
   // Only the dev server exposes the 3D positions that this test needs (the Docker e2e run uses a production build).
   test.skip(!(await canvas.evaluate((c) => "labDebug" in c)), "needs the dev server");

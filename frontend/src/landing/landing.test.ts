@@ -1,7 +1,8 @@
 /*
 This file checks landing page rules that came from reports: the logo words start together with the triangle,
 the accent button in the top bar has white text, the readout does not push the sliders, the cards have no gap under
-the title, and the ball on the stand is small.
+the title, the ball on the stand is small, and "Дальше — не только механика" shows electricity, thermodynamics and
+optics first and the springs last (#47).
 Edit this file when the logo animation or the top bar buttons change.
 Copy a test pattern here when another landing CSS rule must not break again.
 */
@@ -10,6 +11,9 @@ import { describe, expect, it } from "vitest";
 // "?raw" gives the file as text (a Vite feature).
 import css from "./landing.css?raw";
 import main from "./main.js?raw";
+import { NEXT_TOPICS, topicAt } from "./nextTopics";
+import html from "../../index.html?raw";
+import { t } from "../shared/i18n";
 
 function rule(selector: string): string {
   const start = css.indexOf(`${selector} {`);
@@ -52,5 +56,29 @@ describe("landing.css", () => {
   it("draws a smaller ball on the stand (report #33)", () => {
     expect(Number(/const BOB_R = ([\d.]+)/.exec(main)![1])).toBeLessThan(0.3);
     expect(main).toContain("new THREE.SphereGeometry(BOB_R");
+  });
+});
+
+describe("what comes next (#47)", () => {
+  it("shows electricity, thermodynamics and optics first and the springs last", () => {
+    expect(NEXT_TOPICS.map((topic) => topic.id)).toEqual(["circuit", "heat", "optics", "spring"]);
+    for (const topic of NEXT_TOPICS) {
+      for (const key of [topic.kind, topic.name, topic.text]) expect(t(key)).not.toBe(key);
+    }
+    expect(t(NEXT_TOPICS[2].name)).toBe("Линзы и лазер");
+  });
+
+  it("gives each experiment an equal part of the section", () => {
+    expect(topicAt(0)).toEqual({ index: 0, fraction: 0 });
+    expect(topicAt(0.3).index).toBe(1);
+    expect(topicAt(0.6).index).toBe(2);
+    expect(topicAt(0.8).index).toBe(3);
+    expect(topicAt(1).index).toBe(3);
+    expect(topicAt(-1).index).toBe(0);
+  });
+
+  it("starts the page with the first experiment and a dot for each", () => {
+    expect(html).toContain('<span class="new" id="mechKind">Скоро · Электричество</span>');
+    expect(html.match(/<div class="dots" aria-hidden="true">(.*?)<\/div>/)![1].match(/<i/g)).toHaveLength(NEXT_TOPICS.length);
   });
 });
