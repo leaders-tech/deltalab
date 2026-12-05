@@ -24,8 +24,8 @@ describe("landing.css", () => {
     expect(delay(rule(".hero-logo .dl-w"))).toBe(delay(rule(".hero-logo .dl-bottom")));
   });
 
-  it("keeps white text on the accent button in the top bar (report #13)", () => {
-    expect(rule(".nav .pill")).toContain("color: #fff");
+  it("keeps the accent foreground on the button in the top bar (report #13)", () => {
+    expect(rule(".nav .pill")).toContain("color: var(--accent-ink);");
   });
 
   it("gives each readout value a box of fixed width, so a changing time does not move the sliders (report #30)", () => {
