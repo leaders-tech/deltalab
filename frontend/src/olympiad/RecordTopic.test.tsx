@@ -1,5 +1,5 @@
 /*
-This file tests the topic § 2.3 page block: the rules and the examples, the exercise with the numbers of the calculator,
+This file tests the topic § 2.3 page block: the rules and the examples, the exercise with the numbers of the slip,
 checking a record (every right part is named, every mistake has its message), moving between the exercises, keeping the
 work in this browser, reading broken saved work and clearing it.
 Edit this file when RecordTopic.tsx or recordCheck.ts change.
@@ -41,7 +41,7 @@ describe("RecordTopic", () => {
     expect(screen.getByText(/§ 2\.3\./)).toBeInTheDocument();
   });
 
-  it("shows the numbers of the calculator and the first exercise", () => {
+  it("shows the numbers of the slip and the first exercise, and the calculator window says so without WebGL", () => {
     const { container } = render(<RecordTopic />);
     expect(screen.getByText(/WebGL/)).toBeInTheDocument();
     expect(screen.getByText("Задача 1 из 6")).toBeInTheDocument();

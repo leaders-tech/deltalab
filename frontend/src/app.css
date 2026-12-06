@@ -2737,6 +2737,26 @@ table.data.olymp-data {
   font-size: 14px;
   color: var(--deep);
 }
+/* On a touch screen the buttons under the picture lean and turn the thing in the hand (src/olympiad/VaseStage.tsx, CalculatorStage.tsx). */
+.olymp-stage .olymp-touch {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 3;
+  display: none;
+  gap: 6px;
+}
+@media (pointer: coarse) {
+  .olymp-stage .olymp-touch {
+    display: flex;
+  }
+}
+.olymp-touch .btn {
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: none;
+  user-select: none;
+}
 .olymp-table-title {
   font-size: 15px;
   font-weight: 600;

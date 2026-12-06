@@ -1,7 +1,8 @@
 /*
 This file is the physical truth of the olympiad topic § 2.2: a glass vase of a curved shape, a jug, a measuring
-cylinder the student fills from the jug and pours into the vase by tilting them with the arrow keys (portions of about
-40 ml, as even as the student makes them), and a school ruler standing on the table next to the vase. The water level comes from the inner shape of the
+cylinder the student fills from the jug and pours into the vase (portions of about 40 ml, as even as the student makes
+them), and a school ruler standing on the table next to the vase. How the water runs (tilting, streams, spilling) is
+the job of the engine in lab3d/; this file keeps the shape of the vase and the readings. The water level comes from the inner shape of the
 vase (the volume below a level is the sum of thin discs πr²·dy). The page never shows the volumes or the levels: the
 student reads them on the scale of the cylinder and on the ruler. No random noise is added.
 Edit this file when the shape of the vase or the equipment changes; update vase.test.ts too.
@@ -16,19 +17,6 @@ export const MAX_PORTIONS = 20;
 export const CYLINDER_SCALE_ML = 50;
 export const CYLINDER_DIVISION = 1;
 export const CYLINDER_MAX_ML = 64;
-/**
-How a vessel in the hand is tilted (the arrow keys, #56): the tilt is a number from 0 (upright) to 1 (as far as it
-turns). The arrow keys turn it by TILT_SPEED per second, with Shift by TILT_SPEED_FINE, and it stays where it was left.
-*/
-export const TILT_SPEED = 0.6;
-export const TILT_SPEED_FINE = 0.15;
-/** The jug starts to pour when its spout is over the opening of the cylinder; the more it is tilted, the stronger the stream. */
-export const JUG_POUR_FROM = 0.66;
-export const JUG_RATE_MAX = 14;
-/** The cylinder pours into the vase at full tilt, ml/s; the less water is left in it, the further it must be turned. */
-export const CYLINDER_RATE_MAX = 30;
-/** The vase is not filled closer than this to the rim, ml: the student stops pouring before it overflows. */
-export const VASE_SPARE_ML = 30;
 /** Glass bottom thickness and wall thickness, mm. */
 export const BOTTOM = 10;
 export const WALL = 3;
@@ -137,44 +125,6 @@ export function levelAboveTable(portions: number): number {
 
 export function trueReading(portions: number): number {
   return readingAt(portions * PORTION_ML);
-}
-
-/** Water in the cylinder after the jug ran at `rate` ml/s for `seconds`: never more than the cylinder holds. */
-export function fillCylinder(ml: number, rate: number, seconds: number): number {
-  return Math.min(CYLINDER_MAX_ML, Math.max(0, ml + rate * Math.max(seconds, 0)));
-}
-
-/** The tilt after `seconds` of holding an arrow key: `direction` is +1 (more), -1 (less) or 0; `fine` is Shift. */
-export function tiltStep(tilt: number, direction: number, seconds: number, fine: boolean): number {
-  const speed = fine ? TILT_SPEED_FINE : TILT_SPEED;
-  return Math.min(1, Math.max(0, tilt + Math.sign(direction) * speed * Math.max(seconds, 0)));
-}
-
-/** How fast water runs from the tilted jug, ml/s: nothing until the spout is over the cylinder, drops, then a stream. */
-export function jugRate(tilt: number): number {
-  if (tilt <= JUG_POUR_FROM) return 0;
-  const s = Math.min(1, (tilt - JUG_POUR_FROM) / (1 - JUG_POUR_FROM));
-  return JUG_RATE_MAX * s * s;
-}
-
-/** The tilt from which the cylinder with `ml` of water in it starts to pour. */
-export function cylinderPourFrom(ml: number): number {
-  return 0.45 + 0.4 * (1 - Math.min(Math.max(ml, 0), CYLINDER_MAX_ML) / CYLINDER_MAX_ML);
-}
-
-/** How fast water runs out of the tilted cylinder, ml/s. Fully tilted, it runs dry. */
-export function cylinderRate(tilt: number, ml: number): number {
-  if (ml <= 0) return 0;
-  const from = cylinderPourFrom(ml);
-  if (tilt <= from) return 0;
-  return CYLINDER_RATE_MAX * Math.min(1, (tilt - from) / (1 - from)) ** 1.5;
-}
-
-/** The water in the vase and in the cylinder after the cylinder at `tilt` poured for `seconds`; the vase never overflows. */
-export function pourCylinder(vaseMl: number, cylinderMl: number, tilt: number, seconds: number): { vase: number; cylinder: number } {
-  const room = Math.max(0, capacityMl() - VASE_SPARE_ML - vaseMl);
-  const moved = Math.min(cylinderMl, room, cylinderRate(tilt, cylinderMl) * Math.max(seconds, 0));
-  return { vase: vaseMl + moved, cylinder: cylinderMl - moved };
 }
 
 /** Outer radius of the glass (mm) at the height y above the table. */

@@ -19,14 +19,18 @@
   `TablesTopic.tsx` for its block, register the block in `TOPIC_PAGES` of `OlympiadTopicPage.tsx`, texts in all three
   locales. Equipment models follow the physics-first rule: the page never prints the true values. Equipment is 3D
   (three.js, like the lab): `MatchboxScene.ts` is the example of a 3D table with optional magnifiers; its dev server exposes
-  `canvas.olympDebug` for the Playwright drag test. `VaseScene.ts` (§ 2.2) is the example of glass and water: the vase
-  shape and the water level come from `vase.ts`, the jug and the cylinder pour by poses (`JUG_POSE`, `CYLINDER_POSE`,
-  tested in `VaseScene.test.ts`), the dev server exposes `canvas.vaseDebug` (volume, cylinder, level, settled). The student
-  holds a vessel (`VaseStage.tsx`: arrow keys tilt, Shift is slow, Esc puts it back, keys 1 and 2 take the jug and the
-  cylinder); the flow depends on the tilt (`jugRate`, `cylinderRate`, `pourCylinder` in `vase.ts`). A graph on
+  `canvas.olympDebug` for the Playwright drag test. `lab3d/` is the engine of the 3D lab tables: `LabBody.ts` (a body with mass, footprint, hull, lift; held by the
+  point under the mouse, `grab`/`stepHeld`/`release`, leans with the arrow keys, turns with Q and E, `separate`/`shove`
+  keep bodies apart), `fluid.ts` (water: `Basin` volume under a tilted plane, `lowestLip`, `spill`, `fall`), `Vessel.ts`
+  (a body with water, pours over the lowest lip, refills a jug), `Bench.ts` (renderer, pointer, keys, streams, puddles,
+  `onCalm`); a new scene extends `Bench`. `VaseScene.ts` (§ 2.2) is the example of glass and water, `CalculatorScene.ts`
+  (§ 2.3) of pressable parts (`userData.press` on a mesh + `body.press(id, down)`; the logic is in `calc.ts`). Dev
+  servers expose `canvas.vaseDebug` / `canvas.calcDebug` for the Playwright tests (screen points, body states, display).
+  Tests: `lab3d/*.test.ts` (pure math and bodies), `VaseScene.test.ts` (sizes), the page tests replace the scene with a
+  stand-in (`vi.mock`). `VaseStage.tsx` is the window around the scene. A graph on
   millimetre paper with a line drawn by hand: `GraphPaper.tsx` + `graphCheck.ts`. § 2.3 (`RecordTopic.tsx`) is the example
   of an answer form with exact rules: `recordCheck.ts` holds the exercises and the checks (no randomness, so the tests
-  check every answer), `CalculatorScene.ts` is the 3D calculator with a canvas-texture display.
+  check every answer), `CalculatorScene.ts` is the 3D calculator, the slip and the pencil.
 - The pendulum lab lives in `src/lab/`. Keep the layers apart: `physics.ts` knows nothing about the screen,
   `engine.ts` runs time and the stopwatch, `scene.ts` only draws, `ui/*` are React panels.
 - Stage 1 is assembled by dragging equipment in 3D: `equipment.ts` builds the parts and says where they lie and mount,

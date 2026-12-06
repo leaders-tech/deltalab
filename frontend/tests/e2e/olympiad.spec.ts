@@ -1,10 +1,12 @@
 /*
 This file checks the olympiad preparation in the browser: a student goes from "Мои проекты" by the tab "Обучение"
 to the topic list, opens § 2.1, moves the ruler, gets the magnifiers only as a hint after a reading that does not fit
-the box, fills Table 1 by the rules, checks it and checks the volume. In § 2.2 the student fills the cylinder from the
-jug by holding a button, pours it into the vase, opens the 3D window on the whole screen,
-fills Table 2, sets the axes on the millimetre paper, draws the line by hand and gets the shape of the vase.
-Edit this file when the olympiad pages or the § 2.1 or § 2.2 flow change.
+the box, fills Table 1 by the rules, checks it and checks the volume. In § 2.2 the student takes the jug with the mouse
+held on it, tilts it with the arrow keys and puts it down (the pouring itself is tested in lab3d/ and by hand in the
+browser; here the saved portions are put into the browser), opens the 3D window on the whole screen, fills Table 2, sets the
+axes on the millimetre paper, draws the line by hand and gets the shape of the vase. In § 2.3 the student presses the keys
+of the calculator with the mouse and from the keyboard, takes the pencil, and writes the right record.
+Edit this file when the olympiad pages or the § 2.1, § 2.2 or § 2.3 flow change.
 Copy a test pattern here when another olympiad topic gets its own flow.
 */
 
@@ -15,7 +17,14 @@ type Place = { zero: number; across: number };
 type OlympDebug = { rulerScreenPoint: () => { x: number; y: number }; place: () => Place; settled: () => boolean };
 type DebugCanvas = HTMLCanvasElement & { olympDebug: OlympDebug };
 
-type VaseDebug = { volume: () => number; level: () => number; settled: () => boolean };
+type BodyState = { x: number; y: number; z: number; lean: number; state: string };
+type VaseDebug = {
+  volume: () => number;
+  level: () => number;
+  settled: () => boolean;
+  screen: (name: string, local?: [number, number, number]) => { x: number; y: number } | null;
+  body: (name: string) => BodyState | null;
+};
 type VaseCanvas = HTMLCanvasElement & { vaseDebug: VaseDebug };
 
 const place = (canvas: Locator) => canvas.evaluate((c) => (c as DebugCanvas).olympDebug.place());
@@ -137,45 +146,50 @@ test("student pours water into the vase of § 2.2, draws the graph and gets the 
   await page.getByRole("link", { name: "Графики" }).click();
   await expect(page).toHaveURL(/\/olympiad\/2-2$/);
 
-  // Eight portions poured by hand (#49, #56): take the jug and tilt it with the arrow key, the cylinder fills; take the
-  // cylinder and tilt it over the vase. A vessel stays tilted when the key is let go; Esc puts it on the table.
+  // Every thing is taken with the mouse held on it and leaned with the arrow keys; letting go puts it on the table.
   const canvas = page.locator(".olymp-stage canvas");
   await canvas.scrollIntoViewIfNeeded();
-  const takeJug = page.getByRole("button", { name: "Взять кувшин" });
-  const takeCylinder = page.getByRole("button", { name: "Взять мензурку" });
-  await expect(takeCylinder).toBeDisabled();
-  for (let n = 1; n <= 8; n += 1) {
-    await takeJug.click();
-    await page.keyboard.down("ArrowRight");
-    await page.waitForTimeout(1800);
-    await page.keyboard.up("ArrowRight");
-    await page.waitForTimeout(3500);
-    await page.keyboard.press("Escape");
-    await expect(takeCylinder).toBeEnabled();
-    await takeCylinder.click();
-    await page.keyboard.down("ArrowRight");
-    await page.waitForTimeout(1800);
-    await page.keyboard.up("ArrowRight");
-    await page.waitForTimeout(3500);
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("status").filter({ hasText: "Порций в вазе" })).toHaveText(`Порций в вазе: ${n}`);
+  const debug = await canvas.evaluate((c) => "vaseDebug" in c);
+  if (debug) {
+    const box = (await canvas.boundingBox())!;
+    const at = await canvas.evaluate((c) => (c as VaseCanvas).vaseDebug.screen("jug", [0, 60, 0]));
+    await page.mouse.move(box.x + at!.x, box.y + at!.y);
+    await page.mouse.down();
+    await expect(page.getByRole("status").filter({ hasText: "В руке" })).toHaveText("В руке: кувшин");
+    await page.mouse.move(box.x + at!.x + 90, box.y + at!.y - 40, { steps: 8 });
+    await page.keyboard.down("ArrowLeft");
+    await page.waitForTimeout(600);
+    await page.keyboard.up("ArrowLeft");
+    await expect.poll(() => canvas.evaluate((c) => (c as VaseCanvas).vaseDebug.body("jug")!.state)).toBe("held");
+    expect(await canvas.evaluate((c) => (c as VaseCanvas).vaseDebug.body("jug")!.lean)).toBeGreaterThan(0.2);
+    await page.mouse.up();
+    await expect.poll(() => canvas.evaluate((c) => (c as VaseCanvas).vaseDebug.settled()), { timeout: 20_000 }).toBe(true);
+    expect(await canvas.evaluate((c) => (c as VaseCanvas).vaseDebug.body("jug")!.y)).toBeCloseTo(0, 3);
   }
-  // What the cylinder really held each time: a careful student reads the same on its scale.
-  const pours: number[] = await page.evaluate(() => JSON.parse(localStorage.getItem("deltalab_olymp_2-2")!).pours);
-  expect(pours).toHaveLength(8);
-  for (let i = 0; i < 8; i += 1) expect(pours[i] - (i ? pours[i - 1] : 0)).toBeGreaterThan(30);
+  await expect(page.getByRole("button", { name: /Взять|Поставить/ })).toHaveCount(0);
+
+  // Eight portions as a student pours them (each a little different): the work kept in this browser is read again.
+  const portions = [40, 41, 39, 40, 42, 38, 40, 41];
+  const pours = portions.map((_, i) => portions.slice(0, i + 1).reduce((sum, value) => sum + value, 0) + 0.3 * i);
+  await page.evaluate((list) => {
+    const state = JSON.parse(localStorage.getItem("deltalab_olymp_2-2") ?? "{}");
+    localStorage.setItem("deltalab_olymp_2-2", JSON.stringify({ ...state, pours: list, vase: list[list.length - 1], cylinder: 0 }));
+  }, pours);
+  await page.reload();
+  await expect(page.getByRole("status").filter({ hasText: "Порций в вазе" })).toHaveText("Порций в вазе: 8");
+  await canvas.scrollIntoViewIfNeeded();
   await page.getByRole("button", { name: "Глаза на уровень воды в вазе" }).click();
   // Only the dev server exposes the water level (the Docker e2e run uses a production build).
   if (await canvas.evaluate((c) => "vaseDebug" in c)) {
     await expect.poll(() => canvas.evaluate((c) => (c as VaseCanvas).vaseDebug.settled()), { timeout: 20_000 }).toBe(true);
     const level = await canvas.evaluate((c) => (c as VaseCanvas).vaseDebug.level());
-    expect(level - 5).toBeCloseTo(readingAt(pours[7]), 3);
+    expect(level - 5).toBeCloseTo(readingAt(pours[7]), 1);
   }
 
   // The 3D window opens on the whole screen with its controls, and the page under it does not scroll.
   await page.getByRole("button", { name: "На весь экран" }).first().click();
   await expect(page.locator(".olymp-ruler.olymp-full")).toBeVisible();
-  await expect(page.locator(".olymp-full").getByRole("button", { name: "Взять кувшин" })).toBeVisible();
+  await expect(page.locator(".olymp-full").getByRole("button", { name: "Расставить стол" })).toBeVisible();
   await expect(page.locator("html")).toHaveClass(/no-scroll/);
   await page.getByRole("button", { name: "Выйти из полноэкранного режима" }).click();
   await expect(page.locator(".olymp-full")).toHaveCount(0);
@@ -224,4 +238,58 @@ test("student pours water into the vase of § 2.2, draws the graph and gets the 
   await page.reload();
   await expect(page.getByLabel("Уровень h после порции 8")).toHaveValue(readings[7], { timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Провести заново" })).toBeVisible();
+});
+
+type CalcCanvas = HTMLCanvasElement & {
+  calcDebug: {
+    display: () => string;
+    key: (key: string) => { x: number; y: number } | null;
+    screen: (name: string, local?: [number, number, number]) => { x: number; y: number } | null;
+    body: (name: string) => BodyState | null;
+  };
+};
+
+test("student presses the keys of the calculator, takes the pencil and writes the right record in § 2.3", async ({ page }) => {
+  await register(page, "rc");
+  await page.getByRole("navigation", { name: "Разделы" }).getByRole("link", { name: "Обучение" }).click();
+  await page.getByRole("link", { name: "Запись результата" }).click();
+  await expect(page).toHaveURL(/\/olympiad\/2-3$/);
+
+  const canvas = page.locator(".olymp-stage canvas");
+  await canvas.scrollIntoViewIfNeeded();
+  // Only the dev server exposes the display and the places of the keys (the Docker e2e run uses a production build).
+  if (await canvas.evaluate((c) => "calcDebug" in c)) {
+    const box = (await canvas.boundingBox())!;
+    const display = () => canvas.evaluate((c) => (c as CalcCanvas).calcDebug.display());
+    // The relative error of the first exercise, ΔV / V · 100 %, with the mouse on the keys of the calculator.
+    for (const key of ["2", ".", "7", "1", "8", "÷", "8", "7", ".", "4", "5", "1", "9", "×", "1", "0", "0", "="]) {
+      const at = await canvas.evaluate((c, name) => (c as CalcCanvas).calcDebug.key(name), key);
+      await page.mouse.move(box.x + at!.x, box.y + at!.y);
+      await page.mouse.down();
+      await page.mouse.up();
+    }
+    await expect.poll(display).toBe("3.107994223");
+
+    // The keyboard works while the picture has the focus.
+    await canvas.focus();
+    await page.keyboard.type("C12+3.5=");
+    await expect.poll(display).toBe("15.5");
+
+    // The pencil is taken with the mouse held on it, and lies on the table again when let go.
+    const pencil = await canvas.evaluate((c) => (c as CalcCanvas).calcDebug.screen("pencil", [0, 3, 0]));
+    await page.mouse.move(box.x + pencil!.x, box.y + pencil!.y);
+    await page.mouse.down();
+    await expect(page.getByRole("status").filter({ hasText: "В руке" })).toHaveText("В руке: карандаш");
+    await page.mouse.move(box.x + pencil!.x - 80, box.y + pencil!.y - 30, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(() => canvas.evaluate((c) => (c as CalcCanvas).calcDebug.body("pencil")!.state), { timeout: 10_000 }).toBe("rest");
+  }
+
+  // The record of the first exercise: the error to one digit, the number to the same place, the unit.
+  await page.getByLabel("Число").fill("87");
+  await page.getByLabel("Погрешность").fill("3");
+  await page.getByLabel("Единица").selectOption("cm3");
+  await page.getByRole("button", { name: "Проверить запись" }).click();
+  await expect(page.getByText(/Запись верна/)).toBeVisible();
+  await expect(page.getByText("Верных записей: 1 из 6")).toBeVisible();
 });

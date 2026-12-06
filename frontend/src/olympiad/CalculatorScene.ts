@@ -1,41 +1,246 @@
 /*
-This file draws the equipment of the topic § 2.3 in 3D with three.js: a pocket calculator on a lab table. Its display
-shows the number and the error of a result with all their digits (show), the student writes them down rounded. The
-display is a canvas texture; the keys are only there to make the calculator a calculator. The view can be turned.
-Edit this file when the calculator, the table, the light or the camera change.
-Copy this file as a starting point when another olympiad topic needs a small 3D table.
+This file is the lab table of the topic § 2.3 in 3D: a pocket calculator with real keys, a slip of paper with the numbers of
+the exercise and a pencil, on a bench (lab3d/Bench.ts). Everything can be taken with the mouse held on it, carried, leaned,
+turned and put down. The keys go down under the finger as long as the mouse button is held and the calculator counts
+(calc.ts): press them with the mouse, or type the digits and the signs on the keyboard while the picture has the focus.
+The display shows the typed number and the operation that waits for the second one.
+Edit this file when the calculator, the slip, the pencil, the light or the camera change.
+Copy this file as a starting point when another olympiad topic needs a small 3D table with pressable parts.
 */
 
 import * as THREE from "three";
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { fitView } from "../lab/scene";
+import { type CalcKey, type CalcState, displayText, KEY_ROWS, keyFor, pendingText, press, START } from "./calc";
+import { Bench } from "./lab3d/Bench";
+import { boxHull, LabBody, MM } from "./lab3d/LabBody";
+import { DECIMAL, t } from "../shared/i18n";
 
-/** One line of the display: the symbol of the quantity and its number with all the digits. */
+/** One line of the slip: the symbol of the quantity and its number with all the digits. */
 export type DisplayLine = { symbol: string; text: string };
 
-/** The calculator: width, thickness and length, metres. It lies on the table, the display is near its far end. */
-const BODY = { width: 0.08, height: 0.014, length: 0.15 };
+/** The calculator: width, thickness and length, metres. The display is near the far end. */
+const BODY = { width: 0.08, height: 0.014, length: 0.14 };
+const KEY = { width: 0.0152, height: 0.005, depth: 0.0106, pitchX: 0.0188, pitchZ: 0.0152, firstZ: -0.0185, travel: 0.0021 };
+const SLIP = { width: 0.148, depth: 0.105, thickness: 0.0006 };
+const PENCIL = { length: 0.15, radius: 0.0035 };
 
-function displayTexture(lines: DisplayLine[]): THREE.CanvasTexture {
+/** Where the things stand when the table is set, metres: [x, z] and the turn about the vertical axis. */
+const PLACES = {
+  calculator: { x: -0.09, z: 0.005, yaw: 0 },
+  slip: { x: 0.085, z: -0.03, yaw: 0.05 },
+  pencil: { x: 0.08, z: 0.065, yaw: -0.12 },
+};
+
+type KeyKind = "function" | "edit" | "digit" | "operation";
+const KIND: Partial<Record<CalcKey, KeyKind>> = {
+  "√": "function",
+  "x²": "function",
+  "1/x": "function",
+  π: "function",
+  C: "edit",
+  "⌫": "edit",
+  "%": "edit",
+  "÷": "operation",
+  "×": "operation",
+  "−": "operation",
+  "+": "operation",
+  "=": "operation",
+};
+const KEY_COLOR: Record<KeyKind, [number, string]> = {
+  function: [0x2c353b, "#f3f6f8"],
+  edit: [0x56616a, "#f3f6f8"],
+  digit: [0xe8ecef, "#1d2a33"],
+  operation: [0xb85a0e, "#ffffff"],
+};
+
+function labelTexture(label: string, color: string): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
-  canvas.width = 640;
-  canvas.height = 300;
+  canvas.width = 128;
+  canvas.height = 96;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("2D canvas is not available");
-  ctx.fillStyle = "#cbd6bd";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = "#1f261b";
+  ctx.fillStyle = color;
+  ctx.font = `700 ${label.length > 2 ? 40 : 54}px Inter, system-ui, sans-serif`;
+  ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  lines.slice(0, 2).forEach((line, i) => {
-    const y = 85 + i * 135;
-    ctx.textAlign = "left";
-    ctx.font = "600 46px Inter, system-ui, sans-serif";
-    ctx.fillText(line.symbol, 24, y);
+  ctx.fillText(label, 64, 50);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+/** The display: a canvas drawn again when the calculator changes. */
+class Display {
+  readonly canvas = document.createElement("canvas");
+  readonly texture: THREE.CanvasTexture;
+
+  constructor() {
+    this.canvas.width = 640;
+    this.canvas.height = 300;
+    this.texture = new THREE.CanvasTexture(this.canvas);
+    this.texture.colorSpace = THREE.SRGBColorSpace;
+    this.texture.anisotropy = 8;
+    this.draw("", "0");
+  }
+
+  draw(small: string, main: string): void {
+    const ctx = this.canvas.getContext("2d");
+    if (!ctx) throw new Error("2D canvas is not available");
+    const { width, height } = this.canvas;
+    ctx.fillStyle = "#cbd6bd";
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = "#1f261b";
+    ctx.textBaseline = "middle";
     ctx.textAlign = "right";
-    ctx.font = "700 74px ui-monospace, Menlo, Consolas, monospace";
-    ctx.fillText(line.text, canvas.width - 24, y);
+    ctx.font = "600 46px ui-monospace, Menlo, Consolas, monospace";
+    ctx.globalAlpha = 0.7;
+    ctx.fillText(small, width - 24, 62);
+    ctx.globalAlpha = 1;
+    let size = 112;
+    do {
+      ctx.font = `700 ${size}px ui-monospace, Menlo, Consolas, monospace`;
+      size -= 6;
+    } while (ctx.measureText(main).width > width - 48 && size > 40);
+    ctx.fillText(main, width - 24, 182);
+    this.texture.needsUpdate = true;
+  }
+}
+
+type KeyPart = { mesh: THREE.Mesh; base: number; depth: number; down: boolean; tap: number };
+
+/** The calculator: a body with keys that go down when pressed. */
+class Calculator extends LabBody {
+  readonly parts = new Map<CalcKey, KeyPart>();
+
+  constructor(
+    onKey: (key: CalcKey) => void,
+    readonly display: Display,
+    track: (...items: { dispose: () => void }[]) => void,
+  ) {
+    super({
+      name: "calculator",
+      mass: 0.1,
+      footprint: [
+        [0, -45, 40],
+        [0, 0, 40],
+        [0, 45, 40],
+      ],
+      height: BODY.height / MM,
+      lift: 18,
+      hull: boxHull(BODY.width / MM, BODY.height / MM, BODY.length / MM),
+    });
+    const body = new THREE.Mesh(new RoundedBoxGeometry(BODY.width, BODY.height, BODY.length, 4, 0.006), new THREE.MeshStandardMaterial({ color: 0x2d3338, roughness: 0.45 }));
+    body.position.y = BODY.height / 2;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    this.group.add(body);
+    track(body.geometry, body.material as THREE.Material);
+
+    const top = BODY.height + 0.0003;
+    const solar = new THREE.Mesh(new THREE.PlaneGeometry(0.036, 0.007), new THREE.MeshStandardMaterial({ color: 0x3b2b24, roughness: 0.3 }));
+    solar.rotation.x = -Math.PI / 2;
+    solar.position.set(0, top, -0.0615);
+    this.group.add(solar);
+    track(solar.geometry, solar.material as THREE.Material);
+
+    const screenMaterial = new THREE.MeshBasicMaterial({ map: display.texture, toneMapped: false });
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.066, 0.0285), screenMaterial);
+    screen.rotation.x = -Math.PI / 2;
+    screen.position.set(0, top + 0.0002, -0.0425);
+    this.group.add(screen);
+    track(screen.geometry, screenMaterial, display.texture);
+
+    const geometry = new RoundedBoxGeometry(KEY.width, KEY.height, KEY.depth, 2, 0.0018);
+    const labelGeometry = new THREE.PlaneGeometry(KEY.width * 0.9, KEY.depth * 0.9);
+    track(geometry, labelGeometry);
+    const materials = new Map<KeyKind, THREE.MeshStandardMaterial>();
+    for (const [kind, [color]] of Object.entries(KEY_COLOR) as [KeyKind, [number, string]][]) {
+      const material = new THREE.MeshStandardMaterial({ color, roughness: 0.5 });
+      materials.set(kind, material);
+      track(material);
+    }
+    KEY_ROWS.forEach((row, r) => {
+      row.forEach((id, c) => {
+        const kind = KIND[id] ?? "digit";
+        const mesh = new THREE.Mesh(geometry, materials.get(kind)!);
+        const base = BODY.height + 0.0013;
+        mesh.position.set((c - 1.5) * KEY.pitchX, base, KEY.firstZ + r * KEY.pitchZ);
+        mesh.castShadow = true;
+        mesh.userData.press = id;
+        const labelMaterial = new THREE.MeshBasicMaterial({ map: labelTexture(id, KEY_COLOR[kind][1]), transparent: true, depthWrite: false, toneMapped: false });
+        const label = new THREE.Mesh(labelGeometry, labelMaterial);
+        label.rotation.x = -Math.PI / 2;
+        label.position.y = KEY.height / 2 + 0.00015;
+        mesh.add(label);
+        track(labelMaterial, labelMaterial.map!);
+        this.group.add(mesh);
+        this.parts.set(id, { mesh, base, depth: 0, down: false, tap: 0 });
+      });
+    });
+
+    this.press = (id, down) => {
+      const part = this.parts.get(id as CalcKey);
+      if (!part) return;
+      part.down = down;
+      if (down) onKey(id as CalcKey);
+    };
+  }
+
+  /** A key tapped from the keyboard: it goes down for a moment. */
+  tap(key: CalcKey): void {
+    const part = this.parts.get(key);
+    if (part) part.tap = 0.13;
+  }
+
+  /** Moves the keys toward where they should be; true while something moves. */
+  animate(seconds: number): boolean {
+    let moving = false;
+    const k = 1 - Math.exp(-seconds * 45);
+    for (const part of this.parts.values()) {
+      part.tap = Math.max(0, part.tap - seconds);
+      const goal = part.down || part.tap > 0 ? 1 : 0;
+      const next = part.depth + (goal - part.depth) * k;
+      part.depth = Math.abs(goal - next) < 0.002 ? goal : next;
+      const y = part.base - KEY.travel * part.depth;
+      if (Math.abs(part.mesh.position.y - y) > 1e-7) {
+        part.mesh.position.y = y;
+        moving = true;
+      }
+    }
+    return moving;
+  }
+}
+
+function slipTexture(lines: DisplayLine[]): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1184;
+  canvas.height = 840;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("2D canvas is not available");
+  ctx.fillStyle = "#f4f1e6";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = "#cfe0ee";
+  ctx.lineWidth = 2;
+  for (let y = 120; y < canvas.height; y += 56) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(canvas.width, y);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = "#e8a9a9";
+  ctx.beginPath();
+  ctx.moveTo(120, 0);
+  ctx.lineTo(120, canvas.height);
+  ctx.stroke();
+  ctx.fillStyle = "#2b3a67";
+  ctx.textBaseline = "alphabetic";
+  ctx.font = "italic 600 54px Georgia, 'Times New Roman', serif";
+  ctx.fillText(t("olymp.t23.slipTitle"), 150, 100);
+  ctx.font = "italic 500 92px Georgia, 'Times New Roman', serif";
+  lines.slice(0, 3).forEach((line, i) => {
+    ctx.fillText(`${line.symbol} = ${line.text}`, 150, 290 + i * 168);
   });
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -43,161 +248,175 @@ function displayTexture(lines: DisplayLine[]): THREE.CanvasTexture {
   return texture;
 }
 
-export class CalculatorScene {
-  private renderer: THREE.WebGLRenderer;
-  private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(30, 1, 0.01, 5);
-  private controls: OrbitControls;
-  private resizeObserver: ResizeObserver;
-  private display: THREE.Mesh;
-  private displayMaterial: THREE.MeshBasicMaterial;
-  private disposables: { dispose: () => void }[] = [];
-  private frame = 0;
-  private dirty = true;
-
-  constructor(private canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
-
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    pmrem.dispose();
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x8a949c, 0.9));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.5);
-    sun.position.set(-0.3, 1, 0.6);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(sun.shadow.camera, { left: -0.2, right: 0.2, top: 0.2, bottom: -0.2, near: 0.2, far: 2 });
-    sun.shadow.bias = -0.0002;
-    this.scene.add(sun);
-
-    const table = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.03, 0.4), new THREE.MeshStandardMaterial({ color: 0xc8d0d6, roughness: 0.6 }));
-    table.position.y = -0.015;
-    table.receiveShadow = true;
-    this.scene.add(table);
-    this.track(table.geometry, table.material as THREE.Material);
-
-    // The calculator: a body, a solar strip, the display, and a grid of keys.
-    const body = new THREE.Mesh(
-      new RoundedBoxGeometry(BODY.width, BODY.height, BODY.length, 4, 0.006),
-      new THREE.MeshStandardMaterial({ color: 0x2d3338, roughness: 0.45 }),
-    );
-    body.position.y = BODY.height / 2;
-    body.castShadow = true;
-    body.receiveShadow = true;
-    this.scene.add(body);
-    this.track(body.geometry, body.material as THREE.Material);
-
-    const top = BODY.height + 0.0003;
-    const solar = new THREE.Mesh(new THREE.PlaneGeometry(0.04, 0.008), new THREE.MeshStandardMaterial({ color: 0x3b2b24, roughness: 0.3 }));
-    solar.rotation.x = -Math.PI / 2;
-    solar.position.set(0, top, -0.066);
-    this.scene.add(solar);
-    this.track(solar.geometry, solar.material as THREE.Material);
-
-    this.displayMaterial = new THREE.MeshBasicMaterial({ map: displayTexture([]) });
-    this.display = new THREE.Mesh(new THREE.PlaneGeometry(0.066, 0.031), this.displayMaterial);
-    this.display.rotation.x = -Math.PI / 2;
-    this.display.position.set(0, top + 0.0002, -0.04);
-    this.scene.add(this.display);
-    this.track(this.display.geometry, this.displayMaterial);
-
-    const keyGeometry = new RoundedBoxGeometry(0.014, 0.005, 0.0105, 2, 0.0018);
-    const darkKey = new THREE.MeshStandardMaterial({ color: 0x59636b, roughness: 0.5 });
-    const lightKey = new THREE.MeshStandardMaterial({ color: 0xe8ecef, roughness: 0.5 });
-    const orangeKey = new THREE.MeshStandardMaterial({ color: 0xe2873a, roughness: 0.5 });
-    this.track(keyGeometry, darkKey, lightKey, orangeKey);
-    for (let row = 0; row < 5; row += 1) {
-      for (let column = 0; column < 4; column += 1) {
-        const key = new THREE.Mesh(keyGeometry, column === 3 ? orangeKey : row === 0 ? darkKey : lightKey);
-        key.position.set(-0.0285 + column * 0.019, BODY.height + 0.0014, -0.005 + row * 0.0145);
-        key.castShadow = true;
-        this.scene.add(key);
-      }
-    }
-
-    // A pencil beside the calculator, for the record on paper.
-    const pencil = new THREE.Group();
-    const wood = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.15, 6), new THREE.MeshStandardMaterial({ color: 0xe0b341, roughness: 0.6 }));
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.0035, 0.012, 6), new THREE.MeshStandardMaterial({ color: 0xd9b88f, roughness: 0.7 }));
-    tip.position.y = -0.081;
-    tip.rotation.x = Math.PI;
-    pencil.add(wood, tip);
-    pencil.rotation.set(Math.PI / 2, 0, 0.12);
-    pencil.position.set(0.075, 0.0035, 0.01);
-    pencil.traverse((item) => (item.castShadow = true));
-    this.scene.add(pencil);
-    this.track(wood.geometry, wood.material as THREE.Material, tip.geometry, tip.material as THREE.Material);
-
-    this.controls = new OrbitControls(this.camera, canvas);
-    this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.12;
-    this.controls.zoomToCursor = true;
-    this.controls.minDistance = 0.08;
-    this.controls.maxDistance = 0.8;
-    this.controls.maxPolarAngle = Math.PI / 2 - 0.05;
-    this.controls.addEventListener("change", () => (this.dirty = true));
-
-    this.resizeObserver = new ResizeObserver(() => this.resize());
-    this.resizeObserver.observe(canvas);
-    this.resize();
-    this.resetView();
-    this.frame = requestAnimationFrame(this.loop);
-  }
-
-  private track(...items: { dispose: () => void }[]): void {
-    this.disposables.push(...items);
-  }
-
-  /** Writes the lines on the display. */
-  show(lines: DisplayLine[]): void {
-    this.displayMaterial.map?.dispose();
-    this.displayMaterial.map = displayTexture(lines);
-    this.displayMaterial.needsUpdate = true;
-    this.dirty = true;
-  }
-
-  /** The camera above the calculator, a little from the front, so that the display is read easily. */
-  resetView(): void {
-    const half = BODY.width / 2 + 0.09;
-    const points = [-half, half].flatMap((x) => [0, BODY.height].flatMap((y) => [-BODY.length / 2, BODY.length / 2].map((z) => new THREE.Vector3(x, y, z))));
-    const direction = new THREE.Vector3(0, Math.sin(1.0), Math.cos(1.0));
-    const { target, distance } = fitView(points, direction, this.camera.fov, Math.max(0.5, this.camera.aspect));
-    this.camera.position.copy(target.clone().add(direction.multiplyScalar(distance * 1.05)));
-    this.controls.target.copy(target);
-    this.controls.update();
-    this.dirty = true;
-  }
-
-  private resize(): void {
-    const width = this.canvas.clientWidth;
-    const height = this.canvas.clientHeight;
-    if (!width || !height) return;
-    this.renderer.setSize(width, height, false);
-    this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
-    this.dirty = true;
-  }
-
-  private loop = (): void => {
-    this.frame = requestAnimationFrame(this.loop);
-    if (this.controls.update()) this.dirty = true;
-    if (this.dirty && this.canvas.clientWidth > 0) {
-      this.renderer.render(this.scene, this.camera);
-      this.dirty = false;
-    }
+export class CalculatorScene extends Bench {
+  private calculator: Calculator;
+  private slip: LabBody;
+  private pencil: LabBody;
+  private display = new Display();
+  private slipMaterial: THREE.MeshBasicMaterial;
+  private state: CalcState = START;
+  private onKeyboard = (event: KeyboardEvent): void => {
+    if (event.ctrlKey || event.metaKey || event.altKey || this.held) return;
+    const key = keyFor(event);
+    if (!key) return;
+    event.preventDefault();
+    this.calculator.tap(key);
+    this.pressKey(key);
   };
+  private onFocusClick = (): void => this.canvas.focus({ preventScroll: true });
+
+  constructor(canvas: HTMLCanvasElement, events: { onHold?: (name: string | null) => void } = {}) {
+    super(canvas, { table: { width: 0.6, depth: 0.4, color: 0x46515b }, calm: 0.3 }, events);
+    this.calculator = this.addBody(new Calculator((key) => this.pressKey(key), this.display, (...items) => this.track(...items)));
+
+    // The slip: a sheet of paper with the numbers of the exercise.
+    const paper = new THREE.MeshStandardMaterial({ color: 0xfbf9f1, roughness: 0.9 });
+    this.slipMaterial = new THREE.MeshBasicMaterial({ map: slipTexture([]), toneMapped: false });
+    this.slip = new LabBody({ name: "slip", mass: 0.005, footprint: [], height: SLIP.thickness / MM, lift: 8, hull: boxHull(SLIP.width / MM, SLIP.thickness / MM, SLIP.depth / MM) });
+    const sheet = new THREE.Mesh(new THREE.BoxGeometry(SLIP.width, SLIP.thickness, SLIP.depth), [paper, paper, this.slipMaterial, paper, paper, paper]);
+    sheet.position.y = SLIP.thickness / 2;
+    sheet.receiveShadow = true;
+    sheet.castShadow = true;
+    this.slip.group.add(sheet);
+    this.track(sheet.geometry, paper, this.slipMaterial);
+    this.addBody(this.slip);
+
+    // The pencil: it lies along x on the table.
+    this.pencil = new LabBody({
+      name: "pencil",
+      mass: 0.006,
+      footprint: [
+        [-55, 0, 5],
+        [0, 0, 5],
+        [55, 0, 5],
+      ],
+      height: (2 * PENCIL.radius) / MM,
+      lift: 10,
+      hull: boxHull(PENCIL.length / MM, (2 * PENCIL.radius) / MM, (2 * PENCIL.radius) / MM),
+    });
+    const woodBody = new THREE.Mesh(new THREE.CylinderGeometry(PENCIL.radius, PENCIL.radius, PENCIL.length - 0.012, 6), new THREE.MeshStandardMaterial({ color: 0xe0b341, roughness: 0.55 }));
+    woodBody.rotation.z = Math.PI / 2;
+    woodBody.position.set(0.004, PENCIL.radius, 0);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(PENCIL.radius, 0.014, 6), new THREE.MeshStandardMaterial({ color: 0xd9b88f, roughness: 0.7 }));
+    cone.rotation.z = Math.PI / 2;
+    cone.position.set(-PENCIL.length / 2 + 0.007, PENCIL.radius, 0);
+    const lead = new THREE.Mesh(new THREE.ConeGeometry(0.0009, 0.003, 6), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.5 }));
+    lead.rotation.z = Math.PI / 2;
+    lead.position.set(-PENCIL.length / 2 - 0.0005, PENCIL.radius, 0);
+    const eraser = new THREE.Mesh(new THREE.CylinderGeometry(PENCIL.radius * 0.95, PENCIL.radius * 0.95, 0.008, 12), new THREE.MeshStandardMaterial({ color: 0xe58a97, roughness: 0.8 }));
+    eraser.rotation.z = Math.PI / 2;
+    eraser.position.set(PENCIL.length / 2 - 0.004, PENCIL.radius, 0);
+    this.pencil.group.add(woodBody, cone, lead, eraser);
+    this.pencil.group.traverse((item) => {
+      item.castShadow = true;
+    });
+    for (const mesh of [woodBody, cone, lead, eraser]) this.track(mesh.geometry, mesh.material as THREE.Material);
+    this.addBody(this.pencil);
+
+    this.setTable();
+    this.drawDisplay();
+    canvas.addEventListener("keydown", this.onKeyboard);
+    canvas.addEventListener("pointerdown", this.onFocusClick);
+
+    // Playwright presses the keys with the mouse and reads the display; only the dev server exposes this.
+    if (import.meta.env.DEV) {
+      (canvas as HTMLCanvasElement & { calcDebug?: unknown }).calcDebug = {
+        display: () => displayText(this.state, "."),
+        pending: () => pendingText(this.state, "."),
+        screen: (name: string, local?: [number, number, number]) => this.screenOf(name, local),
+        key: (key: CalcKey) => {
+          const part = this.calculator.parts.get(key);
+          if (!part) return null;
+          const at = this.calculator.toWorld(part.mesh.position.clone().setY(BODY.height + KEY.height / 2)).project(this.camera);
+          const rect = this.canvas.getBoundingClientRect();
+          return { x: ((at.x + 1) / 2) * rect.width, y: ((1 - at.y) / 2) * rect.height };
+        },
+        depth: (key: CalcKey) => this.calculator.parts.get(key)?.depth ?? 0,
+        body: (name: string) => this.bodyState(name),
+        hand: (name: string, x: number, y: number, z: number, lean: number) => {
+          const body = this.bodies.find((item) => item.spec.name === name);
+          if (!body) return;
+          if (body.state !== "held") body.grab(body.position.clone().add(new THREE.Vector3(0, 0.01, 0)));
+          body.handGoal.set(x * MM, y * MM, z * MM);
+          body.lean.set(lean, 0);
+        },
+        drop: (name: string) => this.bodies.find((item) => item.spec.name === name)?.release(),
+      };
+    }
+    this.start();
+  }
+
+  /** Puts the things where they stand when the table is set. */
+  private setTable(): void {
+    const items: [LabBody, { x: number; z: number; yaw: number }][] = [
+      [this.calculator, PLACES.calculator],
+      [this.slip, PLACES.slip],
+      [this.pencil, PLACES.pencil],
+    ];
+    for (const [body, place] of items) {
+      body.position.set(place.x, 0, place.z);
+      body.yaw = place.yaw;
+      body.lean.set(0, 0);
+      body.state = "rest";
+      body.orient();
+      body.apply();
+    }
+    this.dirty = true;
+  }
+
+  /** Brings the things back to their places (not the number on the display). */
+  resetTable(): void {
+    if (this.held) this.letGo();
+    this.setTable();
+  }
+
+  private pressKey(key: CalcKey): void {
+    this.state = press(this.state, key);
+    this.drawDisplay();
+  }
+
+  private drawDisplay(): void {
+    this.display.draw(pendingText(this.state, DECIMAL), displayText(this.state, DECIMAL));
+    this.dirty = true;
+  }
+
+  /** Clears the calculator (the C key does the same). */
+  clear(): void {
+    this.state = START;
+    this.drawDisplay();
+  }
+
+  /** Writes the numbers of the exercise on the slip. */
+  setSlip(lines: DisplayLine[]): void {
+    this.slipMaterial.map?.dispose();
+    this.slipMaterial.map = slipTexture(lines);
+    this.slipMaterial.needsUpdate = true;
+    this.dirty = true;
+  }
+
+  protected frameHook(seconds: number): void {
+    if (this.calculator.animate(seconds)) this.dirty = true;
+  }
+
+  protected framing(): { position: THREE.Vector3; target: THREE.Vector3 } {
+    const points: THREE.Vector3[] = [];
+    for (const x of [-0.14, 0.16]) for (const y of [0, 0.06]) for (const z of [-0.07, 0.09]) points.push(new THREE.Vector3(x, y, z));
+    const direction = new THREE.Vector3(0, Math.sin(0.95), Math.cos(0.95));
+    const { target, distance } = fitView(points, direction, this.camera.fov, Math.max(0.5, this.camera.aspect));
+    return { position: target.clone().add(direction.multiplyScalar(distance * 1.04)), target };
+  }
+
+  /** The eye close above the keys and the display of the calculator. */
+  closeUp(): void {
+    const target = this.calculator.position.clone().add(new THREE.Vector3(0, BODY.height, -0.01));
+    const direction = new THREE.Vector3(0, Math.sin(1.1), Math.cos(1.1));
+    this.flyTo({ position: target.clone().add(direction.multiplyScalar(0.2)), target }, false);
+  }
 
   dispose(): void {
-    cancelAnimationFrame(this.frame);
-    this.resizeObserver.disconnect();
-    this.controls.dispose();
-    this.displayMaterial.map?.dispose();
-    for (const item of this.disposables) item.dispose();
-    this.scene.environment?.dispose();
-    this.renderer.dispose();
+    this.canvas.removeEventListener("keydown", this.onKeyboard);
+    this.canvas.removeEventListener("pointerdown", this.onFocusClick);
+    this.slipMaterial.map?.dispose();
+    super.dispose();
   }
 }

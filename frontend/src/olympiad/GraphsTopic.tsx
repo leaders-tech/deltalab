@@ -1,7 +1,7 @@
 /*
 This file is the olympiad topic § 2.2 "Графики": the task, the rules of a good graph, the experiment with the vase
-(take the jug and tilt it with the arrow keys to measure about 40 ml in the cylinder, then take the cylinder and tilt it
-over the vase, read the level on the ruler; the site keeps the water really poured after each portion to check the table), Table 2, the graph on millimetre paper with a line drawn by hand,
+(carry the jug with the mouse and lean it with the arrow keys to measure about 40 ml in the cylinder, then carry the cylinder
+over the vase and pour, read the level on the ruler; the site keeps the water really poured after each portion to check the table), Table 2, the graph on millimetre paper with a line drawn by hand,
 and what the graph tells: the shape of the vase. The student's work is kept only in this browser (localStorage).
 Edit this file when the texts or the order of the blocks of this topic change.
 Copy this file as a starting point for the page of the next olympiad topic.
@@ -23,14 +23,15 @@ const MAX_LINE = 2000;
 
 /**
 `pours`: the water in the vase after each portion poured into it, ml (the site knows it, the page never shows it);
-`cylinder`: the water in the measuring cylinder, ml; `volumes` and `readings`: the rows V and h written by the student.
+`vase`: the water in the vase now, ml (it is not a portion when water is poured out again); `cylinder`: the water in the
+measuring cylinder, ml; `volumes` and `readings`: the rows V and h written by the student.
 */
-type Saved = { pours: number[]; cylinder: number; volumes: string[]; readings: string[]; x: Axis; y: Axis; line: LinePoint[] };
+type Saved = { pours: number[]; vase: number; cylinder: number; volumes: string[]; readings: string[]; x: Axis; y: Axis; line: LinePoint[] };
 
 const emptyRow = () => Array.from({ length: MAX_PORTIONS }, () => "");
 
 function freshState(): Saved {
-  return { pours: [], cylinder: 0, volumes: emptyRow(), readings: emptyRow(), x: emptyAxis(), y: emptyAxis(), line: [] };
+  return { pours: [], vase: 0, cylinder: 0, volumes: emptyRow(), readings: emptyRow(), x: emptyAxis(), y: emptyAxis(), line: [] };
 }
 
 const lastFilled = (row: string[]) => row.reduce((found, value, i) => (value.trim() ? i + 1 : found), 0);
@@ -78,7 +79,9 @@ export function loadSaved(raw: string | null): Saved {
               Array.isArray(point) && point.length === 2 && point.every((value) => typeof value === "number" && Number.isFinite(value)),
           )
       : [];
-    return { pours, cylinder, volumes, readings, x: readAxis(data.x), y: readAxis(data.y), line };
+    const lastPour = pours.length ? pours[pours.length - 1] : 0;
+    const vase = typeof data.vase === "number" && Number.isFinite(data.vase) ? Math.min(Math.max(data.vase, 0), capacityMl()) : lastPour;
+    return { pours, vase, cylinder, volumes, readings, x: readAxis(data.x), y: readAxis(data.y), line };
   } catch {
     return empty;
   }
@@ -90,6 +93,23 @@ function readStorage(): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+Everything on the table stands still: this much water is in the vase and in the cylinder. Water that came into the vase
+is one portion (the site writes down how much water the vase holds then); water poured out of the vase starts the table
+again from what is left.
+*/
+export function settle(state: Saved, water: { vase: number; cylinder: number }): Saved {
+  let pours = state.pours;
+  if (water.vase > state.vase + 0.05) {
+    if (pours.length < MAX_PORTIONS) pours = [...pours, water.vase];
+  } else if (water.vase < state.vase - 0.05) {
+    pours = [];
+  }
+  const cylinder = Math.min(Math.max(water.cylinder, 0), CYLINDER_MAX_ML);
+  if (pours === state.pours && water.vase === state.vase && cylinder === state.cylinder) return state;
+  return { ...state, pours, vase: water.vase, cylinder };
 }
 
 export function GraphsTopic() {
@@ -137,17 +157,12 @@ export function GraphsTopic() {
         </p>
         <div className="olymp-lab">
           <VaseStage
-            pours={saved.pours}
+            vase={saved.vase}
             cylinder={saved.cylinder}
-            onCylinder={(ml) => setSaved((state) => ({ ...state, cylinder: Math.min(Math.max(ml, 0), CYLINDER_MAX_ML) }))}
-            onPour={(poured, left) =>
-              setSaved((state) => {
-                const vase = state.pours.length ? state.pours[state.pours.length - 1] : 0;
-                if (state.pours.length >= MAX_PORTIONS) return state;
-                return { ...state, pours: [...state.pours, vase + poured], cylinder: Math.min(Math.max(left, 0), CYLINDER_MAX_ML) };
-              })
-            }
-            onEmptyVase={() => setSaved((state) => ({ ...state, pours: [] }))}
+            portions={saved.pours.length}
+            onSettle={(water) => setSaved((state) => settle(state, water))}
+            onEmptyVase={() => setSaved((state) => ({ ...state, pours: [], vase: 0 }))}
+            onEmptyCylinder={() => setSaved((state) => ({ ...state, cylinder: 0 }))}
           />
           <div>
             <VaseTable
