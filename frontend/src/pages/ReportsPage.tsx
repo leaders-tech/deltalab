@@ -1,7 +1,7 @@
 /*
 This file shows the admin-only report log: problems that logged-in users sent with the "Сообщить о проблеме" button,
-with their attached files (pictures are shown as previews). Admins mark reports as fixed and copy the shown ones
-for Claude: Markdown with the fixing instructions (reportPrompt.ts) goes to the clipboard, and a zip with the same
+with their attached files (pictures are shown as previews). Admins mark reports as fixed or "later" and copy the shown ones
+for Claude (reports marked "later" are never copied): Markdown with the fixing instructions (reportPrompt.ts) goes to the clipboard, and a zip with the same
 text as reports.md plus all attached files is downloaded.
 Only the main admin sees the delete button.
 Edit this file when the report log page or the copied text format changes.
@@ -21,6 +21,7 @@ type Filter = ReportStatus | "all";
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "new", label: t("reports.new") },
+  { id: "later", label: t("reports.later") },
   { id: "done", label: t("reports.done") },
   { id: "all", label: t("reports.all") },
 ];
@@ -55,6 +56,11 @@ export function zipNames(names: string[]): string[] {
   });
 }
 
+/** Reports marked "later" are a private to-do list: they are never copied for Claude. */
+export function forClaude(reports: Report[]): Report[] {
+  return reports.filter((report) => report.status !== "later");
+}
+
 /** Quote the user's message as Markdown, line by line, so it cannot break the layout around it. */
 function quote(text: string): string {
   return text
@@ -76,7 +82,7 @@ export function reportsToMarkdown(reports: Report[]): string {
       "",
       `- Когда: ${formatDate(report.created_at)}`,
       `- Пользователь: ${report.username ?? "удалённый пользователь"}`,
-      `- Статус: ${report.status === "done" ? "исправлено" : "новый"}`,
+      `- Статус: ${report.status === "done" ? "исправлено" : report.status === "later" ? "позже" : "новый"}`,
       `- Страница: ${report.page || "—"}`,
     ];
     if (report.contact) {
@@ -182,7 +188,11 @@ export function ReportsPage() {
   };
 
   const copyAll = async () => {
-    const text = reportsToMarkdown(reports);
+    const toCopy = forClaude(reports);
+    if (toCopy.length === 0) {
+      return;
+    }
+    const text = reportsToMarkdown(toCopy);
     setNotice("");
     setCopyText("");
     setError("");
@@ -197,13 +207,13 @@ export function ReportsPage() {
     }
     setZipping(true);
     try {
-      const zip = await postForFile("/admin/reports/archive", { ids: reports.map((report) => report.id), text });
+      const zip = await postForFile("/admin/reports/archive", { ids: toCopy.map((report) => report.id), text });
       saveFile(zip.blob, zip.filename);
-      setNotice(`${copied ? t("reports.copied", { n: reports.length }) : ""}${t("reports.zipDone", { file: zip.filename })}`);
+      setNotice(`${copied ? t("reports.copied", { n: toCopy.length }) : ""}${t("reports.zipDone", { file: zip.filename })}`);
     } catch (zipError) {
       setError(errorText(zipError, t("reports.zipFailed")));
       if (copied) {
-        setNotice(t("reports.copiedNoZip", { n: reports.length }));
+        setNotice(t("reports.copiedNoZip", { n: toCopy.length }));
       }
     } finally {
       setZipping(false);
@@ -218,7 +228,7 @@ export function ReportsPage() {
           <h1>{t("common.reports")}</h1>
           <p>{t("reports.lead", { n: reports.length })}</p>
         </div>
-        <button className="btn" type="button" onClick={() => void copyAll()} disabled={reports.length === 0 || zipping}>
+        <button className="btn" type="button" onClick={() => void copyAll()} disabled={forClaude(reports).length === 0 || zipping}>
           {zipping ? t("reports.zipping") : t("reports.copy")}
         </button>
       </div>
@@ -237,6 +247,8 @@ export function ReportsPage() {
         ))}
       </div>
 
+      {filter === "later" ? <p className="report-later-note">{t("reports.laterNote")}</p> : null}
+
       {error ? (
         <p role="alert" className="alert">
           {error}
@@ -254,7 +266,7 @@ export function ReportsPage() {
 
       <ul className="report-list">
         {reports.map((report) => (
-          <li key={report.id} className={report.status === "done" ? "report-item done" : "report-item"}>
+          <li key={report.id} className={report.status === "new" ? "report-item" : `report-item ${report.status}`}>
             <div className="report-meta">
               <strong>#{report.id}</strong>
               <span>{formatDate(report.created_at)}</span>
@@ -311,9 +323,14 @@ export function ReportsPage() {
               </ul>
             ) : null}
             <div className="report-actions">
-              {report.status === "new" ? (
+              {report.status !== "done" ? (
                 <button className="btn sm" type="button" onClick={() => void setStatus(report, "done")}>
                   {t("reports.markDone")}
+                </button>
+              ) : null}
+              {report.status === "new" ? (
+                <button className="btn secondary sm" type="button" onClick={() => void setStatus(report, "later")}>
+                  {t("reports.markLater")}
                 </button>
               ) : (
                 <button className="btn secondary sm" type="button" onClick={() => void setStatus(report, "new")}>

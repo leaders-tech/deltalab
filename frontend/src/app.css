@@ -1949,6 +1949,13 @@ dl.kv dd {
 .report-item.done {
   opacity: 0.6;
 }
+.report-item.later {
+  border-style: dashed;
+}
+.report-later-note {
+  margin: 0 0 16px;
+  color: var(--gray);
+}
 .report-meta {
   display: flex;
   flex-wrap: wrap;

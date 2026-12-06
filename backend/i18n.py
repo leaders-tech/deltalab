@@ -224,6 +224,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "The reports text is required.",
         "kk": "Хабарламалар мәтіні керек.",
     },
+    "Репорты со статусом «позже» не отправляются Claude.": {
+        "en": "Reports marked “later” are not sent to Claude.",
+        "kk": "«Кейінге» деп белгіленген хабарламалар Claude-қа жіберілмейді.",
+    },
     "Репорты не найдены.": {
         "en": "Reports not found.",
         "kk": "Хабарламалар табылмады.",

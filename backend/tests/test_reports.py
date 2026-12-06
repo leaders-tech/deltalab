@@ -1,5 +1,5 @@
 """Test problem reports: only logged-in users send them (with optional files); admins read, open files, download them
-as a zip, and mark them; only the main admin deletes them.
+as a zip, and mark them as new, later or fixed; only the main admin deletes them.
 
 Edit this file when report endpoints, attachment rules, or report limits change.
 Copy a test pattern here when you add another endpoint where users write and the admin reads, or another file upload.
@@ -212,6 +212,32 @@ async def test_only_admin_reads_reports(client, create_user, auth_headers) -> No
     for path in ["list", "status", "update", "delete"]:
         response = await client.post(f"/api/admin/reports/{path}", json={}, headers=auth_headers)
         assert response.status == 403, path
+
+
+@pytest.mark.asyncio
+async def test_later_reports_are_listed_apart_and_never_archived(owner, auth_headers) -> None:
+    _, first = await send(owner, auth_headers, message="Сделать сейчас")
+    _, second = await send(owner, auth_headers, message="Сделать позже", files=[("a.png", PNG)])
+    first_id, second_id = first["data"]["id"], second["data"]["id"]
+
+    marked = await owner.post("/api/admin/reports/status", json={"id": second_id, "status": "later"}, headers=auth_headers)
+    assert marked.status == 200
+    assert [r["id"] for r in await list_all(owner, auth_headers, status="new")] == [first_id]
+    later = await list_all(owner, auth_headers, status="later")
+    assert [r["id"] for r in later] == [second_id]
+    assert len(later[0]["files"]) == 1
+    assert [r["id"] for r in await list_all(owner, auth_headers)] == [second_id, first_id]
+
+    refused = await owner.post("/api/admin/reports/archive", json={"ids": [first_id, second_id], "text": "x"}, headers=auth_headers)
+    assert refused.status == 400
+    allowed = await owner.post("/api/admin/reports/archive", json={"ids": [first_id], "text": "x"}, headers=auth_headers)
+    assert allowed.status == 200
+
+    back = await owner.post("/api/admin/reports/status", json={"id": second_id, "status": "new"}, headers=auth_headers)
+    assert back.status == 200
+    assert [r["id"] for r in await list_all(owner, auth_headers, status="new")] == [second_id, first_id]
+    bad = await owner.post("/api/admin/reports/status", json={"id": first_id, "status": "someday"}, headers=auth_headers)
+    assert bad.status == 400
 
 
 @pytest.mark.asyncio

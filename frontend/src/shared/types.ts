@@ -49,7 +49,8 @@ export type ApiFail = {
 
 export type ApiResponse<T> = ApiOk<T> | ApiFail;
 
-export type ReportStatus = "new" | "done";
+/** "later" is a report to do later: it is not copied for Claude. */
+export type ReportStatus = "new" | "later" | "done";
 
 /** A file attached to a problem report. The bytes are loaded from /api/admin/reports/files/<id>. */
 export type ReportFile = {

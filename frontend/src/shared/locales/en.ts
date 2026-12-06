@@ -187,6 +187,9 @@ export const en: Messages = {
 
   "reports.new": "New",
   "reports.done": "Fixed",
+  "reports.later": "Later",
+  "reports.laterNote": "Reports marked “Later” are not copied for Claude: this is a list of things to do later.",
+  "reports.markLater": "Later",
   "reports.all": "All",
   "reports.lead": "Problem reports from users. Shown: {n}.",
   "reports.copy": "Copy for Claude",

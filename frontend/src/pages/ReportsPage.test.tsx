@@ -1,5 +1,5 @@
 /*
-This file tests the admin report log: loading, filters, attached files, marking as fixed, deleting, and the text and zip
+This file tests the admin report log: loading, filters, attached files, marking as fixed or "later", deleting, and the text and zip
 archive (Markdown with the fixing instructions) copied for Claude.
 Edit this file when the report log page changes.
 Copy a test pattern here when you add another admin page with a list and actions.
@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { AuthContext } from "../app/auth";
 import type { Report, User } from "../shared/types";
-import { ReportsPage, reportsToMarkdown, sizeText, zipNames } from "./ReportsPage";
+import { ReportsPage, forClaude, reportsToMarkdown, sizeText, zipNames } from "./ReportsPage";
 import { FIX_PROMPT } from "./reportPrompt";
 
 const postJson = vi.fn();
@@ -88,6 +88,55 @@ describe("ReportsPage", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Исправлено" }));
     expect(postJson).toHaveBeenCalledWith("/admin/reports/status", { id: 7, status: "done" });
     expect(await screen.findByText("Здесь пусто.")).toBeInTheDocument();
+  });
+
+  it("has a Later filter and marks a new report as later", async () => {
+    postJson.mockResolvedValueOnce({ reports: [report()] });
+    postJson.mockResolvedValueOnce({ id: 7, status: "later" });
+    postJson.mockResolvedValueOnce({ reports: [] });
+    renderPage();
+    // "Позже" is also the filter tab, so the button is looked up inside the report itself.
+    const item = (await screen.findByText(/Шар не тянется/)).closest("li") as HTMLElement;
+    await userEvent.click(within(item).getByRole("button", { name: "Позже" }));
+    expect(postJson).toHaveBeenCalledWith("/admin/reports/status", { id: 7, status: "later" });
+    expect(await screen.findByText("Здесь пусто.")).toBeInTheDocument();
+  });
+
+  it("shows later reports under their own filter and lets them go back to new or to fixed", async () => {
+    postJson.mockResolvedValueOnce({ reports: [] });
+    postJson.mockResolvedValueOnce({ reports: [report({ status: "later" })] });
+    renderPage();
+    await screen.findByText("Здесь пусто.");
+    await userEvent.click(screen.getByRole("button", { name: "Позже" }));
+    await waitFor(() => expect(postJson).toHaveBeenLastCalledWith("/admin/reports/list", { status: "later" }));
+    expect(await screen.findByText(/Шар не тянется/)).toBeInTheDocument();
+    expect(screen.getByText(/не копируются для Claude/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Вернуть в новые" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Исправлено" })).toBeInTheDocument();
+    // Only later reports are shown, so there is nothing to copy for Claude.
+    expect(screen.getByRole("button", { name: "Скопировать для Claude" })).toBeDisabled();
+  });
+
+  it("never copies later reports for Claude, even under the All filter", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    postJson.mockResolvedValueOnce({ reports: [] });
+    postJson.mockResolvedValueOnce({
+      reports: [report({ id: 7, message: "Сделать сейчас" }), report({ id: 8, status: "later", message: "Сделать потом" })],
+    });
+    postForFile.mockResolvedValueOnce({ blob: new Blob(["zip"]), filename: "deltalab-reports-2026-12-06.zip" });
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn(() => "blob:x"), revokeObjectURL: vi.fn() }));
+    renderPage();
+    await screen.findByText("Здесь пусто.");
+    await userEvent.click(screen.getByRole("button", { name: "Все" }));
+    await screen.findByText(/Сделать потом/);
+    await userEvent.click(screen.getByRole("button", { name: "Скопировать для Claude" }));
+    await waitFor(() => expect(postForFile).toHaveBeenCalled());
+    const copied = writeText.mock.calls[0][0] as string;
+    expect(copied).toContain("## Репорт #7");
+    expect(copied).not.toContain("## Репорт #8");
+    expect(copied).not.toContain("Сделать потом");
+    expect(postForFile).toHaveBeenCalledWith("/admin/reports/archive", { ids: [7], text: copied });
   });
 
   it("edits the text and contact of a report, or cancels the edit (report #25)", async () => {
@@ -183,6 +232,12 @@ describe("ReportsPage", () => {
     expect(text).toContain("- Статус: исправлено");
     expect(text.split("\n---\n")).toHaveLength(3);
     expect(text).not.toContain("- Файлы");
+  });
+
+  it("leaves later reports out of what is copied for Claude", () => {
+    const later = report({ id: 9, status: "later" });
+    expect(forClaude([report(), later, report({ id: 8, status: "done" })]).map((item) => item.id)).toEqual([7, 8]);
+    expect(reportsToMarkdown([later])).toContain("- Статус: позже");
   });
 
   it("links attached files to their folder in the zip", () => {

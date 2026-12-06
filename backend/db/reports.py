@@ -57,7 +57,7 @@ async def create_report(
 
 
 async def list_reports(db: aiosqlite.Connection, status: str | None = None) -> list[dict[str, Any]]:
-    """Newest reports first, each with a `files` list (no bytes). Pass status='new' or 'done' to see only one kind."""
+    """Newest reports first, each with a `files` list (no bytes). Pass status='new', 'later' or 'done' to see only one kind."""
     if status is None:
         cursor = await db.execute(f"SELECT {COLUMNS} FROM reports ORDER BY id DESC")
     else:

@@ -1,5 +1,5 @@
 """Handle problem reports: a logged-in user sends one (with optional files) from the site,
-admins read the log, open the files, download the shown reports as a zip, mark reports as fixed, and edit a report's
+admins read the log, open the files, download the shown reports as a zip, mark reports as fixed or "later", and edit a report's
 text and contact (for example to make it clearer before copying it for Claude); only the main admin deletes reports.
 
 Edit this file when report fields, limits, or the admin report actions change.
@@ -46,7 +46,7 @@ MAX_CONTACT_LENGTH = 120
 MAX_PAGE_LENGTH = 500
 MAX_USER_AGENT_LENGTH = 300
 MAX_TEXT_FIELD_BYTES = 16 * 1024
-STATUSES = {"new", "done"}
+STATUSES = {"new", "later", "done"}
 MAX_ARCHIVE_REPORTS = 200
 MAX_ARCHIVE_TEXT_LENGTH = 500_000
 # The zip is built in memory, so it has a ceiling. 10 reports with the most files each still fit.
@@ -190,6 +190,9 @@ async def admin_reports_archive(request: web.Request) -> web.Response:
     reports = await get_reports_with_file_data(request.app[DB], sorted(set(ids)))
     if not reports:
         raise AppError(404, "not_found", "Репорты не найдены.")
+    # Reports marked "later" are only a to-do list for the owner: they are never handed to Claude.
+    if any(report["status"] == "later" for report in reports):
+        raise AppError(400, "bad_request", "Репорты со статусом «позже» не отправляются Claude.")
     if sum(file["size"] for report in reports for file in report["files"]) > MAX_ARCHIVE_BYTES:
         raise AppError(400, "too_large", "Файлов слишком много для одного архива. Отметьте часть репортов исправленными.")
     filename = f"deltalab-reports-{datetime.now(UTC):%Y-%m-%d}.zip"

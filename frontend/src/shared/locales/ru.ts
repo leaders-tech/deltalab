@@ -202,6 +202,9 @@ export const ru = {
   // ---------- report log (admin) ----------
   "reports.new": "Новые",
   "reports.done": "Исправленные",
+  "reports.later": "Позже",
+  "reports.laterNote": "Репорты «Позже» не копируются для Claude: это список того, что нужно сделать потом.",
+  "reports.markLater": "Позже",
   "reports.all": "Все",
   "reports.lead": "Сообщения о проблемах от пользователей. Показано: {n}.",
   "reports.copy": "Скопировать для Claude",

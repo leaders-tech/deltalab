@@ -188,6 +188,9 @@ export const kk: Messages = {
 
   "reports.new": "Жаңалары",
   "reports.done": "Түзетілгендері",
+  "reports.later": "Кейін",
+  "reports.laterNote": "«Кейін» деп белгіленген хабарламалар Claude үшін көшірілмейді: бұл кейін жасалатын істер тізімі.",
+  "reports.markLater": "Кейінге қалдыру",
   "reports.all": "Барлығы",
   "reports.lead": "Пайдаланушылардың ақаулар туралы хабарламалары. Көрсетілгені: {n}.",
   "reports.copy": "Claude үшін көшіру",
