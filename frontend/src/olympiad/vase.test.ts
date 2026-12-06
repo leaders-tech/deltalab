@@ -13,20 +13,26 @@ import {
   depthOf,
   INNER_HEIGHT,
   innerRadius,
-  canTransfer,
   CYLINDER_MAX_ML,
   CYLINDER_SCALE_ML,
+  cylinderPourFrom,
+  cylinderRate,
   fillCylinder,
-  JUG_RATE,
+  JUG_POUR_FROM,
+  JUG_RATE_MAX,
+  jugRate,
   levelAboveTable,
   levelAt,
   MAX_PORTIONS,
   OUTER_MAX,
   PORTION_ML,
   PROFILE,
+  pourCylinder,
   readingAt,
   RULER_ZERO,
+  tiltStep,
   trueReading,
+  VASE_SPARE_ML,
   volumeBelow,
   WALL,
 } from "./vase";
@@ -87,19 +93,56 @@ describe("vase", () => {
     expect(readingAt(0)).toBeCloseTo(BOTTOM - RULER_ZERO, 9);
   });
 
-  it("fills the cylinder from the jug while the button is held, never over its brim", () => {
-    expect(fillCylinder(0, JUG_RATE.stream, 3)).toBeCloseTo(36, 9);
-    expect(fillCylinder(36, JUG_RATE.drops, 4)).toBeCloseTo(40, 9);
-    expect(fillCylinder(60, JUG_RATE.stream, 10)).toBe(CYLINDER_MAX_ML);
-    expect(fillCylinder(10, JUG_RATE.stream, -1)).toBe(10);
+  it("fills the cylinder from the jug, never over its brim", () => {
+    expect(fillCylinder(0, 12, 3)).toBeCloseTo(36, 9);
+    expect(fillCylinder(36, 1, 4)).toBeCloseTo(40, 9);
+    expect(fillCylinder(60, 12, 10)).toBe(CYLINDER_MAX_ML);
+    expect(fillCylinder(10, 12, -1)).toBe(10);
     // Above the scale there is a little room, so 50 ml can be read without spilling.
     expect(CYLINDER_MAX_ML).toBeGreaterThan(CYLINDER_SCALE_ML + 5);
   });
 
-  it("lets the cylinder be poured into the vase only when there is water and room", () => {
-    expect(canTransfer(0, 40, 0)).toBe(true);
-    expect(canTransfer(0, 0, 0)).toBe(false);
-    expect(canTransfer(760, 40, MAX_PORTIONS)).toBe(false);
-    expect(canTransfer(capacityMl() - 40, 40, 5)).toBe(false);
+  it("turns a vessel with the arrow keys: slowly with Shift, never past upright or past full tilt (#56)", () => {
+    expect(tiltStep(0, 1, 1, false)).toBeCloseTo(0.6, 9);
+    expect(tiltStep(0, 1, 1, true)).toBeCloseTo(0.15, 9);
+    expect(tiltStep(0.5, -1, 0.5, false)).toBeCloseTo(0.2, 9);
+    expect(tiltStep(0.5, 0, 1, false)).toBe(0.5);
+    expect(tiltStep(0.9, 1, 5, false)).toBe(1);
+    expect(tiltStep(0.1, -1, 5, false)).toBe(0);
+  });
+
+  it("makes the jug pour only when tilted enough, more the more it is tilted, drops just past the start (#56)", () => {
+    expect(jugRate(0)).toBe(0);
+    expect(jugRate(JUG_POUR_FROM)).toBe(0);
+    expect(jugRate(JUG_POUR_FROM + 0.05)).toBeGreaterThan(0);
+    expect(jugRate(JUG_POUR_FROM + 0.05)).toBeLessThan(1);
+    expect(jugRate(0.8)).toBeGreaterThan(jugRate(0.75));
+    expect(jugRate(1)).toBe(JUG_RATE_MAX);
+    expect(jugRate(1.5)).toBe(JUG_RATE_MAX);
+  });
+
+  it("makes the cylinder pour later when less water is left in it, and run dry at full tilt (#56)", () => {
+    expect(cylinderPourFrom(0)).toBeGreaterThan(cylinderPourFrom(CYLINDER_MAX_ML));
+    expect(cylinderRate(0.3, 40)).toBe(0);
+    expect(cylinderRate(1, 40)).toBeGreaterThan(cylinderRate(0.7, 40));
+    expect(cylinderRate(1, 0)).toBe(0);
+    // A cylinder held at full tilt empties completely, also the last drops.
+    let state = { vase: 0, cylinder: 40 };
+    for (let i = 0; i < 400 && state.cylinder > 0; i += 1) state = pourCylinder(state.vase, state.cylinder, 1, 0.05);
+    expect(state.cylinder).toBe(0);
+    expect(state.vase).toBeCloseTo(40, 9);
+    // Tilted a little, it keeps what is below the pouring tilt.
+    const held = pourCylinder(0, 40, 0.5, 10);
+    expect(held.cylinder).toBeGreaterThan(0);
+    expect(held.vase + held.cylinder).toBeCloseTo(40, 9);
+  });
+
+  it("never lets the vase fill closer than the spare to the rim", () => {
+    const full = capacityMl() - VASE_SPARE_ML;
+    const state = pourCylinder(full - 10, 40, 1, 5);
+    expect(state.vase).toBeCloseTo(full, 6);
+    expect(state.cylinder).toBeCloseTo(30, 6);
+    expect(pourCylinder(full, 40, 1, 5)).toEqual({ vase: full, cylinder: 40 });
+    expect(MAX_PORTIONS).toBe(20);
   });
 });

@@ -1,5 +1,5 @@
 /*
-This file tests one olympiad topic page: § 2.1 and § 2.2 open with their heading and experiment, an unknown topic says so.
+This file tests one olympiad topic page: § 2.1, § 2.2 and § 2.3 open with their heading and experiment, an unknown topic says so.
 Edit this file when OlympiadTopicPage.tsx changes or a topic is added. Copy a test pattern here for another topic.
 */
 
@@ -36,6 +36,14 @@ describe("OlympiadTopicPage", () => {
     expect(screen.getByText("Постройте график зависимости высоты уровня воды в вазе от объёма налитой воды.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Таблица 2" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /Лист миллиметровой бумаги/ })).toBeInTheDocument();
+  });
+
+  it("opens § 2.3 with the rules of the record and the calculator exercise", () => {
+    open("/olympiad/2-3");
+    expect(screen.getByRole("heading", { level: 1, name: "Запись результата" })).toBeInTheDocument();
+    expect(screen.getByText("§ 2.3")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Как записывают результат" })).toBeInTheDocument();
+    expect(screen.getByRole("form", { name: "Запись результата" })).toBeInTheDocument();
   });
 
   it("says when there is no such topic", () => {

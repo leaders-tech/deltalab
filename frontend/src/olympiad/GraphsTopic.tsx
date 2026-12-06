@@ -1,7 +1,7 @@
 /*
 This file is the olympiad topic § 2.2 "Графики": the task, the rules of a good graph, the experiment with the vase
-(measure about 40 ml in the cylinder, pour it into the vase, read the level on the ruler; the site keeps the water really
-poured after each portion to check the table), Table 2, the graph on millimetre paper with a line drawn by hand,
+(take the jug and tilt it with the arrow keys to measure about 40 ml in the cylinder, then take the cylinder and tilt it
+over the vase, read the level on the ruler; the site keeps the water really poured after each portion to check the table), Table 2, the graph on millimetre paper with a line drawn by hand,
 and what the graph tells: the shape of the vase. The student's work is kept only in this browser (localStorage).
 Edit this file when the texts or the order of the blocks of this topic change.
 Copy this file as a starting point for the page of the next olympiad topic.
@@ -140,11 +140,11 @@ export function GraphsTopic() {
             pours={saved.pours}
             cylinder={saved.cylinder}
             onCylinder={(ml) => setSaved((state) => ({ ...state, cylinder: Math.min(Math.max(ml, 0), CYLINDER_MAX_ML) }))}
-            onTransfer={() =>
+            onPour={(poured, left) =>
               setSaved((state) => {
                 const vase = state.pours.length ? state.pours[state.pours.length - 1] : 0;
-                if (state.cylinder <= 0 || state.pours.length >= MAX_PORTIONS) return state;
-                return { ...state, pours: [...state.pours, vase + state.cylinder], cylinder: 0 };
+                if (state.pours.length >= MAX_PORTIONS) return state;
+                return { ...state, pours: [...state.pours, vase + poured], cylinder: Math.min(Math.max(left, 0), CYLINDER_MAX_ML) };
               })
             }
             onEmptyVase={() => setSaved((state) => ({ ...state, pours: [] }))}

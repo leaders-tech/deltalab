@@ -1,5 +1,5 @@
 /*
-This file shows one topic of the olympiad preparation (/olympiad/2-1 for § 2.1, /olympiad/2-2 for § 2.2): its heading
+This file shows one topic of the olympiad preparation (/olympiad/2-1 for § 2.1, /olympiad/2-2 for § 2.2, /olympiad/2-3 for § 2.3): its heading
 and its own page block.
 Edit this file when a new topic is added: put its block into TOPIC_PAGES below.
 Do not copy this file. A new topic gets its own block file in src/olympiad/ (copy TablesTopic.tsx).
@@ -8,12 +8,14 @@ Do not copy this file. A new topic gets its own block file in src/olympiad/ (cop
 import { Link, useParams } from "react-router-dom";
 import { findTopic } from "../olympiad/topics";
 import { GraphsTopic } from "../olympiad/GraphsTopic";
+import { RecordTopic } from "../olympiad/RecordTopic";
 import { TablesTopic } from "../olympiad/TablesTopic";
 import { t } from "../shared/i18n";
 
 const TOPIC_PAGES: Record<string, () => React.ReactNode> = {
   "2-1": () => <TablesTopic />,
   "2-2": () => <GraphsTopic />,
+  "2-3": () => <RecordTopic />,
 };
 
 export function OlympiadTopicPage() {

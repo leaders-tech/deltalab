@@ -21,8 +21,12 @@
   (three.js, like the lab): `MatchboxScene.ts` is the example of a 3D table with optional magnifiers; its dev server exposes
   `canvas.olympDebug` for the Playwright drag test. `VaseScene.ts` (§ 2.2) is the example of glass and water: the vase
   shape and the water level come from `vase.ts`, the jug and the cylinder pour by poses (`JUG_POSE`, `CYLINDER_POSE`,
-  tested in `VaseScene.test.ts`), the dev server exposes `canvas.vaseDebug` (volume, cylinder, level, settled). A graph on
-  millimetre paper with a line drawn by hand: `GraphPaper.tsx` + `graphCheck.ts`.
+  tested in `VaseScene.test.ts`), the dev server exposes `canvas.vaseDebug` (volume, cylinder, level, settled). The student
+  holds a vessel (`VaseStage.tsx`: arrow keys tilt, Shift is slow, Esc puts it back, keys 1 and 2 take the jug and the
+  cylinder); the flow depends on the tilt (`jugRate`, `cylinderRate`, `pourCylinder` in `vase.ts`). A graph on
+  millimetre paper with a line drawn by hand: `GraphPaper.tsx` + `graphCheck.ts`. § 2.3 (`RecordTopic.tsx`) is the example
+  of an answer form with exact rules: `recordCheck.ts` holds the exercises and the checks (no randomness, so the tests
+  check every answer), `CalculatorScene.ts` is the 3D calculator with a canvas-texture display.
 - The pendulum lab lives in `src/lab/`. Keep the layers apart: `physics.ts` knows nothing about the screen,
   `engine.ts` runs time and the stopwatch, `scene.ts` only draws, `ui/*` are React panels.
 - Stage 1 is assembled by dragging equipment in 3D: `equipment.ts` builds the parts and says where they lie and mount,

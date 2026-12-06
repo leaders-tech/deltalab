@@ -130,26 +130,34 @@ test("student fills the table of § 2.1 and gets the volume of the matchbox", as
 });
 
 test("student pours water into the vase of § 2.2, draws the graph and gets the shape of the vase", async ({ page }) => {
-  // Eight portions poured by holding a button take their real time.
-  test.setTimeout(200_000);
+  // Eight portions poured by tilting the vessels take their real time.
+  test.setTimeout(240_000);
   await register(page, "gr");
   await page.getByRole("navigation", { name: "Разделы" }).getByRole("link", { name: "Обучение" }).click();
   await page.getByRole("link", { name: "Графики" }).click();
   await expect(page).toHaveURL(/\/olympiad\/2-2$/);
 
-  // Eight portions poured by hand (#49): hold the button, the jug fills the cylinder, then pour it into the vase.
+  // Eight portions poured by hand (#49, #56): take the jug and tilt it with the arrow key, the cylinder fills; take the
+  // cylinder and tilt it over the vase. A vessel stays tilted when the key is let go; Esc puts it on the table.
   const canvas = page.locator(".olymp-stage canvas");
   await canvas.scrollIntoViewIfNeeded();
-  const jug = page.getByRole("button", { name: "Наливать в мензурку" });
-  const transfer = page.getByRole("button", { name: "Перелить в вазу" });
-  await expect(transfer).toBeDisabled();
+  const takeJug = page.getByRole("button", { name: "Взять кувшин" });
+  const takeCylinder = page.getByRole("button", { name: "Взять мензурку" });
+  await expect(takeCylinder).toBeDisabled();
   for (let n = 1; n <= 8; n += 1) {
-    await jug.hover();
-    await page.mouse.down();
-    await page.waitForTimeout(3000);
-    await page.mouse.up();
-    await expect(transfer).toBeEnabled();
-    await transfer.click();
+    await takeJug.click();
+    await page.keyboard.down("ArrowRight");
+    await page.waitForTimeout(1800);
+    await page.keyboard.up("ArrowRight");
+    await page.waitForTimeout(3500);
+    await page.keyboard.press("Escape");
+    await expect(takeCylinder).toBeEnabled();
+    await takeCylinder.click();
+    await page.keyboard.down("ArrowRight");
+    await page.waitForTimeout(1800);
+    await page.keyboard.up("ArrowRight");
+    await page.waitForTimeout(3500);
+    await page.keyboard.press("Escape");
     await expect(page.getByRole("status").filter({ hasText: "Порций в вазе" })).toHaveText(`Порций в вазе: ${n}`);
   }
   // What the cylinder really held each time: a careful student reads the same on its scale.
@@ -167,7 +175,7 @@ test("student pours water into the vase of § 2.2, draws the graph and gets the 
   // The 3D window opens on the whole screen with its controls, and the page under it does not scroll.
   await page.getByRole("button", { name: "На весь экран" }).first().click();
   await expect(page.locator(".olymp-ruler.olymp-full")).toBeVisible();
-  await expect(page.locator(".olymp-full").getByRole("button", { name: "Перелить в вазу" })).toBeVisible();
+  await expect(page.locator(".olymp-full").getByRole("button", { name: "Взять кувшин" })).toBeVisible();
   await expect(page.locator("html")).toHaveClass(/no-scroll/);
   await page.getByRole("button", { name: "Выйти из полноэкранного режима" }).click();
   await expect(page.locator(".olymp-full")).toHaveCount(0);

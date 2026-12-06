@@ -2955,3 +2955,60 @@ table.data.olymp-wide th.left {
 .privacy .settings-card p {
   line-height: 1.55;
 }
+
+/* ---------- § 2.3 "Запись результата": the answer line next to the calculator (src/olympiad/RecordTopic.tsx) ---------- */
+.olymp-calc-stage {
+  min-height: 420px;
+  height: min(60vh, 520px);
+}
+.olymp-record {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.olymp-record-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin: 0;
+}
+.olymp-answer {
+  display: grid;
+  gap: 12px;
+}
+.olymp-answer-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+}
+.olymp-answer-number {
+  width: 110px;
+}
+.olymp-answer-power {
+  width: 48px;
+  text-align: center;
+}
+.olymp-answer-unit {
+  width: auto;
+  min-height: 34px;
+  padding: 4px 8px;
+}
+.olymp-answer-eps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.olymp-examples {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+@media (min-width: 1000px) {
+  .olymp-lab:has(.olymp-record) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}

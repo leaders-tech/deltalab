@@ -1,7 +1,7 @@
 /*
-This file tests the topic § 2.2 page block: the rules of a graph, pouring water by hand without WebGL (hold the button,
-the jug fills the cylinder, pour it into the vase; the table gets its columns, the page never prints a volume or a water
-level, #49), checking Table 2 against the water really poured, the axes on the millimetre paper, a line kept from the
+This file tests the topic § 2.2 page block: the rules of a graph, pouring water by hand without WebGL (take the jug,
+tilt it with the arrow keys, the cylinder fills; take the cylinder, tilt it over the vase; the table gets its columns, the
+page never prints a volume or a water level, #49, #56), checking Table 2 against the water really poured, the axes on the millimetre paper, a line kept from the
 last visit, the shape of the vase rebuilt from it, keeping or clearing the work and reading work saved before #49.
 Edit this file when GraphsTopic.tsx, VaseStage.tsx, VaseTable.tsx, GraphPaper.tsx or VaseShape.tsx change.
 Copy a test pattern here when you add the block of another olympiad topic.
@@ -29,19 +29,54 @@ function trueLine(): LinePoint[] {
   return line;
 }
 
-/** Holds a pouring button for `ms` milliseconds of fake time and lets it go. */
-function hold(name: string, ms: number): void {
-  const button = screen.getByRole("button", { name });
+const fakeFrames = () => vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance", "setTimeout"] });
+
+/** Holds an arrow key for `ms` milliseconds of fake time (with Shift: the slow tilt) and lets it go; the tilt stays. */
+function tilt(ms: number, shift = false, key = "ArrowRight"): void {
   act(() => {
-    fireEvent.pointerDown(button);
+    fireEvent.keyDown(window, { key, shiftKey: shift });
   });
   act(() => {
     vi.advanceTimersByTime(ms);
   });
   act(() => {
-    fireEvent.pointerUp(button);
+    fireEvent.keyUp(window, { key, shiftKey: shift });
   });
 }
+
+/** Lets fake time pass with the vessel in the hand and the tilt kept. */
+function wait(ms: number): void {
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+}
+
+const press = (name: string | RegExp) =>
+  act(() => {
+    fireEvent.click(screen.getByRole("button", { name }));
+  });
+
+/** Takes the jug, tilts it as far as it goes until the cylinder holds about 40 ml and puts the jug down with Esc. */
+function fillCylinderWithJug(): void {
+  press("Взять кувшин");
+  tilt(1700);
+  wait(2650);
+  act(() => {
+    fireEvent.keyDown(window, { key: "Escape" });
+  });
+}
+
+/** Takes the cylinder, tilts it over the vase until it is empty and puts it down: one portion. */
+function pourCylinderIntoVase(): void {
+  press("Взять мензурку");
+  tilt(1700);
+  wait(3000);
+  act(() => {
+    fireEvent.keyDown(window, { key: "Escape" });
+  });
+}
+
+const saved = () => JSON.parse(localStorage.getItem(STORAGE_KEY)!);
 
 /** Uneven portions as a real hand pours them: 38, 41, 40, 39, … ml in the vase after each. */
 function unevenPours(count: number): number[] {
@@ -74,53 +109,102 @@ describe("GraphsTopic", () => {
     expect(screen.getByText(/§ 2\.2\./)).toBeInTheDocument();
   });
 
-  it("lets the student pour by hand: the jug fills the cylinder while the button is held (#49)", async () => {
-    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance", "setTimeout"] });
+  it("lets the student pour by hand: tilting the jug fills the cylinder, tilting the cylinder fills the vase (#56)", () => {
+    fakeFrames();
     const { container } = render(<GraphsTopic />);
     expect(screen.getByText(/браузер не поддерживает WebGL/)).toBeInTheDocument();
     expect(screen.getByText(/Перелейте первую порцию/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Перелить в вазу" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Взять мензурку" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Проверить таблицу" })).toBeDisabled();
-    expect(screen.queryByRole("button", { name: /Долить/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Долить|Наливать|По капле|Перелить/ })).not.toBeInTheDocument();
+    expect(container.textContent).toMatch(/Стрелки/);
 
-    hold("Наливать в мензурку", 3000);
-    hold("По капле", 4000);
-    const cylinder = JSON.parse(localStorage.getItem(STORAGE_KEY)!).cylinder;
-    expect(cylinder).toBeGreaterThan(39);
-    expect(cylinder).toBeLessThan(41);
+    // A jug tilted only a little does not pour at all.
+    press("Взять кувшин");
+    expect(screen.getByRole("button", { name: "Поставить кувшин" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("status")).toHaveTextContent("Кувшин в руке");
+    tilt(600);
+    press("Поставить кувшин");
+    expect(saved().cylinder).toBe(0);
+
+    fillCylinderWithJug();
+    const cylinder = saved().cylinder;
+    expect(cylinder).toBeGreaterThan(35);
+    expect(cylinder).toBeLessThan(50);
     // The page never tells how much is in the cylinder or in the vase.
     expect(container.querySelector(".olymp-pour")!.textContent).not.toMatch(/мл|\d{2}/);
-    act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Перелить в вазу" }));
-    });
+
+    pourCylinderIntoVase();
     expect(screen.getByRole("status")).toHaveTextContent("Порций в вазе: 1");
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
-    expect(saved.pours).toEqual([cylinder]);
-    expect(saved.cylinder).toBe(0);
+    expect(saved().pours).toHaveLength(1);
+    expect(saved().pours[0]).toBeCloseTo(cylinder, 6);
+    expect(saved().cylinder).toBe(0);
     expect(screen.getByLabelText("Объём V после порции 1")).toHaveValue("");
     expect(container.textContent).not.toContain(level(cylinder));
 
     // Pouring the water out keeps the numbers already written.
     fireEvent.change(screen.getByLabelText("Уровень h после порции 1"), { target: { value: level(cylinder) } });
-    act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Вылить воду из вазы" }));
-    });
+    press("Вылить воду из вазы");
     expect(screen.getByLabelText("Уровень h после порции 1")).toHaveValue(level(cylinder));
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).pours).toEqual([]);
+    expect(saved().pours).toEqual([]);
+  });
+
+  it("tilts slowly with Shift for drops, and a cylinder tilted a little keeps part of its water (#56)", () => {
+    fakeFrames();
+    render(<GraphsTopic />);
+    press("Взять кувшин");
+    tilt(1700);
+    // The arrow keys back turn the jug upright again: the stream stops where it stands.
+    tilt(1700, false, "ArrowLeft");
+    wait(3000);
+    press("Поставить кувшин");
+    const little = saved().cylinder;
+    expect(little).toBeGreaterThan(0);
+    expect(little).toBeLessThan(15);
+
+    // With Shift the tilt grows four times slower: a jug tilted by a second does not pour yet, and a little more gives drops.
+    press("Взять кувшин");
+    tilt(1000, true);
+    wait(2000);
+    press("Поставить кувшин");
+    expect(saved().cylinder).toBe(little);
+    press("Взять кувшин");
+    tilt(4800, true);
+    wait(4000);
+    press("Поставить кувшин");
+    expect(saved().cylinder).toBeGreaterThan(little);
+    expect(saved().cylinder).toBeLessThan(little + 5);
+
+    // The cylinder turned only to where it just begins to pour gives part of its water; the rest stays.
+    fillCylinderWithJug();
+    const before = saved().cylinder;
+    expect(before).toBeGreaterThan(35);
+    press("Взять мензурку");
+    tilt(1200);
+    wait(1000);
+    act(() => {
+      fireEvent.keyDown(window, { key: "Escape" });
+    });
+    const state = saved();
+    expect(state.pours).toHaveLength(1);
+    expect(state.cylinder).toBeGreaterThan(0);
+    expect(state.cylinder).toBeLessThan(before);
+    expect(state.pours[0] + state.cylinder).toBeCloseTo(before, 6);
   });
 
   it("stops the jug at the brim of the cylinder and empties the cylinder", () => {
-    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance", "setTimeout"] });
+    fakeFrames();
     render(<GraphsTopic />);
-    hold("Наливать в мензурку", 10000);
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).cylinder).toBe(CYLINDER_MAX_ML);
+    press("Взять кувшин");
+    tilt(1700);
+    wait(8000);
     expect(screen.getByRole("status")).toHaveTextContent("Мензурка полна");
-    expect(screen.getByRole("button", { name: "Наливать в мензурку" })).toBeDisabled();
-    act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Вылить из мензурки" }));
-    });
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).cylinder).toBe(0);
-    expect(screen.getByRole("button", { name: "Наливать в мензурку" })).toBeEnabled();
+    press("Поставить кувшин");
+    expect(saved().cylinder).toBe(CYLINDER_MAX_ML);
+    expect(screen.getByRole("status")).toHaveTextContent("Мензурка полна");
+    press("Вылить из мензурки");
+    expect(saved().cylinder).toBe(0);
+    expect(screen.getByRole("button", { name: "Взять кувшин" })).toBeEnabled();
   });
 
   it("checks Table 2 against the water really poured: V and h, eight columns, 0,5 mm", async () => {
@@ -193,16 +277,13 @@ describe("GraphsTopic", () => {
   });
 
   it("keeps the work in this browser and clears all of it", () => {
-    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance", "setTimeout"] });
+    fakeFrames();
     render(<GraphsTopic />);
-    hold("Наливать в мензурку", 3000);
-    act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Перелить в вазу" }));
-    });
+    fillCylinderWithJug();
+    pourCylinderIntoVase();
     fireEvent.change(screen.getByLabelText("Уровень h после порции 1"), { target: { value: reading(1) } });
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
-    expect(saved.pours).toHaveLength(1);
-    expect(saved.readings[0]).toBe(reading(1));
+    expect(saved().pours).toHaveLength(1);
+    expect(saved().readings[0]).toBe(reading(1));
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Очистить всё" }));
     });
