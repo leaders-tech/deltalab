@@ -1,7 +1,7 @@
 /*
-This file checks the "Мой аккаунт" drop-down and the settings page in the browser: a student changes the password,
+This file checks the quick panel account links and the settings page in the browser: a student changes the password,
 logs out, cannot log in with the old password, and logs in with the new one.
-Edit this file when the account drop-down or the settings page changes.
+Edit this file when the quick panel account links or the settings page change.
 Copy a test pattern here when you add another setting that must survive a new login.
 */
 
@@ -18,11 +18,11 @@ test("student changes the password on the settings page", async ({ page }) => {
   // Only one way to start a project: the button of the empty list (no second button in the page head).
   await expect(page.getByRole("button", { name: "Создать новый проект" })).toHaveCount(1);
 
-  await page.getByRole("button", { name: /Мой аккаунт/ }).click();
-  await expect(page.getByRole("link", { name: "Панель админа" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Быстрая панель" }).click();
+  await expect(page.getByRole("link", { name: "Пользователи" })).toHaveCount(0);
   await page.getByRole("link", { name: "Настройки" }).click();
   await expect(page.getByRole("heading", { name: "Настройки" })).toBeVisible();
-  await expect(page.getByText(username, { exact: true })).toBeVisible();
+  await expect(page.locator("dd", { hasText: username })).toBeVisible();
 
   await page.getByLabel("Текущий пароль").fill("pendulum-2026");
   await page.getByLabel("Новый пароль", { exact: true }).fill("spring-2027");
@@ -30,8 +30,10 @@ test("student changes the password on the settings page", async ({ page }) => {
   await page.getByRole("button", { name: "Сменить пароль" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Пароль изменён." })).toBeVisible();
 
-  await page.getByRole("button", { name: /Мой аккаунт/ }).click();
+  await page.getByRole("button", { name: "Быстрая панель" }).click();
   await page.getByRole("button", { name: "Выйти" }).click();
+  // Wait until the logout has finished: leaving the page at once could cancel the request.
+  await expect(page.getByRole("heading", { name: "Вход" })).toBeVisible();
   await page.goto("/login");
   await page.getByLabel("Логин").fill(username);
   await page.getByLabel("Пароль").fill("pendulum-2026");

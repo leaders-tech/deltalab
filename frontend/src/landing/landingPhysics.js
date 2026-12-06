@@ -64,6 +64,13 @@ function period(length, amplitude = 0, gravity = 9.81) {
   return smallAnglePeriod(length, gravity) / arithmetic;
 }
 
+// The demo does not print a ready g: it finds g from the length and the period it measured, g = 4 pi^2 l / T^2 (#51).
+function gFromPeriod(length, periodSeconds) {
+  positive(length, 'length');
+  positive(periodSeconds, 'period');
+  return 4 * Math.PI * Math.PI * length / (periodSeconds * periodSeconds);
+}
+
 class Pendulum {
   constructor({ length = 0.8, amplitude = 20 * Math.PI / 180, gravity = 9.81, damping = 0 } = {}) {
     finite(damping, 'damping');
@@ -152,4 +159,4 @@ class Pendulum {
 }
 
 
-export { Pendulum, period, smallAnglePeriod, clamp };
+export { Pendulum, period, smallAnglePeriod, gFromPeriod, clamp };

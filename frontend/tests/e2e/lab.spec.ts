@@ -204,8 +204,10 @@ test("refresh cookie restores the session, logout ends it", async ({ page, conte
   await page.reload();
   await expect(page.getByRole("heading", { name: "Мои проекты" })).toBeVisible();
 
-  await page.getByRole("button", { name: /Мой аккаунт/ }).click();
+  await page.getByRole("button", { name: "Быстрая панель" }).click();
   await page.getByRole("button", { name: "Выйти" }).click();
+  // Wait until the logout has finished: leaving the page at once could cancel the request.
+  await expect(page.getByRole("heading", { name: "Вход" })).toBeVisible();
   await page.goto("/projects");
   await expect(page.getByRole("heading", { name: "Вход" })).toBeVisible();
 });

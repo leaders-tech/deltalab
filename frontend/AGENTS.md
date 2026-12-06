@@ -6,7 +6,7 @@
   plain JS, styles in `src/landing/landing.css`); `app.html` is the React app for every other address. In production
   nginx serves `/` from `index.html` and everything else from `app.html` (`nginx.conf`). In dev the
   `deltalab-app-fallback` plugin in `vite.config.ts` does the same.
-- The React app: `src/app/` (routes, auth, the "Мой аккаунт" drop-down `AccountMenu.tsx`), `src/pages/` (Login,
+- The React app: `src/app/` (routes, auth; the account links are in the quick panel `QuickPanel.tsx`, there is no "Мой аккаунт" drop-down since #54), `src/pages/` (Login,
   Register, Projects, Lab, Settings, the admin panel: Admin + Reports with `AdminTabs.tsx`, NotFound), `src/shared/`
   (api, types, icons, roles, LaTeX), `src/app.css` (all app styles, no Tailwind).
 - The quick panel on the left (`src/shared/quickPanel.ts`, `quickPanel.css`, React mount `src/app/QuickPanel.tsx`) is

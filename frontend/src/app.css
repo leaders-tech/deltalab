@@ -2202,103 +2202,6 @@ dl.kv dd {
   }
 }
 
-/* ---------- "Мой аккаунт" drop-down in the top bar (src/app/AccountMenu.tsx) ---------- */
-.account {
-  position: relative;
-}
-.account-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-  padding: 4px 12px 4px 4px;
-  border: 1px solid var(--hair);
-  border-radius: 980px;
-  background: var(--paper);
-  font-size: 14px;
-  color: var(--ink);
-}
-.account-btn:hover,
-.account-btn[aria-expanded="true"] {
-  background: var(--wash);
-}
-.account .avatar {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--ink);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 600;
-}
-.account .chev {
-  width: 12px;
-  height: 12px;
-  transition: transform 0.2s;
-}
-.account-btn[aria-expanded="true"] .chev {
-  transform: rotate(180deg);
-}
-/* On the narrowest phones only the avatar and the arrow fit next to the language flag. */
-@media (max-width: 359px) {
-  .account-label {
-    display: none;
-  }
-  .account-btn {
-    padding-right: 8px;
-  }
-}
-.account-list {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 8px);
-  min-width: 230px;
-  padding: 6px;
-  border-radius: 16px;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
-  display: grid;
-  z-index: 60;
-}
-.account-who {
-  display: grid;
-  padding: 8px 12px 10px;
-}
-.account-who strong {
-  font-size: 15px;
-}
-.account-who span {
-  font-size: 13px;
-  color: var(--gray);
-}
-.topnav nav .account-list a,
-.account-list button {
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: 9px 12px;
-  border-radius: 10px;
-  font-size: 14px;
-  color: var(--ink);
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-.topnav nav .account-list a:hover,
-.topnav nav .account-list a.active,
-.account-list button:hover {
-  background: var(--wash);
-  text-decoration: none;
-}
-.account-list hr {
-  border: 0;
-  border-top: 1px solid var(--line);
-  margin: 6px 4px;
-}
-
 /* ---------- admin panel tabs: users and reports (src/pages/AdminTabs.tsx) ---------- */
 .admin-tabs {
   display: flex;
@@ -2334,17 +2237,19 @@ dl.kv dd {
   gap: 6px;
   margin-bottom: 18px;
 }
+/* Both tabs are the white of the cards under them, not the colour of the page behind them (#53); the open one has a dark frame. */
 .section-tabs a {
   padding: 7px 16px;
   border-radius: 980px;
   font-size: 15px;
   color: var(--ink);
+  background: var(--paper);
   border: 1px solid var(--hair);
 }
 .section-tabs a.active {
-  background: var(--ink);
   border-color: var(--ink);
-  color: #fff;
+  box-shadow: inset 0 0 0 1px var(--ink);
+  font-weight: 600;
 }
 .section-tabs a:hover {
   text-decoration: none;

@@ -9,6 +9,8 @@ import "@testing-library/jest-dom/vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectSummary, User } from "./types";
+// "?raw" gives the file as text (a Vite feature).
+import panelCss from "./quickPanel.css?raw";
 
 const postJson = vi.fn();
 vi.mock("./api", () => ({ postJson: (...args: unknown[]) => postJson(...args) }));
@@ -124,5 +126,26 @@ describe("mountQuickPanel", () => {
     destroy = () => undefined;
     expect(screen.queryByRole("button", { name: "Быстрая панель" })).not.toBeInTheDocument();
     expect(document.getElementById("quick-panel")).toBeNull();
+  });
+});
+
+describe("quick panel section titles (#52)", () => {
+  const block = (selector: string) => {
+    const start = panelCss.indexOf(`${selector} {`);
+    expect(start).toBeGreaterThanOrEqual(0);
+    return panelCss.slice(start, panelCss.indexOf("}", start));
+  };
+
+  it("makes the titles dark and bold, not the grey of the links around them", () => {
+    const title = block(".qp-section h2");
+    expect(title).toContain("color: var(--ink);");
+    expect(title).toContain("font-weight: 700;");
+    expect(title).toContain("border-left: 3px solid var(--ink);");
+    expect(title).not.toContain("#86868b");
+  });
+
+  it("separates the sections with a line and indents the links under a title", () => {
+    expect(block(".qp-section + .qp-section")).toContain("border-top: 1px solid");
+    expect(block(".qp-section a")).toContain("padding: 8px 8px 8px 18px;");
   });
 });

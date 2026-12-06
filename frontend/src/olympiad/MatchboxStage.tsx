@@ -80,7 +80,7 @@ export function MatchboxStage({ loupeOffered = false }: Props) {
           <>
             <div className="stage-tools">
               <button type="button" className="btn secondary sm" onClick={() => scene.resetView()}>
-                {t("lab.frontView")}
+                {t("lab.topView")}
               </button>
               {loupeOffered ? (
                 <button type="button" className="btn secondary sm" aria-pressed={loupe} onClick={() => setLoupe((on) => !on)}>

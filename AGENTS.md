@@ -22,7 +22,7 @@ template; the template parts that remain are listed below.
   - React app for every other address (`frontend/app.html`, `frontend/src/main.tsx`): sign-up `/register`, login
     `/login`, "Мои проекты" `/projects`, one lab project `/projects/:id`, settings `/settings` (password change), and the
     admin panel: users `/admin` and reports `/admin/reports` (tabs in `frontend/src/pages/AdminTabs.tsx`). A logged-in
-    user reaches them from the "Мой аккаунт" drop-down in the top bar (`frontend/src/app/AccountMenu.tsx`).
+    user reaches them from the quick panel on the left (below); there is no "Мой аккаунт" button on the right (removed in #54).
   - Quick panel on the left: a button left of the logo (landing page, app top bar, lab bar) opens a side panel with the
     account (main page, my projects, settings), the names of the user's projects (a click opens the project) and, for
     admins, the admin panel (users, reports). One vanilla module serves every page: `frontend/src/shared/quickPanel.ts`

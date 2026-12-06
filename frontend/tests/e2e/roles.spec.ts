@@ -1,5 +1,5 @@
 /*
-This file checks roles in the browser (through the "Мой аккаунт" drop-down): the main admin makes a user an admin, the new admin sees users and reports
+This file checks roles in the browser (through the quick panel on the left): the main admin makes a user an admin, the new admin sees users and reports
 but cannot delete or change roles, and loses access as soon as the rights are taken away.
 Edit this file when the admin pages or the role rules change.
 Copy a test pattern here when you add another flow that depends on who is logged in.
@@ -12,12 +12,12 @@ async function logIn(page: Page, username: string, password: string) {
   await page.getByLabel("Логин").fill(username);
   await page.getByLabel("Пароль").fill(password);
   await page.getByRole("button", { name: "Войти" }).click();
-  await expect(page.getByRole("button", { name: /Мой аккаунт/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Быстрая панель" })).toBeVisible();
 }
 
-// Logout and the admin panel live in the "Мой аккаунт" drop-down.
+// Logout and the admin links live in the quick panel on the left (the "Мой аккаунт" button was removed, #54).
 async function openAccount(page: Page) {
-  await page.getByRole("button", { name: /Мой аккаунт/ }).click();
+  await page.getByRole("button", { name: "Быстрая панель" }).click();
 }
 
 async function logOut(page: Page) {
@@ -28,7 +28,7 @@ async function logOut(page: Page) {
 
 async function openAdminPanel(page: Page) {
   await openAccount(page);
-  await page.getByRole("link", { name: "Панель админа" }).click();
+  await page.getByRole("complementary", { name: "Быстрая панель" }).getByRole("link", { name: "Пользователи" }).click();
 }
 
 test("the main admin gives and takes admin rights", async ({ page }) => {
@@ -40,7 +40,7 @@ test("the main admin gives and takes admin rights", async ({ page }) => {
   await page.getByRole("button", { name: "Создать аккаунт" }).click();
   await expect(page.getByRole("heading", { name: "Мои проекты" })).toBeVisible();
   await openAccount(page);
-  await expect(page.getByRole("link", { name: "Панель админа" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Пользователи" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await logOut(page);
 
@@ -70,5 +70,5 @@ test("the main admin gives and takes admin rights", async ({ page }) => {
 
   await logIn(page, username, "pendulum-2026");
   await openAccount(page);
-  await expect(page.getByRole("link", { name: "Панель админа" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Пользователи" })).toHaveCount(0);
 });

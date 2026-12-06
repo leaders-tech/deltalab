@@ -39,6 +39,10 @@ export type MatchboxEvents = {
 };
 
 const GAP = 10;
+// The camera may tilt from straight down (0) to nearly level (MAX_POLAR); the main view looks almost straight down (#55).
+const MIN_POLAR = 0.05;
+const MAX_POLAR = 1.35;
+export const TOP_VIEW_POLAR = 0.06;
 const ZOOM_PX_PER_MM = 18; // the scale of the magnifiers: a half millimetre is 9 pixels
 const ZOOM_BEYOND = 3.2; // mm of the box beyond the ruler edge seen in a magnifier; the rest shows the ruler scale
 
@@ -55,6 +59,11 @@ export function stageLayout(width: number, height: number, zooms = true): StageL
       { x: width - GAP - zoomWidth, y: top, width: zoomWidth, height: zoomHeight },
     ],
   };
+}
+
+/** The direction from the box to the camera in the main view: almost straight above, the ruler scale on the far side (#55). */
+export function topViewDirection(): THREE.Vector3 {
+  return new THREE.Vector3(0, Math.cos(TOP_VIEW_POLAR), Math.sin(TOP_VIEW_POLAR));
 }
 
 /** At the start the ruler zero is a little left of the box edge: the student decides how to put it. */
@@ -186,8 +195,8 @@ export class MatchboxScene {
     this.controls.zoomToCursor = true;
     this.controls.minDistance = 0.04;
     this.controls.maxDistance = 0.6;
-    this.controls.minPolarAngle = 0.05;
-    this.controls.maxPolarAngle = 1.35;
+    this.controls.minPolarAngle = MIN_POLAR;
+    this.controls.maxPolarAngle = MAX_POLAR;
     this.controls.minAzimuthAngle = -1.3;
     this.controls.maxAzimuthAngle = 1.3;
     this.controls.addEventListener("change", () => (this.dirty = true));
@@ -279,7 +288,7 @@ export class MatchboxScene {
     this.dirty = true;
   }
 
-  /** Main camera: the box and the ruler next to it, from the front and above. */
+  /** Main camera: the box and the ruler on it, seen from above (the "Вид сверху" button, #55). */
   private framing(): { position: THREE.Vector3; target: THREE.Vector3 } {
     const p = this.placements[this.dim];
     const b = p.bounds;
@@ -291,9 +300,7 @@ export class MatchboxScene {
         for (const z of [b.min.z - 0.005, Math.max(b.max.z, rulerFront) + 0.003]) points.push(new THREE.Vector3(x, y, z));
       }
     }
-    const azimuth = 0.12;
-    const elevation = 1.02;
-    const direction = new THREE.Vector3(Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), Math.cos(azimuth) * Math.cos(elevation));
+    const direction = topViewDirection();
     const { target, distance } = fitView(points, direction, this.camera.fov, Math.max(0.6, this.camera.aspect));
     return { position: target.clone().add(direction.multiplyScalar(distance * 1.06)), target };
   }

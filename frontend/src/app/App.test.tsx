@@ -19,7 +19,13 @@ vi.mock("../pages/AdminPage", () => ({
   AdminPage: () => <h2>Admin page</h2>,
 }));
 
-import { render, screen } from "@testing-library/react";
+// The quick panel asks the server for the project names when it opens.
+vi.mock("../shared/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../shared/api")>()),
+  postJson: vi.fn().mockResolvedValue({ projects: [] }),
+}));
+
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { App } from "./App";
@@ -46,15 +52,25 @@ function renderApp(path: string, user: User | null, logout = vi.fn()) {
 }
 
 describe("App routes", () => {
-  it("shows the project list to a logged-in user", () => {
+  it("shows the project list and the quick panel button, but no \"Мой аккаунт\" button, to a logged-in user (#54)", () => {
     renderApp("/projects", userValue);
     expect(screen.getByRole("heading", { name: "Projects list" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Мой аккаунт/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Быстрая панель" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Мой аккаунт/ })).not.toBeInTheDocument();
   });
 
-  it("opens the account list: projects, settings, logout; no admin panel for a normal user", async () => {
+  it("shows only the login and sign-up buttons to a guest, with no quick panel and no account button (#54)", () => {
+    renderApp("/login", null);
+    const bar = screen.getByRole("navigation", { name: "Основная навигация" });
+    expect(within(bar).getByRole("link", { name: "Войти" })).toBeInTheDocument();
+    expect(within(bar).getByRole("link", { name: "Регистрация" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Быстрая панель" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Мой аккаунт/ })).not.toBeInTheDocument();
+  });
+
+  it("opens the quick panel: projects, settings, logout; no admin panel for a normal user", async () => {
     renderApp("/projects", userValue);
-    const button = screen.getByRole("button", { name: /Мой аккаунт/ });
+    const button = screen.getByRole("button", { name: "Быстрая панель" });
     expect(button).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(button);
     expect(button).toHaveAttribute("aria-expanded", "true");
@@ -62,21 +78,22 @@ describe("App routes", () => {
     expect(screen.getByText("ученик")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Мои проекты" })).toHaveAttribute("href", "/projects");
     expect(screen.getByRole("link", { name: "Настройки" })).toHaveAttribute("href", "/settings");
-    expect(screen.queryByRole("link", { name: "Панель админа" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Пользователи" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Выйти" })).toBeInTheDocument();
   });
 
-  it("shows the admin panel link to admins and closes the list with Escape", async () => {
+  it("shows the admin links to admins and closes the panel with Escape", async () => {
     renderApp("/projects", { ...userValue, is_admin: true });
-    await userEvent.click(screen.getByRole("button", { name: /Мой аккаунт/ }));
-    expect(screen.getByRole("link", { name: "Панель админа" })).toHaveAttribute("href", "/admin");
+    await userEvent.click(screen.getByRole("button", { name: "Быстрая панель" }));
+    expect(screen.getByRole("link", { name: "Пользователи" })).toHaveAttribute("href", "/admin");
+    expect(screen.getByRole("link", { name: "Репорты" })).toHaveAttribute("href", "/admin/reports");
     await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("link", { name: "Панель админа" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Пользователи" })).not.toBeInTheDocument();
   });
 
-  it("closes the account list after moving to another page", async () => {
+  it("closes the quick panel after moving to another page", async () => {
     renderApp("/projects", userValue);
-    await userEvent.click(screen.getByRole("button", { name: /Мой аккаунт/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Быстрая панель" }));
     await userEvent.click(screen.getByRole("link", { name: "Настройки" }));
     expect(screen.getByRole("heading", { name: "Настройки" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Мои проекты" })).not.toBeInTheDocument();
@@ -128,7 +145,7 @@ describe("App routes", () => {
   it("shows a logout failure while keeping the current page", async () => {
     const logout = vi.fn().mockRejectedValueOnce(new Error("Нет связи с сервером."));
     renderApp("/projects", userValue, logout);
-    await userEvent.click(screen.getByRole("button", { name: /Мой аккаунт/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Быстрая панель" }));
     await userEvent.click(screen.getByRole("button", { name: "Выйти" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Нет связи с сервером.");
     expect(screen.getByRole("heading", { name: "Projects list" })).toBeInTheDocument();

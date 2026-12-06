@@ -1,6 +1,6 @@
 /*
 This file builds the app routes: sign-up, login, the project list, the lab, the olympiad preparation
-(/olympiad and one topic /olympiad/:topicId), settings, and the admin panel (users and the report log). A logged-in user reaches them from the "Мой аккаунт" drop-down (AccountMenu.tsx).
+(/olympiad and one topic /olympiad/:topicId), settings, and the admin panel (users and the report log). A logged-in user reaches them from the quick panel on the left (QuickPanel.tsx); there is no "Мой аккаунт" button on the right (#54).
 Every page, the lab included, also gets the "Сообщить о проблеме" button in the corner.
 The landing page at "/" is a separate plain HTML page (index.html + src/landing), not part of this React app.
 Edit this file when top-level pages, navigation, or auth guard behavior changes.
@@ -17,7 +17,6 @@ import { OlympiadPage } from "../pages/OlympiadPage";
 import { AdminPage } from "../pages/AdminPage";
 import { ReportsPage } from "../pages/ReportsPage";
 import { SettingsPage } from "../pages/SettingsPage";
-import { AccountMenu } from "./AccountMenu";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { PrivacyPage } from "../pages/PrivacyPage";
 import { LogoFull } from "../shared/icons";
@@ -50,7 +49,7 @@ function Layout({ children }: { children: React.ReactNode }) {
         <div className="topnav-in">
           <div className="topnav-left">
             {/* The quick panel on the left: account, project names, admin panel (src/shared/quickPanel.ts). */}
-            <QuickPanel />
+            <QuickPanel onLogout={() => void onLogout()} />
             {/* The landing page is a separate HTML page, so this is a normal link, not a router link. */}
             <a className="logo" href="/">
               <LogoFull className="logo-full" />
@@ -58,9 +57,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           </div>
           <nav aria-label={t("common.mainNav")}>
             <LangSelect />
-            {user ? (
-              <AccountMenu onLogout={() => void onLogout()} />
-            ) : (
+            {user ? null : (
               <>
                 <NavLink to="/login">{t("common.login")}</NavLink>
                 <Link className="btn sm" to="/register">

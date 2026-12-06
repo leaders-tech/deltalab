@@ -58,7 +58,6 @@ export const en: Messages = {
   "app.logoutFailed": "Could not log out. Please try again.",
 
   "nav.register": "Sign up",
-  "account.button": "My account",
 
   "qp.open": "Quick panel",
   "qp.close": "Close panel",
@@ -294,6 +293,7 @@ export const en: Messages = {
   "lab.noWebgl": "The 3D scene did not start: the browser does not support WebGL. Open DeltaLab in an up-to-date Chrome, Edge, Firefox or Safari.",
   "lab.wholeTable": "Whole table",
   "lab.frontView": "Front view",
+  "lab.topView": "Top view",
   "lab.tapeZoom": "Magnified part of the tape next to the ball. The tape's zero is at the pivot.",
 
   "eq.stand": "Stand",
@@ -523,7 +523,8 @@ export const en: Messages = {
   "landing.step4": "Conclusion",
   "landing.step4Text": "Compare with the reference value and estimate the uncertainty.",
   "landing.tryTitle": "Try it yourself.",
-  "landing.tryText": "Pull the bob and let go. The model computes the motion from the equations, not from a ready-made animation.",
+  "landing.tryText":
+    'Pull the bob and let go. The model computes the motion from the equations, not from a ready-made animation. We measure the period <span data-tex="T"></span> and find the acceleration <span data-tex="g"></span> with the formula <span data-tex="g = 4\\pi^2 l / T^2"></span>, as in a real experiment: at small angles you get almost 9.81.',
   "landing.tryCanvas": "3D model of a setup on a stand. Drag the bob or use the sliders below.",
   "landing.fallback": "The 3D scene did not load. Reload the page or open it in another browser.",
   "landing.pullTip": "Pull the bob and let go",

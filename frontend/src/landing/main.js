@@ -8,7 +8,7 @@ Do not copy this file. Start new interactive pages in the React app instead.
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { Pendulum, clamp } from './landingPhysics.js';
+import { Pendulum, clamp, gFromPeriod } from './landingPhysics.js';
 import { NEXT_TOPICS, topicAt } from './nextTopics';
 import 'katex/dist/katex.min.css';
 import './landing.css';
@@ -43,7 +43,12 @@ const model = new Pendulum({ length: .8, amplitude: 20 * RAD, damping: .12 });
 let angle = 20 * RAD, playing = !reduced, dragging = false, period = null, lastCross = null, heroVisible = true;
 let hero = null;
 
-function readouts() { $('periodValue').textContent = period === null ? '—' : ru(period); $('timeValue').textContent = ru(model.time, 1); }
+// g is not a constant here: it is found from the length and the measured period, as in the real experiment (#51).
+function readouts() {
+  $('periodValue').textContent = period === null ? '—' : ru(period);
+  $('gValue').textContent = period === null ? '—' : ru(gFromPeriod(model.length, period));
+  $('timeValue').textContent = ru(model.time, 1);
+}
 function syncLabels() {
   $('lengthValue').textContent = Math.round(model.length * 100) + ' ' + t('unit.cm');
   $('angleValue').textContent = ru(Math.abs(angle) / RAD, 1).replace(/[.,]0$/, '') + '°';
@@ -82,7 +87,6 @@ new IntersectionObserver((en) => { heroVisible = en[0].isIntersecting; if (heroV
 // Texts in the chosen language first (data-i18n), then the formulas: some texts hold <span data-tex> formulas.
 applyI18n(document);
 $('gUnit').dataset.tex = `\\text{${t('unit.m')}/${t('unit.s')}}^2`;
-$('gValue').textContent = ru(9.81);
 $('mechKind').textContent = t('landing.soon') + ' · ' + t(NEXT_TOPICS[0].kind);
 $('mechName').textContent = t(NEXT_TOPICS[0].name);
 $('mechText').textContent = t(NEXT_TOPICS[0].text);

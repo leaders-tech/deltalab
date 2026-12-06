@@ -91,7 +91,7 @@ export default defineConfig(({ mode }) => {
       exclude: ["tests/**", "node_modules/**", "dist/**"],
       // Tests skip CSS by default; landing.test.ts and accent.test.ts read these stylesheets as text ("?raw") to check
       // rules from reports.
-      css: { include: [/landing\.css/, /app\.css/, /langSelect\.css/] },
+      css: { include: [/landing\.css/, /app\.css/, /langSelect\.css/, /quickPanel\.css/] },
     },
   };
 });
