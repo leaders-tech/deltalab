@@ -510,6 +510,11 @@ input[type="range"]:disabled {
   gap: 18px;
 }
 
+/* "Мои проекты" has a white page background (report #58); the cards keep a thin frame so they do not vanish on it. */
+body:has(.projects-page) {
+  background: var(--paper);
+}
+
 .project-card {
   position: relative;
   display: flex;
@@ -519,7 +524,7 @@ input[type="range"]:disabled {
   border-radius: 24px;
   padding: 22px 22px 18px;
   color: var(--ink);
-  border: 1px solid transparent;
+  border: 1px solid var(--hair);
   transition:
     box-shadow 0.2s,
     transform 0.2s;

@@ -53,6 +53,25 @@ describe("landing.css", () => {
     expect(Number(/margin-top: (\d+)px/.exec(rule(".card p"))![1])).toBeLessThanOrEqual(16);
   });
 
+  it("shows the «Кому пригодится» cards as text on a white page with corner brackets (report #56)", () => {
+    expect(rule(".gray")).toContain("background: var(--paper)");
+    expect(rule(".scrolly.gray")).toContain("background: var(--paper)");
+    const card = rule(".card");
+    expect(card).toContain("background: transparent");
+    expect(card).not.toContain("border-radius");
+    // The grouped rule ".card::before, .card::after" comes first; the single rules below it place each bracket.
+    const topLeft = css.slice(css.lastIndexOf("\n.card::before {"), css.lastIndexOf("\n.card::after {"));
+    const bottomRight = css.slice(css.lastIndexOf("\n.card::after {"), css.indexOf("\n.card h3 {"));
+    expect(topLeft).toMatch(/top: 0;[\s\S]*left: 0;[\s\S]*border-top-width: 2px;[\s\S]*border-left-width: 2px/);
+    expect(bottomRight).toMatch(/right: 0;[\s\S]*bottom: 0;[\s\S]*border-right-width: 2px;[\s\S]*border-bottom-width: 2px/);
+  });
+
+  it("paints the footer white, with no blue band or line (report #57)", () => {
+    expect(rule("footer")).toContain("background: var(--paper)");
+    expect(rule("footer")).not.toContain("canvas");
+    expect(rule("footer .wrap")).not.toContain("border");
+  });
+
   it("draws a smaller ball on the stand (report #33)", () => {
     expect(Number(/const BOB_R = ([\d.]+)/.exec(main)![1])).toBeLessThan(0.3);
     expect(main).toContain("new THREE.SphereGeometry(BOB_R");

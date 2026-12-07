@@ -517,7 +517,7 @@ input[type="range"]::-moz-range-thumb {
   padding: 120px 0;
 }
 .gray {
-  background: var(--canvas);
+  background: var(--paper);
 }
 .head {
   margin-bottom: 56px;
@@ -547,7 +547,7 @@ input[type="range"]::-moz-range-thumb {
   height: 540vh;
 }
 .scrolly.gray {
-  background: var(--canvas);
+  background: var(--paper);
 }
 .sticky {
   position: sticky;
@@ -690,11 +690,34 @@ input[type="range"]::-moz-range-thumb {
   gap: 20px;
 }
 .card {
-  background: var(--paper);
-  border-radius: 28px;
-  padding: 36px 32px;
+  /* No fill and no rounded block (report #56): the card is text on the white page with small corner brackets
+     on two opposite corners, top left and bottom right. */
+  position: relative;
+  background: transparent;
+  padding: 32px 28px;
   display: flex;
   flex-direction: column;
+}
+.card::before,
+.card::after {
+  content: "";
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border: 0 solid var(--ink);
+  pointer-events: none;
+}
+.card::before {
+  top: 0;
+  left: 0;
+  border-top-width: 2px;
+  border-left-width: 2px;
+}
+.card::after {
+  right: 0;
+  bottom: 0;
+  border-right-width: 2px;
+  border-bottom-width: 2px;
 }
 .card h3 {
   font-size: 28px;
@@ -733,7 +756,8 @@ input[type="range"]::-moz-range-thumb {
   margin-top: 24px;
 }
 footer {
-  background: var(--canvas);
+  /* White, like the page: no blue band under the copyright (report #57). */
+  background: var(--paper);
   padding: 24px 0 40px;
   font-size: 12px;
   line-height: 1.33;
@@ -744,7 +768,6 @@ footer .wrap {
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  border-top: 1px solid var(--hair);
   padding-top: 20px;
 }
 

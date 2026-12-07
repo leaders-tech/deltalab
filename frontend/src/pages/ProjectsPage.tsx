@@ -202,7 +202,7 @@ export function ProjectsPage() {
   }, []);
 
   return (
-    <main className="page">
+    <main className="page projects-page">
       <SectionTabs />
       <div className="page-head">
         <div>
