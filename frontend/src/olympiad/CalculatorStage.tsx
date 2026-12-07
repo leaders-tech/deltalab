@@ -11,6 +11,7 @@ Copy this file as a starting point for the 3D window of another olympiad topic.
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { CalculatorScene, type DisplayLine } from "./CalculatorScene";
+import { loadPhysics, physicsLoaded } from "./lab3d/physics";
 import { FullscreenButton, useFullscreen } from "../shared/Fullscreen";
 import { t, type Key } from "../shared/i18n";
 
@@ -31,16 +32,27 @@ export function CalculatorStage({ lines }: Props) {
   const fullscreen = useFullscreen(boxRef);
 
   useEffect(() => {
-    if (!canvasRef.current) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
     let created: CalculatorScene | null = null;
-    try {
-      created = new CalculatorScene(canvasRef.current, { onHold: setHolding });
-    } catch {
-      setFailed(true);
-      return;
-    }
-    setScene(created);
-    return () => created?.dispose();
+    let gone = false;
+    // The physics engine is loaded once (WebAssembly); the table is built when it is there.
+    const make = () => {
+      if (gone) return;
+      try {
+        created = new CalculatorScene(canvas, { onHold: setHolding });
+      } catch {
+        setFailed(true);
+        return;
+      }
+      setScene(created);
+    };
+    if (physicsLoaded()) make();
+    else loadPhysics().then(make, () => !gone && setFailed(true));
+    return () => {
+      gone = true;
+      created?.dispose();
+    };
   }, []);
 
   const key = lines.map((line) => `${line.symbol}${line.text}`).join("|");

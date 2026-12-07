@@ -1,14 +1,18 @@
 /*
 This file is the physics of liquid in a vessel for the 3D lab tables (§ 2.2 and the ones to come). A vessel is a surface
 of revolution (a vase, a jug, a measuring cylinder): its inner radius is a function of the height above the inner
-bottom. For any tilt of the vessel the free surface of the liquid is a horizontal plane, so the liquid is everything
-inside the vessel that lies below that plane. From this the file gives the volume below a plane, the plane for a given
-volume, the outline of the free surface, and how much the vessel holds before it spills over its lowest point of the rim.
-Everything is exact arithmetic (no random noise), in millimetres and cubic millimetres; the frame of a vessel has its
-origin on the axis at the inner bottom, the y axis along the axis.
+bottom. The free surface of the liquid is a plane perpendicular to the effective gravity (level when the vessel is
+still, tilted while it sloshes), so the liquid is everything inside the vessel below that plane. From this the file gives
+the volume below a plane, the plane for a given volume, the centre of mass of the liquid, the outline of the surface,
+the flow over the rim (the weir law Q = C·⅔·√(2g)·∫h^{3/2}dl over the part of the rim under the surface), the frequency
+of sloshing, and the radius and the break-up of a falling stream (continuity Q = πr²v, Rayleigh–Plateau).
+Everything is exact arithmetic (no random noise), in millimetres and cubic millimetres unless a function says
+otherwise; the frame of a vessel has its origin on the axis at the inner bottom, the y axis along the axis.
 Edit this file when the physics of liquids changes; update fluid.test.ts too.
 Copy this file as a starting point for another liquid or another vessel shape.
 */
+
+import { G, WATER } from "./physics";
 
 export type Vec3 = { x: number; y: number; z: number };
 
@@ -116,6 +120,40 @@ export class Basin {
   }
 
   /**
+  The centre of mass (mm, frame of the vessel) of the liquid below the plane u·p = d. Each slice of the vessel is a disc
+  cut by a straight line; the centre of such a segment lies −⅔·(r² − x0²)^{3/2} / A from the centre along the cut.
+  */
+  centroid(u: Vec3, d: number): Vec3 {
+    const s = Math.hypot(u.x, u.z);
+    let volume = 0;
+    let along = 0;
+    let height = 0;
+    for (let k = 0; k < SLICES; k += 1) {
+      const r = this.radii[k];
+      const y = this.mids[k];
+      let area: number;
+      let x: number;
+      if (s < UPRIGHT) {
+        const below = u.y >= 0 ? y * u.y <= d : y * u.y <= d;
+        area = below ? Math.PI * r * r : 0;
+        x = 0;
+      } else {
+        const x0 = (d - u.y * y) / s;
+        area = discArea(r, x0);
+        x = area > 0 && Math.abs(x0) < r ? (-(2 / 3) * (r * r - x0 * x0) ** 1.5) / area : 0;
+      }
+      volume += area;
+      along += area * x;
+      height += area * y;
+    }
+    if (volume <= 0) return { x: 0, y: 0, z: 0 };
+    const a = along / volume;
+    const hx = s < UPRIGHT ? 0 : u.x / s;
+    const hz = s < UPRIGHT ? 0 : u.z / s;
+    return { x: hx * a, y: height / volume, z: hz * a };
+  }
+
+  /**
   The outline of the free surface: the points of the plane u·p = d that are inside the vessel, in the frame of the
   vessel, in order round the outline; empty when the plane does not meet the inside.
   */
@@ -210,7 +248,7 @@ export function lowestLip(lips: Vec3[], u: Vec3): { point: Vec3; level: number }
 }
 
 /** A ring of `count` points at the height y and the radius r (the rim of a round vessel). */
-export function ring(r: number, y: number, count = 36): Vec3[] {
+export function ring(r: number, y: number, count = 72): Vec3[] {
   return Array.from({ length: count }, (_, i) => ({ x: r * Math.cos((i / count) * Math.PI * 2), y, z: r * Math.sin((i / count) * Math.PI * 2) }));
 }
 
@@ -219,58 +257,77 @@ export function volumeHeld(basin: Basin, lips: Vec3[], u: Vec3): number {
   return basin.volumeBelow(u, lowestLip(lips, u).level);
 }
 
-/**
-How the water runs over the lip: what is above the plane through the lip runs out with the time constant `tau` seconds,
-so a vessel tilted a little lets drops out and one tilted a lot a stream. Returns the volume left and the volume gone.
-*/
-export function spill(volume: number, held: number, tau: number, seconds: number): { left: number; gone: number } {
-  if (volume <= held || seconds <= 0) return { left: volume, gone: 0 };
-  const left = held + (volume - held) * Math.exp(-seconds / tau);
-  return { left, gone: volume - left };
-}
-
-/** The area (mm²) of a flat outline of points, such as the free surface from Basin.surface. */
-export function outlineArea(points: Vec3[]): number {
-  let x = 0;
-  let y = 0;
-  let z = 0;
-  for (let i = 0; i < points.length; i += 1) {
-    const a = points[i];
-    const b = points[(i + 1) % points.length];
-    x += a.y * b.z - a.z * b.y;
-    y += a.z * b.x - a.x * b.z;
-    z += a.x * b.y - a.y * b.x;
-  }
-  return Math.hypot(x, y, z) / 2;
-}
+/** The discharge coefficient of a sharp rim (a thin-walled weir). */
+export const WEIR = 0.62;
 
 /**
-How fast the water leaves the lip, m/s. The water above the plane through the lip (`excess`, mm³) lies over the free
-surface (`area`, mm²) as a layer h = excess / area thick, and it runs over the edge at about √(g·h), as over a weir:
-a thin layer dribbles off the lip, a thick one is thrown further. A layer of a few millimetres gives 0.1–0.3 m/s.
+The flow over the rim of a vessel: the rim is a closed loop of points (frame of the vessel, mm); where a piece of it
+lies under the surface u·p = d by the head h, the water runs over it as over a sharp weir, dQ = C·⅔·√(2g)·h^{3/2}·dl.
+Returns the flow (m³/s), where the water leaves (the flow-weighted middle of the wet part of the rim, mm), the mean head
+(mm, flow-weighted) and the width of the wet part (mm). Nothing runs (rate 0) when the whole rim is above the surface.
 */
-export function lipSpeed(excess: number, area: number): number {
-  if (!(excess > 0) || !(area > 0)) return 0;
-  return Math.sqrt((9.81 * excess) / area / 1000);
+export function crest(lips: Vec3[], u: Vec3, d: number): { rate: number; point: Vec3; head: number; width: number } {
+  let rate = 0;
+  let width = 0;
+  let head = 0;
+  const point = { x: 0, y: 0, z: 0 };
+  const n = lips.length;
+  for (let i = 0; i < n; i += 1) {
+    const a = lips[i];
+    const b = lips[(i + 1) % n];
+    const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 };
+    const h = d - (u.x * m.x + u.y * m.y + u.z * m.z);
+    if (h <= 0) continue;
+    // Only the part of the piece across the flow counts: its length in the plane of the surface.
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const dz = b.z - a.z;
+    const dot = dx * u.x + dy * u.y + dz * u.z;
+    const length = Math.sqrt(Math.max(dx * dx + dy * dy + dz * dz - dot * dot, 0));
+    const q = WEIR * (2 / 3) * Math.sqrt(2 * G) * (h * 1e-3) ** 1.5 * length * 1e-3;
+    rate += q;
+    width += length;
+    head += q * h;
+    point.x += q * m.x;
+    point.y += q * m.y;
+    point.z += q * m.z;
+  }
+  if (rate <= 0) return { rate: 0, point: lips[0], head: 0, width: 0 };
+  return { rate, point: { x: point.x / rate, y: point.y / rate, z: point.z / rate }, head: head / rate, width };
 }
 
-/** The path of a drop thrown from `from` with the velocity `v` (m/s) under gravity; positions in metres, stopped by `stop`. */
-export function fall(
-  from: Vec3,
-  v: Vec3,
-  stop: (p: Vec3) => boolean,
-  step = 0.004,
-  limit = 1.2,
-): { points: Vec3[]; end: Vec3 } {
-  const g = 9.81;
-  const points: Vec3[] = [{ ...from }];
-  let p = { ...from };
-  let velocity = { ...v };
-  for (let t = 0; t < limit; t += step) {
-    velocity = { x: velocity.x, y: velocity.y - g * step, z: velocity.z };
-    p = { x: p.x + velocity.x * step, y: p.y + velocity.y * step, z: p.z + velocity.z * step };
-    points.push({ ...p });
-    if (stop(p)) break;
-  }
-  return { points, end: p };
+/**
+How fast the water leaves the rim, m/s: over a weir the layer gets thinner down to the critical depth ⅔h and runs at
+√(g·⅔h). A thin layer dribbles off, a thick one is thrown further.
+*/
+export function crestSpeed(head: number): number {
+  return head > 0 ? Math.sqrt(G * (2 / 3) * head * 1e-3) : 0;
 }
+
+/**
+The angular frequency (rad/s) of the first sloshing mode of liquid of depth `depth` in a round vessel of radius `radius`
+(both mm): ω² = (1.841·g/R)·tanh(1.841·h/R) (1.841 is the first zero of J1′). A narrow cylinder sloshes fast, a wide vase slowly.
+*/
+export function sloshFrequency(radius: number, depth: number): number {
+  if (radius <= 0) return 0;
+  const k = 1.841 / (radius * 1e-3);
+  return Math.sqrt(G * k * Math.tanh(k * Math.max(depth, 0.5) * 1e-3));
+}
+
+/** The radius (m) of a round stream carrying `rate` m³/s at the speed `speed` m/s: Q = πr²v, it narrows as it falls. */
+export function streamRadius(rate: number, speed: number): number {
+  return rate > 0 && speed > 0 ? Math.sqrt(rate / (Math.PI * speed)) : 0;
+}
+
+/**
+The time (s) after which a falling stream of radius r (m) breaks into drops (Rayleigh–Plateau instability): the time
+scale is √(ρr³/σ); a real stream with the small shakes of a hand breaks after about 18 of them.
+*/
+export function breakupTime(radius: number): number {
+  return 18 * Math.sqrt((WATER.density * radius ** 3) / WATER.tension);
+}
+
+/** A falling drop of water has about this volume, m³ (≈ 0.05 ml): a slow flow drips instead of running. */
+export const DROP = 5e-8;
+/** Below this flow (m³/s) the water leaves the rim drop by drop. */
+export const DRIP_RATE = 4e-7;

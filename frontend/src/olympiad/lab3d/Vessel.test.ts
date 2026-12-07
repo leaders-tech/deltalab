@@ -1,188 +1,233 @@
 /*
-This file tests the vessels of the 3D lab tables (Vessel.ts): a tilted vessel lets water out only past its lip, the
-free surface stays level, the water never appears from nowhere (a jug is refilled only while it stands on the table),
-the water that ran out is the water that was lost (the volume balance), the stream leaves the lip as fast as the layer
-over it lets it, and the vessel a stream falls into keeps the water, also when the stream hits its wall from inside.
-Edit this file when Vessel.ts changes.
-Copy a test pattern here when another kind of container is added.
+This file tests the vessels and the water of the 3D lab tables (Vessel.ts, Water.ts, LabWorld.ts) as a whole world:
+an upright vessel keeps its water, a tilted one pours over its lowest side and a jug through its spout, the poured water
+ends in the vessel under the stream or in a puddle and none is made or lost on the way, a slow flow drips in drops of
+0.05 ml, the free surface sloshes with the frequency of the first mode and calms down, the water makes the vessel heavier
+and is at its centre of mass, a floating block sinks into the water by ρ_block/ρ_water of its height and a sunk one
+raises the level by V/S (Archimedes).
+Edit this file when Vessel.ts, Water.ts or LabWorld.ts change.
+Copy a test pattern here when another kind of container or liquid is added.
 */
 
 import * as THREE from "three";
-import { describe, expect, it } from "vitest";
-import { lipSpeed, outlineArea, ring, volumeHeld } from "./fluid";
-import { roundHull } from "./LabBody";
-import { traceStream, Vessel, type Outflow, type VesselSpec } from "./Vessel";
+import { beforeAll, describe, expect, it } from "vitest";
+import { DROP, ring, sloshFrequency } from "./fluid";
+import { LabBody, latheWall, MM, SURFACES } from "./LabBody";
+import { LabWorld } from "./LabWorld";
+import { loadPhysics, WATER } from "./physics";
+import { spoutLoop, Vessel, type VesselSpec } from "./Vessel";
 
-const spec = (extra: Partial<VesselSpec> = {}): VesselSpec => ({
-  name: "cup",
-  mass: 0.2,
-  footprint: [[0, 0, 30]],
-  height: 110,
-  lift: 20,
-  hull: roundHull(30, 30, 110),
-  interior: { height: 100, radius: () => 25 },
-  bottom: 10,
-  wall: 3,
-  lips: ring(25, 100),
-  tau: 0.2,
-  ...extra,
+beforeAll(async () => {
+  await loadPhysics();
 });
 
-const full = Math.PI * 25 * 25 * 100 / 1000;
+/** A glass tube of inner radius R and depth H on a 6 mm bottom (mm). */
+const R = 25;
+const H = 100;
+const cup = (name: string, extra: Partial<VesselSpec> = {}): Vessel =>
+  new Vessel({
+    name,
+    parts: [{ kind: "cylinder", radius: R + 3, height: 6, at: [0, 3, 0], mass: 0.1 }, ...latheWall(() => R, 6, 6 + H, { bands: 6, sectors: 16, mass: 0.1, thick: 3 })],
+    surface: SURFACES.glass,
+    height: 6 + H,
+    lift: 20,
+    interior: { height: H, radius: () => R },
+    bottom: 6,
+    wall: 3,
+    lips: ring(R, H),
+    ...extra,
+  });
+const ml = (depth: number) => (Math.PI * R * R * depth) / 1000;
 
-function tilted(vessel: Vessel, lean: number): void {
-  vessel.state = "held";
-  vessel.lean.set(lean, 0);
-  vessel.orient();
+function run(lab: LabWorld, seconds: number, each?: () => void): void {
+  for (let t = 0; t < seconds; t += 1 / 60) {
+    each?.();
+    lab.step(1 / 60);
+  }
 }
 
-describe("Vessel", () => {
-  it("holds all its water upright and pours nothing", () => {
-    const cup = new Vessel(spec());
-    cup.volume = full * 0.9;
-    expect(cup.pour(1)).toBeNull();
-    expect(cup.volume).toBeCloseTo(full * 0.9, 9);
+describe("a vessel with water", () => {
+  it("standing upright keeps all its water, and the surface is level at V/S", () => {
+    const lab = new LabWorld({ width: 1, depth: 1 });
+    const a = lab.add(cup("a"));
+    a.place(0, 0);
+    a.volume = ml(60);
+    run(lab, 1.5);
+    expect(a.volume).toBeCloseTo(ml(60), 6);
+    expect(Math.abs(a.surfaceHeight() - (6 + 60) * MM)).toBeLessThan(0.0003);
+    expect(lab.water.spilt()).toBe(0);
   });
 
-  it("keeps the free surface level: its height in the scene is the same upright and tilted a little (same volume, below the lip)", () => {
-    const cup = new Vessel(spec());
-    cup.volume = full * 0.3;
-    const upright = cup.surfaceHeight();
-    expect(upright).toBeCloseTo((10 + (100 * 0.3)) * 0.001, 3);
-    tilted(cup, 0.15);
-    expect(Math.abs(cup.surfaceHeight() - upright)).toBeLessThan(0.0015);
-    const u = cup.up();
-    expect(u.x).toBeLessThan(0);
+  it("is heavier by the water, with the centre of mass of the water inside it", () => {
+    const lab = new LabWorld({ width: 1, depth: 1 });
+    const a = lab.add(cup("a"));
+    a.place(0, 0);
+    const empty = a.totalMass();
+    a.volume = ml(80);
+    run(lab, 0.2);
+    expect(a.totalMass() - empty).toBeCloseTo(ml(80) * 1e-6 * WATER.density, 3);
+    const com = a.rigid!.localCom();
+    expect(com.y).toBeGreaterThan(0.02);
   });
 
-  it("pours past the lip when tilted, only the water above the lip, and the balance is right", () => {
-    const cup = new Vessel(spec());
-    cup.volume = full * 0.9;
-    tilted(cup, 0.9);
-    const before = cup.volume;
-    let lost = 0;
-    for (let i = 0; i < 300; i += 1) {
-      const flow = cup.pour(1 / 60);
-      if (flow) {
-        lost += flow.ml;
-        expect(flow.rate).toBeGreaterThan(0);
-        // The stream leaves downhill: the lowest point of the rim is on the side the vessel leans to.
-        expect(flow.direction.x).toBeGreaterThan(0.9);
-      }
+  it("tilted in the hand pours over its lowest side into the vessel under it; no water is made or lost", () => {
+    const lab = new LabWorld({ width: 1.2, depth: 0.8 });
+    const a = lab.add(cup("a"));
+    const b = lab.add(cup("b"));
+    a.place(-0.03, 0);
+    b.place(0.06, 0);
+    a.volume = ml(70);
+    run(lab, 0.3);
+    const total = lab.totalWater();
+    // Taken by the rim and carried slowly over the other cup, a little above its mouth.
+    a.grab(a.toWorld(new THREE.Vector3(0, 0.106, 0)));
+    a.handGoal.set(0.035, 0.17, 0);
+    run(lab, 1.5);
+    expect(a.volume).toBeCloseTo(ml(70), 3);
+    run(lab, 5, () => a.lean.set(Math.min(a.lean.x + 0.008, 1.6), 0));
+    expect(a.volume).toBeLessThan(ml(5));
+    expect(b.volume).toBeGreaterThan(ml(60));
+    expect(lab.totalWater()).toBeCloseTo(total, 6);
+  });
+
+  it("let go upside down pours everything out onto the table, and the puddle holds it all", () => {
+    const lab = new LabWorld({ width: 1.2, depth: 0.8 });
+    const a = lab.add(cup("a"));
+    a.place(0, 0);
+    a.volume = ml(40);
+    run(lab, 0.2);
+    a.grab(a.toWorld(new THREE.Vector3(0, 0.05, 0)));
+    a.handGoal.y = 0.25;
+    run(lab, 3, () => a.lean.set(Math.min(a.lean.x + 0.05, 2.9), 0));
+    expect(a.volume).toBeLessThan(0.5);
+    run(lab, 1);
+    expect(lab.totalWater()).toBeCloseTo(ml(40), 6);
+    expect(lab.water.spilt()).toBeGreaterThan(ml(40) - 0.5);
+  });
+
+  it("drips drop by drop when barely tilted: each drop is 0.05 ml", () => {
+    const lab = new LabWorld({ width: 1, depth: 1 });
+    const a = lab.add(cup("a"));
+    a.place(0, 0);
+    a.volume = ml(H - 0.3);
+    run(lab, 0.2);
+    a.grab(a.toWorld(new THREE.Vector3(0, 0.05, 0)));
+    a.handGoal.y = 0.15;
+    run(lab, 0.5);
+    a.lean.set(0.012, 0);
+    let drops = 0;
+    run(lab, 2, () => {
+      drops = Math.max(drops, lab.water.inFlight());
+    });
+    expect(a.volume).toBeLessThan(ml(H - 0.3));
+    // Never more than a few drops in the air at once, each DROP.
+    expect(drops).toBeLessThan(10 * DROP * 1e6);
+  });
+
+  it("a jug pours through its spout: the stream leaves at the notch, not over the rim", () => {
+    const lab = new LabWorld({ width: 1, depth: 1 });
+    const jug = lab.add(cup("jug", { lips: spoutLoop(R, H, R + 10, 4, 0.35) }));
+    jug.place(0, 0);
+    jug.volume = ml(85);
+    run(lab, 0.2);
+    jug.grab(jug.toWorld(new THREE.Vector3(0, 0.05, 0)));
+    jug.handGoal.y = 0.2;
+    run(lab, 0.5);
+    let from: THREE.Vector3 | null = null;
+    run(lab, 2, () => {
+      jug.lean.set(Math.min(jug.lean.x + 0.01, 0.6), 0);
+      if (from) return;
+      const out = jug.pour(1 / 240);
+      if (out) from = jug.toLocal(out.from);
+    });
+    expect(from).not.toBeNull();
+    expect(from!.x / MM).toBeGreaterThan(R + 5);
+    expect(Math.abs(from!.z / MM)).toBeLessThan(6);
+  });
+
+  it("sloshes with the frequency of the first mode and calms down", () => {
+    const lab = new LabWorld({ width: 1, depth: 1 });
+    const a = lab.add(cup("a"));
+    a.place(0, 0);
+    a.volume = ml(50);
+    run(lab, 1);
+    a.normal.set(Math.sin(0.08), Math.cos(0.08), 0);
+    const crossings: number[] = [];
+    let last = a.normal.x;
+    for (let i = 0; i < 240 * 1.5; i += 1) {
+      lab.step(1 / 240);
+      if (last > 0 && a.normal.x <= 0) crossings.push(lab.time);
+      last = a.normal.x;
     }
-    expect(lost).toBeGreaterThan(5);
-    expect(before - cup.volume).toBeCloseTo(lost, 6);
-    // What is left is what the tilted vessel holds: less than before, more than nothing.
-    expect(cup.volume).toBeGreaterThan(0);
-    expect(cup.volume).toBeLessThan(before);
-    // Nothing more runs once the water is below the lip.
-    expect(cup.pour(1)).toBeNull();
+    const period = (crossings[crossings.length - 1] - crossings[0]) / (crossings.length - 1);
+    expect((2 * Math.PI) / period / sloshFrequency(R, 50)).toBeCloseTo(1, 1);
+    run(lab, 5);
+    expect(a.sloshAngle()).toBeLessThan(0.002);
   });
 
-  it("pours more the more it is tilted (drops, then a stream)", () => {
-    const rates: number[] = [];
-    for (const lean of [0.7, 0.9, 1.1]) {
-      const cup = new Vessel(spec());
-      cup.volume = full * 0.95;
-      tilted(cup, lean);
-      rates.push(cup.pour(0.05)?.rate ?? 0);
-    }
-    expect(rates[0]).toBeGreaterThanOrEqual(0);
-    expect(rates[1]).toBeGreaterThan(rates[0]);
-    expect(rates[2]).toBeGreaterThan(rates[1]);
-  });
-
-  it("runs dry when turned upside down", () => {
-    const cup = new Vessel(spec());
-    cup.volume = full * 0.5;
-    tilted(cup, Math.PI);
-    for (let i = 0; i < 600; i += 1) cup.pour(1 / 60);
-    expect(cup.volume).toBeLessThan(0.01);
-  });
-
-  it("is refilled from the tap only while it stands on the table, and never above the refill volume", () => {
-    const jug = new Vessel(spec({ refill: 30 }));
-    jug.volume = 5;
-    jug.pour(0.1);
-    expect(jug.volume).toBeGreaterThan(5);
-    for (let i = 0; i < 100; i += 1) jug.pour(0.1);
-    expect(jug.volume).toBeCloseTo(30, 9);
-    jug.volume = 5;
-    jug.state = "held";
-    jug.pour(1);
-    expect(jug.volume).toBe(5);
-    const cup = new Vessel(spec());
-    cup.pour(1);
-    expect(cup.volume).toBe(0);
-  });
-
-  it("tells the points of the inside and of the glass apart", () => {
-    const cup = new Vessel(spec());
-    cup.position.set(0.1, 0, 0.1);
-    const inside = new THREE.Vector3(0.1, 0.05, 0.1);
-    expect(cup.holds(inside)).toBe(true);
-    expect(cup.inGlass(inside)).toBe(false);
-    const glass = new THREE.Vector3(0.1 + 26 * 0.001, 0.05, 0.1);
-    expect(cup.holds(glass)).toBe(false);
-    expect(cup.inGlass(glass)).toBe(true);
-    expect(cup.inGlass(new THREE.Vector3(0.1, 0.004, 0.1))).toBe(true);
-    expect(cup.inGlass(new THREE.Vector3(0.3, 0.05, 0.1))).toBe(false);
+  it("a carried vessel that stops sharply sloshes over its rim when full", () => {
+    const lab = new LabWorld({ width: 1.4, depth: 1 });
+    const a = lab.add(cup("a"));
+    a.place(-0.3, 0);
+    a.volume = ml(H - 2);
+    run(lab, 0.3);
+    a.grab(a.toWorld(new THREE.Vector3(0, 0.05, 0)));
+    a.handGoal.y = 0.15;
+    run(lab, 0.6);
+    a.handGoal.x = 0.3;
+    run(lab, 1.5);
+    expect(a.volume).toBeLessThan(ml(H - 2) - 0.5);
+    expect(lab.water.spilt()).toBeGreaterThan(0.5);
   });
 });
 
-describe("the stream", () => {
-  it("leaves the lip at about √(g·h) of the layer over it: slowly for a thin layer, a little faster for a thicker one", () => {
-    expect(outlineArea(ring(25, 0, 72))).toBeCloseTo(Math.PI * 25 * 25, -1);
-    // A layer 5 mm thick: √(9.81 · 0.005) ≈ 0.22 m/s.
-    expect(lipSpeed(5 * 1000, 1000)).toBeCloseTo(Math.sqrt(9.81 * 0.005), 9);
-    expect(lipSpeed(0, 1000)).toBe(0);
-    // A cup tilted slowly: only a little water stands above the lip, 1 ml and then 6 ml.
-    const speeds: number[] = [];
-    for (const over of [1, 6]) {
-      const cup = new Vessel(spec());
-      tilted(cup, 0.6);
-      cup.volume = volumeHeld(cup.basin, cup.inner.lips, cup.up()) / 1000 + over;
-      speeds.push(cup.pour(1 / 60)?.speed ?? 0);
-    }
-    expect(speeds[0]).toBeGreaterThan(0.02);
-    expect(speeds[1]).toBeGreaterThan(speeds[0]);
-    // Water running over a lip is not a jet from a hose: a few tenths of a metre per second at most.
-    expect(speeds[1]).toBeLessThan(0.4);
+describe("Archimedes", () => {
+  const wide = (): Vessel =>
+    new Vessel({
+      name: "tank",
+      parts: [{ kind: "cylinder", radius: 63, height: 6, at: [0, 3, 0], mass: 0.6 }, ...latheWall(() => 60, 6, 126, { bands: 6, sectors: 20, mass: 0.6, thick: 3 })],
+      surface: SURFACES.glass,
+      height: 126,
+      lift: 20,
+      interior: { height: 120, radius: () => 60 },
+      bottom: 6,
+      wall: 3,
+      lips: ring(60, 120),
+    });
+  const block = (density: number): LabBody =>
+    new LabBody({ name: "block", parts: [{ kind: "box", size: [40, 30, 40], at: [0, 15, 0], mass: density * 40 * 30 * 40 * 1e-9 }], surface: SURFACES.wood, height: 30, lift: 10 });
+
+  it("a wooden block floats with ρ_wood/ρ_water of its height under water, and the level rises by m/(ρS)", () => {
+    const lab = new LabWorld({ width: 1, depth: 1 });
+    const tank = lab.add(wide());
+    tank.place(0, 0);
+    tank.volume = (Math.PI * 60 * 60 * 60) / 1000;
+    const wood = lab.add(block(600));
+    wood.place(0.3, 0.3);
+    run(lab, 1);
+    const before = tank.surfaceHeight();
+    wood.place(0, 0, 0, 0.12);
+    run(lab, 5);
+    const level = tank.surfaceHeight();
+    const under = level - wood.position.y;
+    expect(under / 0.03).toBeCloseTo(600 / WATER.density, 1);
+    const rise = wood.mass / WATER.density / (Math.PI * 0.06 * 0.06);
+    expect(level - before).toBeCloseTo(rise, 4);
   });
 
-  const stream = (x: number, y: number, dx: number, speed: number): Outflow => ({
-    from: new THREE.Vector3(x, y, 0),
-    direction: new THREE.Vector3(dx, 0, 0),
-    speed,
-    rate: 30,
-    ml: 0.5,
-  });
-
-  it("stays in the vessel it falls into through the mouth, also when it then hits the inner wall", () => {
-    const cylinder = new Vessel(spec());
-    // Over the mouth (inner radius 25 mm, rim 110 mm above the table), thrown sideways: it gets in and hits the wall inside.
-    const { target, end } = traceStream(stream(-0.02, 0.16, 1, 0.3), [cylinder]);
-    expect(target).toBe(cylinder);
-    expect(end.y).toBeGreaterThan(0.011);
-    expect(end.x).toBeGreaterThan(0.024);
-  });
-
-  it("falls straight into the water of the vessel under it", () => {
-    const cylinder = new Vessel(spec());
-    cylinder.volume = full * 0.5;
-    const { target, end } = traceStream(stream(0, 0.16, 1, 0.02), [cylinder]);
-    expect(target).toBe(cylinder);
-    expect(end.y).toBeCloseTo(cylinder.surfaceHeight(), 2);
-  });
-
-  it("runs to the table when it hits the outside of the glass or misses the vessel", () => {
-    const cylinder = new Vessel(spec());
-    // From the side, below the rim height when it gets there: it hits the outside of the glass.
-    const outside = traceStream(stream(0.06, 0.16, -1, 0.3), [cylinder]);
-    expect(outside.target).toBeNull();
-    expect(cylinder.inGlass(outside.end)).toBe(true);
-    const missed = traceStream(stream(0.1, 0.16, 1, 0.3), [cylinder]);
-    expect(missed.target).toBeNull();
-    expect(missed.end.y).toBe(0);
+  it("a steel block sinks to the bottom and raises the level by its whole volume over the area", () => {
+    const lab = new LabWorld({ width: 1, depth: 1 });
+    const tank = lab.add(wide());
+    tank.place(0, 0);
+    tank.volume = (Math.PI * 60 * 60 * 60) / 1000;
+    const steel = lab.add(block(7800));
+    steel.place(0.3, 0.3);
+    run(lab, 1);
+    const before = tank.surfaceHeight();
+    steel.place(0, 0, 0, 0.12);
+    run(lab, 4);
+    expect(steel.position.y - tank.position.y).toBeLessThan(0.0065);
+    const rise = (40 * 30 * 40) / (Math.PI * 60 * 60);
+    expect((tank.surfaceHeight() - before) / MM).toBeCloseTo(rise, 1);
   });
 });

@@ -55,8 +55,9 @@ export default defineConfig(({ mode }) => {
     appType: "mpa",
     plugins: [react(), appFallback()],
     build: {
-      // three.js alone is about 0.6 MB; it is loaded only by the landing page and the lab.
-      chunkSizeWarningLimit: 1300,
+      // three.js alone is about 0.6 MB; it is loaded only by the landing page and the lab. The physics engine of the
+      // olympiad tables (Rapier, WebAssembly inside, about 4.3 MB, 1.7 MB gzipped) is its own chunk, loaded only there.
+      chunkSizeWarningLimit: 4500,
       rollupOptions: {
         input: {
           landing: resolve(__dirname, "index.html"),

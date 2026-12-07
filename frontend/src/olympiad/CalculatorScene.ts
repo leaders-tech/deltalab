@@ -1,7 +1,8 @@
 /*
 This file is the lab table of the topic § 2.3 in 3D: a pocket calculator with real keys, a slip of paper with the numbers of
-the exercise and a pencil, on a bench (lab3d/Bench.ts). Everything can be taken with the mouse held on it, carried, leaned,
-turned and put down. The keys go down under the finger as long as the mouse button is held and the calculator counts
+the exercise and a pencil, on a bench (lab3d/Bench.ts). Everything is a rigid body of real shape and mass: the calculator
+stands on rubber feet, the pencil is a hexagonal prism (it rolls a little and stops on a face), the slip is a sheet of
+paper. Everything can be taken with the mouse held on it, carried, leaned, turned and let go; physics does the rest. The keys go down under the finger as long as the mouse button is held and the calculator counts
 (calc.ts): press them with the mouse, or type the digits and the signs on the keyboard while the picture has the focus.
 The display shows the typed number and the operation that waits for the second one.
 Edit this file when the calculator, the slip, the pencil, the light or the camera change.
@@ -13,7 +14,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { fitView } from "../lab/scene";
 import { type CalcKey, type CalcState, displayText, KEY_ROWS, keyFor, pendingText, press, START } from "./calc";
 import { Bench } from "./lab3d/Bench";
-import { boxHull, LabBody, MM } from "./lab3d/LabBody";
+import { LabBody, MM, SURFACES } from "./lab3d/LabBody";
 import { DECIMAL, t } from "../shared/i18n";
 
 /** One line of the slip: the symbol of the quantity and its number with all the digits. */
@@ -121,15 +122,10 @@ class Calculator extends LabBody {
   ) {
     super({
       name: "calculator",
-      mass: 0.1,
-      footprint: [
-        [0, -45, 40],
-        [0, 0, 40],
-        [0, 45, 40],
-      ],
+      parts: [{ kind: "box", size: [BODY.width / MM, BODY.height / MM, BODY.length / MM], at: [0, BODY.height / MM / 2, 0], round: 5, mass: 0.1 }],
+      surface: SURFACES.rubber,
       height: BODY.height / MM,
       lift: 18,
-      hull: boxHull(BODY.width / MM, BODY.height / MM, BODY.length / MM),
     });
     const body = new THREE.Mesh(new RoundedBoxGeometry(BODY.width, BODY.height, BODY.length, 4, 0.006), new THREE.MeshStandardMaterial({ color: 0x2d3338, roughness: 0.45 }));
     body.position.y = BODY.height / 2;
@@ -272,7 +268,14 @@ export class CalculatorScene extends Bench {
     // The slip: a sheet of paper with the numbers of the exercise.
     const paper = new THREE.MeshStandardMaterial({ color: 0xfbf9f1, roughness: 0.9 });
     this.slipMaterial = new THREE.MeshBasicMaterial({ map: slipTexture([]), toneMapped: false });
-    this.slip = new LabBody({ name: "slip", mass: 0.005, footprint: [], height: SLIP.thickness / MM, lift: 8, hull: boxHull(SLIP.width / MM, SLIP.thickness / MM, SLIP.depth / MM) });
+    this.slip = new LabBody({
+      name: "slip",
+      parts: [{ kind: "box", size: [SLIP.width / MM, SLIP.thickness / MM, SLIP.depth / MM], at: [0, SLIP.thickness / MM / 2, 0], mass: 0.0013 }],
+      surface: SURFACES.paper,
+      height: SLIP.thickness / MM,
+      lift: 8,
+      ccd: true,
+    });
     const sheet = new THREE.Mesh(new THREE.BoxGeometry(SLIP.width, SLIP.thickness, SLIP.depth), [paper, paper, this.slipMaterial, paper, paper, paper]);
     sheet.position.y = SLIP.thickness / 2;
     sheet.receiveShadow = true;
@@ -281,31 +284,33 @@ export class CalculatorScene extends Bench {
     this.track(sheet.geometry, paper, this.slipMaterial);
     this.addBody(this.slip);
 
-    // The pencil: it lies along x on the table.
+    // The pencil: a hexagonal prism of wood lying on a face; for the engine a square bar as wide as the hexagon across
+    // its flats (so it lies still on any face, as a hexagonal pencil does), and a short bar for the sharpened end.
+    const flat = PENCIL.radius * Math.cos(Math.PI / 6) / MM;
+    const half = PENCIL.length / MM / 2;
     this.pencil = new LabBody({
       name: "pencil",
-      mass: 0.006,
-      footprint: [
-        [-55, 0, 5],
-        [0, 0, 5],
-        [55, 0, 5],
+      parts: [
+        { kind: "box", size: [2 * half - 14, 2 * flat, 2 * flat], at: [7, flat, 0], mass: 0.0055 },
+        { kind: "box", size: [14, flat, flat], at: [-half + 7, flat, 0], mass: 0.0005 },
       ],
-      height: (2 * PENCIL.radius) / MM,
+      surface: SURFACES.wood,
+      height: 2 * flat,
       lift: 10,
-      hull: boxHull(PENCIL.length / MM, (2 * PENCIL.radius) / MM, (2 * PENCIL.radius) / MM),
+      ccd: true,
     });
     const woodBody = new THREE.Mesh(new THREE.CylinderGeometry(PENCIL.radius, PENCIL.radius, PENCIL.length - 0.012, 6), new THREE.MeshStandardMaterial({ color: 0xe0b341, roughness: 0.55 }));
     woodBody.rotation.z = Math.PI / 2;
-    woodBody.position.set(0.004, PENCIL.radius, 0);
+    woodBody.position.set(0.004, PENCIL.radius * Math.cos(Math.PI / 6), 0);
     const cone = new THREE.Mesh(new THREE.ConeGeometry(PENCIL.radius, 0.014, 6), new THREE.MeshStandardMaterial({ color: 0xd9b88f, roughness: 0.7 }));
     cone.rotation.z = Math.PI / 2;
-    cone.position.set(-PENCIL.length / 2 + 0.007, PENCIL.radius, 0);
+    cone.position.set(-PENCIL.length / 2 + 0.007, PENCIL.radius * Math.cos(Math.PI / 6), 0);
     const lead = new THREE.Mesh(new THREE.ConeGeometry(0.0009, 0.003, 6), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.5 }));
     lead.rotation.z = Math.PI / 2;
-    lead.position.set(-PENCIL.length / 2 - 0.0005, PENCIL.radius, 0);
+    lead.position.set(-PENCIL.length / 2 - 0.0005, PENCIL.radius * Math.cos(Math.PI / 6), 0);
     const eraser = new THREE.Mesh(new THREE.CylinderGeometry(PENCIL.radius * 0.95, PENCIL.radius * 0.95, 0.008, 12), new THREE.MeshStandardMaterial({ color: 0xe58a97, roughness: 0.8 }));
     eraser.rotation.z = Math.PI / 2;
-    eraser.position.set(PENCIL.length / 2 - 0.004, PENCIL.radius, 0);
+    eraser.position.set(PENCIL.length / 2 - 0.004, PENCIL.radius * Math.cos(Math.PI / 6), 0);
     this.pencil.group.add(woodBody, cone, lead, eraser);
     this.pencil.group.traverse((item) => {
       item.castShadow = true;
@@ -336,7 +341,7 @@ export class CalculatorScene extends Bench {
         hand: (name: string, x: number, y: number, z: number, lean: number) => {
           const body = this.bodies.find((item) => item.spec.name === name);
           if (!body) return;
-          if (body.state !== "held") body.grab(body.position.clone().add(new THREE.Vector3(0, 0.01, 0)));
+          if (body.state !== "held") body.grab(body.toWorld(new THREE.Vector3(0, (body.spec.height * MM) / 2, 0)));
           body.handGoal.set(x * MM, y * MM, z * MM);
           body.lean.set(lean, 0);
         },
@@ -353,14 +358,7 @@ export class CalculatorScene extends Bench {
       [this.slip, PLACES.slip],
       [this.pencil, PLACES.pencil],
     ];
-    for (const [body, place] of items) {
-      body.position.set(place.x, 0, place.z);
-      body.yaw = place.yaw;
-      body.lean.set(0, 0);
-      body.state = "rest";
-      body.orient();
-      body.apply();
-    }
+    for (const [body, place] of items) body.place(place.x, place.z, place.yaw);
     this.dirty = true;
   }
 

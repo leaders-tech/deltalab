@@ -25,6 +25,9 @@ const stage = vi.hoisted(() => ({
   touch: [] as number[][],
 }));
 
+// The physics engine (WebAssembly) is not needed by a stand-in scene.
+vi.mock("./lab3d/physics", () => ({ loadPhysics: () => Promise.resolve(), physicsLoaded: () => true }));
+
 vi.mock("./VaseScene", () => ({
   VaseScene: class {
     static mmPerMl = 1;

@@ -1,13 +1,15 @@
 /*
 This file tests the water of the 3D lab tables (fluid.ts) against formulas: the area of a disc cut by a line, the volume
 of a tilted round vessel against the exact cylinder cut by a plane, the plane found back from a volume, the lowest point of the
-rim, the water held by a tilted vessel, the spilling over the lip and the path of a thrown drop.
+rim, the water held by a tilted vessel, the centre of mass of the liquid, the weir law of the flow over the rim, the
+frequency of sloshing, and the radius and the break-up of a falling stream.
 Edit this file when fluid.ts changes.
 Copy a test pattern here when another 3D scene gets its own liquid.
 */
 
 import { describe, expect, it } from "vitest";
-import { Basin, discArea, fall, lowestLip, ring, spill, volumeHeld } from "./fluid";
+import { Basin, breakupTime, crest, crestSpeed, discArea, lowestLip, ring, sloshFrequency, streamRadius, volumeHeld, WEIR } from "./fluid";
+import { G } from "./physics";
 
 const R = 20;
 const H = 100;
@@ -124,37 +126,66 @@ describe("rim and spilling", () => {
     expect(volumeHeld(tube, lips, u)).toBeGreaterThan(0);
   });
 
-  it("lets the water above the lip run out with the time constant, and keeps what is below", () => {
-    expect(spill(100, 120, 0.3, 1)).toEqual({ left: 100, gone: 0 });
-    expect(spill(100, 40, 0.3, 0)).toEqual({ left: 100, gone: 0 });
-    const step = spill(100, 40, 0.3, 0.3);
-    expect(step.left).toBeCloseTo(40 + 60 / Math.E, 9);
-    expect(step.gone + step.left).toBeCloseTo(100, 9);
-    // Many short steps give the same as one long step (the law does not depend on the frame rate).
-    let volume = 100;
-    for (let i = 0; i < 30; i += 1) volume = spill(volume, 40, 0.3, 0.01).left;
-    expect(volume).toBeCloseTo(step.left, 9);
+  it("lets nothing over a rim that is all above the surface", () => {
+    expect(crest(lips, { x: 0, y: 1, z: 0 }, H - 1).rate).toBe(0);
+  });
+
+  it("runs over a level rim by the weir law Q = C·⅔·√(2g)·L·h^{3/2}, L the whole rim", () => {
+    for (const h of [0.5, 1, 2, 4]) {
+      const flow = crest(ring(R, H, 720), { x: 0, y: 1, z: 0 }, H + h);
+      const expected = WEIR * (2 / 3) * Math.sqrt(2 * G) * 2 * Math.PI * R * 1e-3 * (h * 1e-3) ** 1.5;
+      expect(flow.rate / expected).toBeCloseTo(1, 3);
+      expect(flow.head).toBeCloseTo(h, 6);
+      expect(flow.width).toBeCloseTo(2 * Math.PI * R, 0);
+    }
+  });
+
+  it("runs over the lowest side of a tilted rim only, and more as the surface rises", () => {
+    const u = unit(0.3, 1);
+    const low = lowestLip(lips, u).level;
+    const a = crest(lips, u, low + 0.5);
+    const b = crest(lips, u, low + 2);
+    expect(a.rate).toBeGreaterThan(0);
+    expect(b.rate).toBeGreaterThan(a.rate * Math.pow(4, 1.5));
+    expect(a.point.x).toBeLessThan(-0.9 * R);
+    expect(a.width).toBeLessThan(b.width);
+  });
+
+  it("throws the water off the rim at √(g·⅔h)", () => {
+    expect(crestSpeed(0)).toBe(0);
+    expect(crestSpeed(3)).toBeCloseTo(Math.sqrt(G * 0.002), 9);
   });
 });
 
-describe("fall", () => {
-  it("drops straight down from rest: s = gt²/2", () => {
-    const { points, end } = fall({ x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 0 }, (p) => p.y <= 0, 0.001);
-    const time = (points.length - 1) * 0.001;
-    expect(end.y).toBeLessThanOrEqual(0);
-    expect(time).toBeCloseTo(Math.sqrt(2 / 9.81), 1);
-    expect(end.x).toBe(0);
+describe("the liquid inside", () => {
+  it("has its centre of mass at half the depth in an upright tube, and toward the low side when tilted", () => {
+    const up = tube.centroid({ x: 0, y: 1, z: 0 }, 40);
+    expect(up.y).toBeCloseTo(20, 0);
+    expect(Math.hypot(up.x, up.z)).toBeLessThan(1e-9);
+    const u = unit(0.4, 1);
+    const d = tube.planeFor(u, Math.PI * R * R * 40);
+    const tilted = tube.centroid(u, d);
+    // The water lies toward −x (the low side), its centre of mass by the exact cut cylinder: x̄ = −R² tanθ / (4h̄).
+    expect(tilted.x).toBeCloseTo((-R * R * 0.4) / (4 * 40), 1);
+    expect(tilted.y).toBeCloseTo(20 + (R * R * 0.16) / (8 * 40), 1);
   });
 
-  it("is thrown forward with a constant horizontal velocity", () => {
-    const { points, end } = fall({ x: 0, y: 0.5, z: 0 }, { x: 1, y: 0, z: 0 }, (p) => p.y <= 0, 0.001);
-    const time = (points.length - 1) * 0.001;
-    expect(end.x).toBeCloseTo(1 * time, 2);
-    expect(end.x).toBeCloseTo(Math.sqrt((2 * 0.5) / 9.81), 1);
+  it("sloshes with ω² = (1.841g/R)·tanh(1.841h/R): faster in a narrow vessel, slower when shallow", () => {
+    const deep = sloshFrequency(20, 100);
+    expect(deep).toBeCloseTo(Math.sqrt((1.841 * G) / 0.02), 6);
+    expect(sloshFrequency(10, 100)).toBeGreaterThan(deep);
+    expect(sloshFrequency(20, 3)).toBeLessThan(deep);
+  });
+});
+
+describe("a falling stream", () => {
+  it("narrows as it speeds up: πr²v = Q", () => {
+    const q = 5e-6;
+    for (const v of [0.2, 1, 2]) expect(Math.PI * streamRadius(q, v) ** 2 * v).toBeCloseTo(q, 12);
+    expect(streamRadius(q, 2)).toBeLessThan(streamRadius(q, 0.2));
   });
 
-  it("stops when the stop function says so and does not run forever", () => {
-    expect(fall({ x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 0 }, () => true).points).toHaveLength(2);
-    expect(fall({ x: 0, y: 1000, z: 0 }, { x: 0, y: 0, z: 0 }, () => false, 0.01, 0.5).points.length).toBeLessThanOrEqual(52);
+  it("breaks into drops later the thicker it is (time ∝ r^{3/2})", () => {
+    expect(breakupTime(0.002) / breakupTime(0.001)).toBeCloseTo(Math.pow(2, 1.5), 6);
   });
 });

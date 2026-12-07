@@ -19,11 +19,17 @@
   `TablesTopic.tsx` for its block, register the block in `TOPIC_PAGES` of `OlympiadTopicPage.tsx`, texts in all three
   locales. Equipment models follow the physics-first rule: the page never prints the true values. Equipment is 3D
   (three.js, like the lab): `MatchboxScene.ts` is the example of a 3D table with optional magnifiers; its dev server exposes
-  `canvas.olympDebug` for the Playwright drag test. `lab3d/` is the engine of the 3D lab tables: `LabBody.ts` (a body with mass, footprint, hull, lift; held by the
-  point under the mouse, `grab`/`stepHeld`/`release`, leans with the arrow keys, turns with Q and E, `separate`/`shove`
-  keep bodies apart), `fluid.ts` (water: `Basin` volume under a tilted plane, `lowestLip`, `spill`, `fall`), `Vessel.ts`
-  (a body with water, pours over the lowest lip, refills a jug), `Bench.ts` (renderer, pointer, keys, streams, puddles,
-  `onCalm`); a new scene extends `Bench`. `VaseScene.ts` (§ 2.2) is the example of glass and water, `CalculatorScene.ts`
+  `canvas.olympDebug` for the Playwright drag test. `lab3d/` is the engine of the 3D lab tables, the base of the future free lab: real rigid-body physics on Rapier
+  (WebAssembly, its own lazy chunk; `physics.ts` loads it — `loadPhysics()` before a scene is built — and holds g, water
+  constants, the fixed step 1/240 s). `LabBody.ts` (a rigid body made of `box`/`cylinder` parts with mass, `SURFACES`
+  friction and bounce, volume samples; round feet stand on small balls, walls of vessels are `latheWall` slabs — no convex
+  hulls: the engine lets things sink through them; the hand drives a held body by velocities, `release` puts an upright
+  body down, R straightens), `LabWorld.ts` (the world without a picture: table with walls, fixed steps, hand, sloshing,
+  Archimedes, pouring; the tests drive it directly), `fluid.ts` (`Basin` volume under a tilted plane and its centroid,
+  weir flow `crest`, `sloshFrequency`, stream radius and break-up), `Vessel.ts` (a body with water: surface normal follows
+  g − a, pours by the weir law, water mass at its centre of mass, meniscus and ripples), `Water.ts` (parcels in flight,
+  drops, splashes, puddles; water is never made or lost), `materials.ts` (refracting water, Fresnel glass), `Bench.ts`
+  (renderer, pointer, keys, `onCalm`; only body meshes take the mouse, never water or lines); a new scene extends `Bench`. `VaseScene.ts` (§ 2.2) is the example of glass and water, `CalculatorScene.ts`
   (§ 2.3) of pressable parts (`userData.press` on a mesh + `body.press(id, down)`; the logic is in `calc.ts`). Dev
   servers expose `canvas.vaseDebug` / `canvas.calcDebug` for the Playwright tests (screen points, body states, display).
   Tests: `lab3d/*.test.ts` (pure math and bodies), `VaseScene.test.ts` (sizes), the page tests replace the scene with a

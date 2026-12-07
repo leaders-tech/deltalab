@@ -41,9 +41,10 @@ describe("RecordTopic", () => {
     expect(screen.getByText(/§ 2\.3\./)).toBeInTheDocument();
   });
 
-  it("shows the numbers of the slip and the first exercise, and the calculator window says so without WebGL", () => {
+  it("shows the numbers of the slip and the first exercise, and the calculator window says so without WebGL", async () => {
     const { container } = render(<RecordTopic />);
-    expect(screen.getByText(/WebGL/)).toBeInTheDocument();
+    // The table is built after the physics engine has loaded; without WebGL it then says so.
+    expect(await screen.findByText(/WebGL/, undefined, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByText("Задача 1 из 6")).toBeInTheDocument();
     expect(screen.getByText("Верных записей: 0 из 6")).toBeInTheDocument();
     expect(container.textContent).toMatch(/87,4519/);

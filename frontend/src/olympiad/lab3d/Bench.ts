@@ -1,22 +1,22 @@
 /*
 This file is the 3D lab table for the topics of the olympiad section: a dark bench, the light, the camera the student
-can turn, and the objects on it (LabBody.ts, Vessel.ts). The student holds the mouse button on an object to take it,
-carries it where he likes, leans it with the arrow keys (Shift: slowly), turns it round with Q and E, raises and lowers
-it with the wheel or PageUp and PageDown, and lets go of the button to put it down: it falls to the table and stands
-upright. Parts of an object that are made to be pressed (the keys of a calculator) are pressed, not carried. Water runs
-by the physics of fluid.ts: it leaves a tilted vessel over the lowest point of the rim at the speed of the layer over the
-lip, flies as a stream and ends in another vessel (also when it hits its wall from inside), on the outside of a glass or
-on the table, where it makes a puddle (Vessel.ts traceStream). A body let go lands on the table or on the top of the body
-under it and never falls through another one (LabBody.ts landingFloor).
-Edit this file when the controls, the light or the way things move on the table change.
+can turn, and the physical world on it (LabWorld.ts: rigid bodies, vessels, water). The student holds the mouse button
+on an object to take it: the hand carries it after the cursor, the arrow keys lean it (Shift: slowly), Q and E turn it
+round, R stands it upright, the wheel or PageUp and PageDown raise and lower it; letting go of the button lets it go,
+and from then on only physics moves it: it falls, slides, rolls, tips over or stands, pushes the others. Parts of an
+object made to be pressed (the keys of a calculator) are pressed, not carried. Only what is drawn of a body takes the
+mouse: the water, the streams and the puddles never do.
+Edit this file when the controls, the light or the camera change.
 Copy this file as a starting point for the table of another topic (VaseScene.ts is an example).
 */
 
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { keepOnTable, LabBody, landingFloor, LEAN_SPEED, LEAN_SPEED_FINE, MM, separate, shove, TURN_SPEED } from "./LabBody";
-import { traceStream, Vessel } from "./Vessel";
+import { LabBody, LEAN_SPEED, LEAN_SPEED_FINE, MM, TURN_SPEED } from "./LabBody";
+import { LabWorld } from "./LabWorld";
+import { physicsLoaded } from "./physics";
+import type { Vessel } from "./Vessel";
 
 export type BenchOptions = {
   /** The table: width, depth, colour. Metres. */
@@ -34,15 +34,12 @@ export type BenchEvents = {
 
 const HOLD_HEIGHT_MAX = 0.3;
 
-type Puddle = { x: number; z: number; ml: number; mesh: THREE.Mesh };
-
 export abstract class Bench {
   protected renderer: THREE.WebGLRenderer;
   protected scene = new THREE.Scene();
   protected camera = new THREE.PerspectiveCamera(30, 1, 0.005, 5);
   protected controls: OrbitControls;
-  protected bodies: LabBody[] = [];
-  protected vessels: Vessel[] = [];
+  protected readonly lab: LabWorld;
   protected held: LabBody | null = null;
   protected disposables: { dispose: () => void }[] = [];
   protected dirty = true;
@@ -57,12 +54,8 @@ export abstract class Bench {
   private cursor: THREE.Vector2 | null = null;
   private dragOffset = new THREE.Vector2();
   private pressed: { body: LabBody; id: string } | null = null;
-  private streams = new Map<Vessel, THREE.Mesh>();
-  private puddles: Puddle[] = [];
   private activity = false;
   private quiet = 0;
-  private streaming = false;
-  private waterStream: THREE.Material;
   private halfWidth: number;
   private halfDepth: number;
 
@@ -71,6 +64,8 @@ export abstract class Bench {
     protected options: BenchOptions,
     protected events: BenchEvents = {},
   ) {
+    if (!physicsLoaded()) throw new Error("The physics engine is not loaded: await loadPhysics() first");
+    this.lab = new LabWorld({ width: options.table.width, depth: options.table.depth });
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -79,6 +74,9 @@ export abstract class Bench {
     this.renderer.localClippingEnabled = true;
     this.halfWidth = options.table.width / 2 - 0.03;
     this.halfDepth = options.table.depth / 2 - 0.03;
+    // The wall behind the table has the colour of the page behind 3D (#e1e7ed). It is drawn, not left transparent:
+    // water refracts what is behind it, and a transparent wall would make it look milky white.
+    this.scene.background = new THREE.Color(0xe1e7ed);
 
     // Light for glass (#49): the room gives the glass its bright edges, a key light from the front left lights the
     // things, a cool light from behind outlines the glass and the water.
@@ -107,8 +105,10 @@ export abstract class Bench {
     table.receiveShadow = true;
     this.scene.add(table);
     this.track(table.geometry, table.material as THREE.Material);
-    this.waterStream = new THREE.MeshPhysicalMaterial({ color: 0x5fb2e6, roughness: 0.1, transparent: true, opacity: 0.7, depthWrite: false });
-    this.track(this.waterStream);
+    this.scene.add(this.lab.water.group);
+    // Lines and points are picked only when the ray really passes through them (the default reach is a whole metre).
+    this.raycaster.params.Line = { threshold: 0.0005 };
+    this.raycaster.params.Points = { threshold: 0.0005 };
 
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
@@ -146,12 +146,18 @@ export abstract class Bench {
     this.disposables.push(...items);
   }
 
+  protected get bodies(): LabBody[] {
+    return this.lab.bodies;
+  }
+
+  protected get vessels(): Vessel[] {
+    return this.lab.vessels;
+  }
+
   protected addBody<T extends LabBody>(body: T): T {
-    this.bodies.push(body);
-    if (body instanceof Vessel) this.vessels.push(body);
-    this.scene.add(body.group);
     body.orient();
-    body.apply();
+    this.lab.add(body);
+    this.scene.add(body.group);
     return body;
   }
 
@@ -192,12 +198,7 @@ export abstract class Bench {
 
   /** Wipes the puddles off the table. */
   wipe(): void {
-    for (const puddle of this.puddles) {
-      this.scene.remove(puddle.mesh);
-      puddle.mesh.geometry.dispose();
-      (puddle.mesh.material as THREE.Material).dispose();
-    }
-    this.puddles = [];
+    this.lab.water.wipe();
     this.dirty = true;
   }
 
@@ -335,7 +336,7 @@ export abstract class Bench {
   private onKeyDown = (event: KeyboardEvent): void => {
     if (event.code === "ShiftLeft" || event.code === "ShiftRight") this.keys.add(event.code);
     if (!this.held || Bench.typing(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyQ", "KeyE", "PageUp", "PageDown"].includes(event.code)) {
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyQ", "KeyE", "KeyR", "PageUp", "PageDown"].includes(event.code)) {
       this.keys.add(event.code);
       event.preventDefault();
     } else if (event.code === "Escape") {
@@ -369,86 +370,11 @@ export abstract class Bench {
       body.leanBy((sideways.x * right + forward.x * away) * speed, (sideways.y * right + forward.y * away) * speed);
     }
     if (turn) body.yaw += turn * TURN_SPEED * seconds;
+    if (this.keys.has("KeyR")) body.straighten(seconds);
     if (rise) {
       body.handGoal.y = Math.min(Math.max(body.handGoal.y + rise * 0.15 * seconds, 0), HOLD_HEIGHT_MAX);
       this.anchor();
     }
-  }
-
-  // ---- water ------------------------------------------------------------------------------------------------------
-
-  private addPuddle(x: number, z: number, ml: number): void {
-    let puddle = this.puddles.find((p) => Math.hypot(p.x - x, p.z - z) < 0.045);
-    if (!puddle && this.puddles.length >= 10) puddle = this.puddles[0];
-    if (!puddle) {
-      const mesh = new THREE.Mesh(
-        new THREE.CircleGeometry(1, 40),
-        new THREE.MeshPhysicalMaterial({ color: 0x5fb2e6, roughness: 0.05, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
-      );
-      mesh.rotation.x = -Math.PI / 2;
-      mesh.position.y = 0.0004;
-      mesh.userData.noPick = true;
-      mesh.renderOrder = 1;
-      this.scene.add(mesh);
-      puddle = { x, z, ml: 0, mesh };
-      this.puddles.push(puddle);
-    }
-    const total = puddle.ml + ml;
-    puddle.x = (puddle.x * puddle.ml + x * ml) / total;
-    puddle.z = (puddle.z * puddle.ml + z * ml) / total;
-    puddle.ml = total;
-    // A puddle 2.5 mm deep.
-    const radius = Math.min(0.11, Math.sqrt((puddle.ml * 1000) / (Math.PI * 2.5)) * MM);
-    puddle.mesh.position.x = puddle.x;
-    puddle.mesh.position.z = puddle.z;
-    puddle.mesh.scale.set(radius, radius, 1);
-    this.dirty = true;
-  }
-
-  private updateFluids(seconds: number): void {
-    const active = new Set<Vessel>();
-    for (const vessel of this.vessels) {
-      const out = vessel.pour(seconds);
-      if (!out) continue;
-      const { points, end, target } = traceStream(
-        out,
-        this.vessels.filter((other) => other !== vessel),
-      );
-      if (target) target.volume += out.ml;
-      else this.addPuddle(end.x, end.z, out.ml);
-      this.showStream(vessel, points, out.rate);
-      active.add(vessel);
-    }
-    for (const [vessel, mesh] of this.streams) {
-      if (!active.has(vessel) && mesh.visible) {
-        mesh.visible = false;
-        this.dirty = true;
-      }
-    }
-    this.streaming = active.size > 0;
-    if (this.streaming) this.activity = true;
-  }
-
-  private showStream(vessel: Vessel, points: THREE.Vector3[], rate: number): void {
-    let mesh = this.streams.get(vessel);
-    if (!mesh) {
-      mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.waterStream);
-      mesh.renderOrder = 5;
-      mesh.userData.noPick = true;
-      this.scene.add(mesh);
-      this.streams.set(vessel, mesh);
-    }
-    mesh.geometry.dispose();
-    const keep = points.filter((_, i) => i % 4 === 0 || i === points.length - 1);
-    if (keep.length < 2) {
-      mesh.visible = false;
-      return;
-    }
-    const curve = new THREE.CatmullRomCurve3(keep);
-    const radius = (0.45 + 0.4 * Math.sqrt(Math.max(rate, 0))) * MM;
-    mesh.geometry = new THREE.TubeGeometry(curve, Math.max(keep.length * 2, 6), radius, 8, false);
-    mesh.visible = true;
-    this.dirty = true;
   }
 
   // ---- the loop ---------------------------------------------------------------------------------------------------
@@ -467,29 +393,23 @@ export abstract class Bench {
   step(seconds: number, shift = false): void {
     this.camera.updateMatrixWorld();
     this.control(seconds, shift);
-    let moved = false;
-    for (const body of this.bodies) {
-      if (body.state === "held") {
-        body.stepHeld(seconds);
-        shove(body, this.bodies);
-        moved = true;
-      } else {
-        const floor = landingFloor(body, this.bodies);
-        if (body.state === "falling" || body.lean.lengthSq() > 0 || Math.abs(body.lowest() - floor) > 1e-5) {
-          if (body.state === "rest") body.state = "falling";
-          moved = body.stepFree(seconds, floor) || moved;
-        }
-      }
+    if (this.held) {
+      const goal = this.held.handGoal;
+      goal.x = Math.min(Math.max(goal.x, -this.halfWidth), this.halfWidth);
+      goal.z = Math.min(Math.max(goal.z, -this.halfDepth), this.halfDepth);
     }
-    if (separate(this.bodies, seconds)) moved = true;
-    for (const body of this.bodies) keepOnTable(body, this.halfWidth, this.halfDepth);
-    this.updateFluids(seconds);
-    for (const vessel of this.vessels) vessel.refresh();
-    if (moved) {
-      this.activity = true;
+    const moved = this.lab.step(seconds);
+    let waving = false;
+    for (const vessel of this.vessels) {
+      vessel.refresh();
+      if (vessel.volume > 0 && vessel.sloshAngle() > 2e-4) waving = true;
+    }
+    if (this.lab.water.render()) this.dirty = true;
+    if (moved || waving) {
+      this.activity = this.activity || moved;
       this.dirty = true;
     }
-    const still = !this.held && !this.streaming && !moved && this.bodies.every((body) => body.state === "rest");
+    const still = !this.held && !moved && this.lab.calm();
     if (still) {
       this.quiet += seconds;
       if (this.activity && this.quiet >= (this.options.calm ?? 0.35)) {
@@ -541,7 +461,7 @@ export abstract class Bench {
   bodyState(name: string): { x: number; y: number; z: number; lean: number; state: string } | null {
     const body = this.bodies.find((b) => b.spec.name === name);
     if (!body) return null;
-    return { x: body.position.x / MM, y: body.position.y / MM, z: body.position.z / MM, lean: body.lean.length(), state: body.state };
+    return { x: body.position.x / MM, y: body.position.y / MM, z: body.position.z / MM, lean: body.tilt(), state: body.state };
   }
 
   dispose(): void {
@@ -556,9 +476,7 @@ export abstract class Bench {
     window.removeEventListener("blur", this.onBlur);
     this.resizeObserver.disconnect();
     this.controls.dispose();
-    for (const vessel of this.vessels) vessel.dispose();
-    for (const mesh of this.streams.values()) mesh.geometry.dispose();
-    this.wipe();
+    this.lab.dispose();
     for (const item of this.disposables) item.dispose();
     this.scene.environment?.dispose();
     this.renderer.dispose();

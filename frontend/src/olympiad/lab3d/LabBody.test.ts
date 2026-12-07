@@ -1,193 +1,217 @@
 /*
-This file tests the objects of the 3D lab tables (LabBody.ts): a body is taken by a point and follows the hand, leans and turns
-as the keys say, never goes under the table, falls and stands upright when let go (about its middle, without jumping
-aside), lands on the top of a body under it or slides off it, shoves what stands in its way only when it is not higher
-than that, and the bodies on the table do not go through each other.
-Edit this file when LabBody.ts changes.
-Copy a test pattern here when another kind of object is added to the lab.
+This file tests the rigid bodies of the 3D lab tables (LabBody.ts in LabWorld.ts) against the laws they must obey:
+free fall s = gt²/2, rest on the table without creeping, sliding to a stop after v²/(2μg), tipping over beyond the
+angle where the centre of mass passes the edge of the foot (and standing up again before it), standing on another body,
+falling into a hollow glass, the hand that carries and turns a body but cannot push it through the table, and the table
+edges that keep everything on it.
+Edit this file when LabBody.ts or LabWorld.ts change.
+Copy a test pattern here when another kind of body is added.
 */
 
 import * as THREE from "three";
-import { describe, expect, it } from "vitest";
-import { boxHull, keepOnTable, LabBody, landingFloor, LEAN_MAX, MM, roundHull, separate, shove, type BodySpec } from "./LabBody";
+import { beforeAll, describe, expect, it } from "vitest";
+import { LabBody, latheWall, MM, SURFACES, type BodySpec } from "./LabBody";
+import { LabWorld } from "./LabWorld";
+import { G, loadPhysics } from "./physics";
 
-function block(name: string, mass: number, radius: number, height: number): LabBody {
-  const spec: BodySpec = { name, mass, footprint: [[0, 0, radius]], height, lift: 20, hull: roundHull(radius, radius, height) };
-  return new LabBody(spec);
-}
+beforeAll(async () => {
+  await loadPhysics();
+});
 
-function run(body: LabBody, seconds: number, step = 1 / 60): void {
-  for (let t = 0; t < seconds; t += step) {
-    if (body.state === "held") body.stepHeld(step);
-    else body.stepFree(step);
+const box = (name: string, size: [number, number, number], mass: number, extra: Partial<BodySpec> = {}): LabBody =>
+  new LabBody({ name, parts: [{ kind: "box", size, at: [0, size[1] / 2, 0], mass }], surface: SURFACES.wood, height: size[1], lift: 10, ...extra });
+
+function run(lab: LabWorld, seconds: number, each?: () => void): void {
+  for (let t = 0; t < seconds; t += 1 / 60) {
+    each?.();
+    lab.step(1 / 60);
   }
 }
 
-describe("LabBody in the hand", () => {
-  it("is taken by a point, rises by its lift and follows the hand", () => {
-    const body = block("a", 0.2, 30, 100);
-    body.grab(new THREE.Vector3(0, 0.05, 0));
-    expect(body.state).toBe("held");
-    expect(body.handGoal.y).toBeCloseTo(0.05 + 20 * MM, 9);
-    body.handGoal.set(0.1, 0.12, -0.05);
-    run(body, 1);
-    // The held point is where the hand is.
-    expect(body.hand.x).toBeCloseTo(0.1, 3);
-    expect(body.position.x).toBeCloseTo(0.1, 3);
-    expect(body.position.z).toBeCloseTo(-0.05, 3);
-    expect(body.position.y).toBeCloseTo(0.12 - 0.05, 3);
+describe("a body on the table", () => {
+  it("falls freely by s = gt²/2 before it touches anything", () => {
+    const lab = new LabWorld({ width: 1, depth: 1 });
+    const body = lab.add(box("b", [30, 30, 30], 0.1));
+    body.place(0, 0, 0, 0.3);
+    run(lab, 0.15);
+    const t = lab.time;
+    expect(t).toBeGreaterThan(0.14);
+    expect(body.position.y).toBeCloseTo(0.3 - (G * t * t) / 2, 3);
   });
 
-  it("never goes under the table, the hand gives way", () => {
-    const body = block("a", 0.2, 30, 100);
-    body.grab(new THREE.Vector3(0, 0.05, 0));
-    body.handGoal.y = 0;
-    run(body, 1);
-    expect(body.lowest()).toBeGreaterThanOrEqual(-1e-6);
-  });
-
-  it("leans in the given direction, at most LEAN_MAX, and the lowest point stays on the table", () => {
-    const body = block("a", 0.2, 30, 100);
-    body.grab(new THREE.Vector3(0, 0.05, 0));
-    body.handGoal.set(0, 0.2, 0);
-    body.leanBy(1, 0);
-    body.orient();
-    // The top goes toward +x: the local up axis points to +x.
-    const top = new THREE.Vector3(0, 1, 0).applyQuaternion(body.quaternion);
-    expect(top.x).toBeGreaterThan(0.5);
-    body.leanBy(10, 0);
-    expect(body.lean.length()).toBeCloseTo(LEAN_MAX, 9);
-    run(body, 1);
-    expect(body.lowest()).toBeGreaterThanOrEqual(-1e-6);
-  });
-
-  it("turns about the vertical axis with yaw and keeps its footprint circles on the right place", () => {
-    const body = new LabBody({ name: "ruler", mass: 0.06, footprint: [[100, 0, 10]], height: 5, lift: 10, hull: boxHull(200, 5, 30) });
-    body.position.set(0.5, 0, 0.2);
-    body.yaw = Math.PI / 2;
-    const [[x, z, r]] = body.circles();
-    expect(x).toBeCloseTo(0.5, 6);
-    expect(z).toBeCloseTo(0.2 - 0.1, 6);
-    expect(r).toBeCloseTo(0.01, 9);
-  });
-});
-
-describe("LabBody let go", () => {
-  it("falls to the table, stands upright and is at rest", () => {
-    const body = block("a", 0.2, 30, 100);
-    body.grab(new THREE.Vector3(0, 0.05, 0));
-    body.handGoal.set(0, 0.3, 0);
-    body.leanBy(0.8, 0.2);
-    run(body, 1);
-    body.release();
-    expect(body.state).toBe("falling");
-    run(body, 3);
+  it("lands, stands still on the table and does not creep (rest within a fraction of a millimetre)", () => {
+    const lab = new LabWorld({ width: 1, depth: 1 });
+    const body = lab.add(box("b", [40, 20, 60], 0.2));
+    body.place(0.05, -0.02, 0.3, 0.05);
+    run(lab, 2);
     expect(body.state).toBe("rest");
-    expect(body.lean.length()).toBe(0);
-    expect(body.lowest()).toBeCloseTo(0, 4);
-    expect(body.position.y).toBeCloseTo(0, 4);
+    expect(Math.abs(body.position.y)).toBeLessThan(0.0005);
+    const before = body.position.clone();
+    run(lab, 2);
+    expect(body.position.distanceTo(before)).toBeLessThan(1e-4);
+    expect(body.tilt()).toBeLessThan(0.01);
   });
 
-  it("rights itself about its middle: let go leaning, it does not jump aside", () => {
-    const body = block("a", 0.2, 30, 100);
-    body.position.set(0, 0.2, 0);
-    body.lean.set(1.2, 0);
-    body.orient();
-    const middle = body.middle();
-    body.state = "falling";
-    run(body, 3);
-    expect(body.state).toBe("rest");
-    expect(body.lean.length()).toBe(0);
-    expect(body.position.x).toBeCloseTo(middle.x, 4);
-    expect(body.position.z).toBeCloseTo(middle.z, 4);
+  it("slides to a stop after v²/(2μg), μ the mean of the two surfaces", () => {
+    const lab = new LabWorld({ width: 2, depth: 1 });
+    const body = lab.add(box("b", [40, 20, 40], 0.2));
+    body.place(-0.5, 0, 0);
+    run(lab, 0.2);
+    body.rigid!.setLinvel({ x: 0.5, y: 0, z: 0 }, true);
+    run(lab, 1.5);
+    const mu = (SURFACES.wood.friction + 0.5) / 2;
+    const expected = (0.5 * 0.5) / (2 * mu * G);
+    expect(Math.abs(body.position.x + 0.5 - expected) / expected).toBeLessThan(0.15);
   });
 
-  it("falls with gravity: a drop of 0.2 m takes about √(2h/g)", () => {
-    const body = block("a", 0.2, 30, 100);
-    body.position.y = 0.2;
-    body.state = "falling";
-    let time = 0;
-    const step = 1 / 240;
-    while ((body.state as string) !== "rest" && time < 2) {
-      body.stepFree(step);
-      time += step;
+  it("tips over when leaned past the edge of its foot (atan r/h of the centre), and stands up again before it", () => {
+    // A cylinder 20 mm wide, 100 mm tall: the critical lean is atan(10/50) ≈ 11.3°.
+    const tall = (): LabBody => new LabBody({ name: "c", parts: [{ kind: "cylinder", radius: 10, height: 100, at: [0, 50, 0], mass: 0.08 }], surface: SURFACES.wood, height: 100, lift: 10 });
+    for (const [lean, falls] of [
+      [0.14, false],
+      [0.24, true],
+    ] as const) {
+      const lab = new LabWorld({ width: 1, depth: 1 });
+      const body = lab.add(tall());
+      body.place(0, 0);
+      // Turned about its edge on the table, standing still at that lean.
+      body.lean.set(lean, 0);
+      body.orient();
+      const edge = new THREE.Vector3(10 * MM, 0, 0).applyQuaternion(body.quaternion);
+      body.rigid!.setRotation({ x: body.quaternion.x, y: body.quaternion.y, z: body.quaternion.z, w: body.quaternion.w }, true);
+      body.rigid!.setTranslation({ x: 10 * MM - edge.x, y: -edge.y + 0.0002, z: 0 }, true);
+      run(lab, 2.5);
+      if (falls) expect(body.tilt()).toBeGreaterThan(1.3);
+      else expect(body.tilt()).toBeLessThan(0.02);
     }
-    expect(time).toBeGreaterThan(Math.sqrt((2 * 0.2) / 9.81) - 0.03);
-    expect(time).toBeLessThan(Math.sqrt((2 * 0.2) / 9.81) + 0.15);
+  });
+
+  it("stands on another body it is let go over (a pencil on a calculator), not in it", () => {
+    const lab = new LabWorld({ width: 1, depth: 1 });
+    const base = lab.add(box("calculator", [80, 14, 140], 0.1, { surface: SURFACES.rubber }));
+    const pencil = lab.add(box("pencil", [150, 7, 7], 0.006, { ccd: true }));
+    base.place(0, 0);
+    pencil.place(0, 0, 0, 0.08);
+    run(lab, 2);
+    expect(pencil.position.y).toBeGreaterThan(0.0135);
+    expect(pencil.position.y).toBeLessThan(0.0150);
+  });
+
+  it("falls into a hollow glass and lies on its bottom, inside the wall", () => {
+    const lab = new LabWorld({ width: 1, depth: 1 });
+    const glass = lab.add(
+      new LabBody({
+        name: "glass",
+        parts: [{ kind: "cylinder", radius: 33, height: 8, at: [0, 4, 0], mass: 0.15 }, ...latheWall(() => 30, 8, 100, { bands: 6, sectors: 14, mass: 0.15, thick: 3 })],
+        surface: SURFACES.glass,
+        height: 100,
+        lift: 10,
+      }),
+    );
+    const cube = lab.add(box("cube", [12, 12, 12], 0.01, { ccd: true }));
+    glass.place(0, 0);
+    cube.place(0.004, 0.003, 0, 0.2);
+    run(lab, 2);
+    expect(cube.position.y).toBeGreaterThan(0.0075);
+    expect(cube.position.y).toBeLessThan(0.0095);
+    expect(Math.hypot(cube.position.x - glass.position.x, cube.position.z - glass.position.z)).toBeLessThan(0.03);
+    expect(glass.tilt()).toBeLessThan(0.01);
   });
 });
 
-describe("bodies among themselves", () => {
-  it("do not stand through each other: the lighter one is pushed away more", () => {
-    const heavy = block("heavy", 1, 30, 100);
-    const light = block("light", 0.1, 30, 100);
-    heavy.position.set(0, 0, 0);
-    light.position.set(0.05, 0, 0);
-    for (let i = 0; i < 120; i += 1) separate([heavy, light], 1 / 60);
-    const distance = light.position.distanceTo(heavy.position);
-    expect(distance).toBeGreaterThan(0.06 - 1e-3);
-    expect(Math.abs(light.position.x - 0.05)).toBeGreaterThan(Math.abs(heavy.position.x));
+describe("the hand", () => {
+  it("carries the body by the point it took, after the hand, and turns it to the lean asked", () => {
+    const lab = new LabWorld({ width: 1, depth: 1 });
+    const body = lab.add(box("b", [30, 60, 30], 0.2));
+    body.place(0, 0);
+    run(lab, 0.3);
+    const point = body.toWorld(new THREE.Vector3(0, 0.03, 0));
+    body.grab(point);
+    expect(body.state).toBe("held");
+    body.handGoal.set(0.1, 0.12, -0.05);
+    body.lean.set(0.5, 0);
+    run(lab, 1.5);
+    const held = body.toWorld(body.pivot);
+    expect(held.distanceTo(new THREE.Vector3(0.1, 0.12, -0.05))).toBeLessThan(0.002);
+    expect(body.tilt()).toBeCloseTo(0.5, 2);
+    // The top went toward +x.
+    expect(new THREE.Vector3(0, 1, 0).applyQuaternion(body.quaternion).x).toBeGreaterThan(0.4);
   });
 
-  it("do not touch when one is above the other", () => {
-    const low = block("low", 1, 30, 50);
-    const above = block("above", 1, 30, 50);
-    above.position.set(0.01, 0.2, 0);
-    expect(separate([low, above], 1)).toBe(false);
+  it("cannot push a body through the table: it stops on it", () => {
+    const lab = new LabWorld({ width: 1, depth: 1 });
+    const body = lab.add(box("b", [30, 30, 30], 0.2));
+    body.place(0, 0);
+    run(lab, 0.2);
+    body.grab(body.toWorld(new THREE.Vector3(0, 0.03, 0)));
+    body.handGoal.set(0, -0.05, 0);
+    run(lab, 1);
+    expect(body.position.y).toBeGreaterThan(-0.001);
   });
 
-  it("are shoved by a body in the hand that is not higher than they are, and left alone when it passes over", () => {
-    const standing = block("standing", 1, 25, 112);
-    standing.position.set(0, 0, 0);
-    const carried = block("carried", 0.4, 30, 100);
-    carried.position.set(0.03, 0.02, 0);
-    carried.state = "held";
-    expect(shove(carried, [standing, carried])).toBe(true);
-    expect(standing.position.x).toBeLessThan(0);
-    const over = block("over", 0.4, 30, 100);
-    over.position.set(0.03, 0.2, 0);
-    over.state = "held";
-    const rest = block("rest", 1, 25, 112);
-    expect(shove(over, [rest, over])).toBe(false);
-    expect(rest.position.x).toBe(0);
+  it("takes a body as it lies and can stand it upright (R)", () => {
+    const lab = new LabWorld({ width: 1, depth: 1 });
+    const body = lab.add(box("b", [20, 80, 20], 0.05));
+    body.place(0, 0);
+    body.rigid!.setRotation({ x: 0, y: 0, z: Math.sin(Math.PI / 4), w: Math.cos(Math.PI / 4) }, true);
+    body.rigid!.setTranslation({ x: 0, y: 0.02, z: 0 }, true);
+    run(lab, 1.5);
+    expect(body.tilt()).toBeGreaterThan(1.4);
+    body.grab(body.toWorld(new THREE.Vector3(0, 0.04, 0)));
+    expect(body.lean.length()).toBeGreaterThan(1.4);
+    run(lab, 0.3);
+    expect(body.tilt()).toBeGreaterThan(1.3);
+    run(lab, 1.5, () => body.straighten(1 / 60));
+    expect(body.tilt()).toBeLessThan(0.03);
+    body.handGoal.y = body.hand.y - 0.2;
+    run(lab, 0.5);
+    body.release();
+    run(lab, 1.5);
+    expect(body.state).toBe("rest");
+    expect(body.tilt()).toBeLessThan(0.03);
   });
 
-  it("land on the top of a body under them (a pencil on the calculator) and stay there", () => {
-    const base = block("base", 0.2, 40, 20);
-    const small = block("small", 0.01, 5, 8);
-    small.position.set(0.01, 0.15, 0);
-    small.state = "falling";
-    const bodies = [base, small];
-    for (let i = 0; i < 240; i += 1) small.stepFree(1 / 60, landingFloor(small, bodies));
-    expect(small.state).toBe("rest");
-    expect(small.position.y).toBeCloseTo(0.02, 4);
-    expect(small.position.x).toBeCloseTo(0.01, 9);
-    expect(separate(bodies, 1 / 60)).toBe(false);
+  it("puts a tall body held upright down gently: lowered until it stands, then let go, upright and at rest", () => {
+    const lab = new LabWorld({ width: 1, depth: 1 });
+    const jug = lab.add(new LabBody({ name: "jug", parts: [{ kind: "cylinder", radius: 34, height: 128, at: [0, 64, 0], mass: 0.4 }], surface: SURFACES.china, height: 128, lift: 20 }));
+    jug.place(0, 0);
+    run(lab, 0.2);
+    jug.grab(jug.toWorld(new THREE.Vector3(0, 0.06, 0)));
+    jug.handGoal.set(0, 0.16, 0);
+    run(lab, 1);
+    jug.lean.set(0.05, 0);
+    run(lab, 0.5);
+    jug.release();
+    expect(jug.state).toBe("placing");
+    run(lab, 2);
+    expect(jug.state).toBe("rest");
+    expect(Math.abs(jug.position.y)).toBeLessThan(0.0005);
+    expect(jug.tilt()).toBeLessThan(0.01);
   });
 
-  it("slide off a body they are only partly over, and off the mouth of an open vessel, instead of falling through", () => {
-    const base = block("base", 1, 40, 60);
-    const side = block("side", 0.1, 20, 50);
-    side.position.set(0.05, 0.2, 0);
-    side.state = "falling";
-    for (let i = 0; i < 240; i += 1) side.stepFree(1 / 60, landingFloor(side, [base, side]));
-    expect(side.position.y).toBeCloseTo(0, 4);
-    expect(Math.hypot(side.position.x, side.position.z)).toBeGreaterThanOrEqual(0.06 - 1e-9);
-    const vase = block("vase", 1, 40, 60);
-    vase.carries = false;
-    const dropped = block("dropped", 0.1, 20, 50);
-    dropped.position.set(0.001, 0.2, 0);
-    dropped.state = "falling";
-    for (let i = 0; i < 240; i += 1) dropped.stepFree(1 / 60, landingFloor(dropped, [vase, dropped]));
-    expect(dropped.position.y).toBeCloseTo(0, 4);
-    expect(dropped.position.x).toBeGreaterThanOrEqual(0.06 - 1e-9);
+  it("lets go: the body falls and lands at rest", () => {
+    const lab = new LabWorld({ width: 1, depth: 1 });
+    const body = lab.add(box("b", [30, 30, 30], 0.2));
+    body.place(0, 0);
+    run(lab, 0.2);
+    body.grab(body.toWorld(new THREE.Vector3(0, 0.03, 0)));
+    run(lab, 0.5);
+    expect(body.position.y).toBeGreaterThan(0.005);
+    body.release();
+    run(lab, 1.5);
+    expect(body.state).toBe("rest");
+    expect(Math.abs(body.position.y)).toBeLessThan(0.0005);
   });
+});
 
-  it("stay on the table", () => {
-    const body = block("a", 0.2, 30, 100);
-    body.position.set(5, 0, -5);
-    keepOnTable(body, 0.4, 0.3);
-    expect(body.position.x).toBe(0.4);
-    expect(body.position.z).toBe(-0.3);
+describe("the table", () => {
+  it("keeps the bodies on it: a body pushed to the edge stops at the edge", () => {
+    const lab = new LabWorld({ width: 0.6, depth: 0.4 });
+    const body = lab.add(box("b", [30, 30, 30], 0.2));
+    body.place(0.2, 0);
+    body.rigid!.setLinvel({ x: 3, y: 0, z: 0 }, true);
+    run(lab, 2);
+    expect(body.position.x).toBeLessThan(0.3);
+    expect(body.position.y).toBeGreaterThan(-0.001);
   });
 });

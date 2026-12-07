@@ -13,6 +13,7 @@ Copy this file as a starting point for the 3D window of another olympiad topic.
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { VaseScene } from "./VaseScene";
+import { loadPhysics, physicsLoaded } from "./lab3d/physics";
 import { MAX_PORTIONS } from "./vase";
 import { FullscreenButton, useFullscreen } from "../shared/Fullscreen";
 import { TexText } from "../shared/Tex";
@@ -52,16 +53,27 @@ export function VaseStage({ vase, cylinder, portions, onSettle, onEmptyVase, onE
   });
 
   useEffect(() => {
-    if (!canvasRef.current) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
     let created: VaseScene | null = null;
-    try {
-      created = new VaseScene(canvasRef.current, { onSettle: (water) => settleRef.current(water), onHold: setHolding });
-    } catch {
-      setFailed(true);
-      return;
-    }
-    setScene(created);
-    return () => created?.dispose();
+    let gone = false;
+    // The physics engine is loaded once (WebAssembly); the table is built when it is there.
+    const make = () => {
+      if (gone) return;
+      try {
+        created = new VaseScene(canvas, { onSettle: (water) => settleRef.current(water), onHold: setHolding });
+      } catch {
+        setFailed(true);
+        return;
+      }
+      setScene(created);
+    };
+    if (physicsLoaded()) make();
+    else loadPhysics().then(make, () => !gone && setFailed(true));
+    return () => {
+      gone = true;
+      created?.dispose();
+    };
   }, []);
 
   // The water saved by the page (or set by "empty") is shown; the water the scene reports comes back equal and changes nothing.
