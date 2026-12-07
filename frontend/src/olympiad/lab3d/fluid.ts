@@ -229,6 +229,31 @@ export function spill(volume: number, held: number, tau: number, seconds: number
   return { left, gone: volume - left };
 }
 
+/** The area (mm²) of a flat outline of points, such as the free surface from Basin.surface. */
+export function outlineArea(points: Vec3[]): number {
+  let x = 0;
+  let y = 0;
+  let z = 0;
+  for (let i = 0; i < points.length; i += 1) {
+    const a = points[i];
+    const b = points[(i + 1) % points.length];
+    x += a.y * b.z - a.z * b.y;
+    y += a.z * b.x - a.x * b.z;
+    z += a.x * b.y - a.y * b.x;
+  }
+  return Math.hypot(x, y, z) / 2;
+}
+
+/**
+How fast the water leaves the lip, m/s. The water above the plane through the lip (`excess`, mm³) lies over the free
+surface (`area`, mm²) as a layer h = excess / area thick, and it runs over the edge at about √(g·h), as over a weir:
+a thin layer dribbles off the lip, a thick one is thrown further. A layer of a few millimetres gives 0.1–0.3 m/s.
+*/
+export function lipSpeed(excess: number, area: number): number {
+  if (!(excess > 0) || !(area > 0)) return 0;
+  return Math.sqrt((9.81 * excess) / area / 1000);
+}
+
 /** The path of a drop thrown from `from` with the velocity `v` (m/s) under gravity; positions in metres, stopped by `stop`. */
 export function fall(
   from: Vec3,

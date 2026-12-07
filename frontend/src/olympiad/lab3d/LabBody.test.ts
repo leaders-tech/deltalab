@@ -1,14 +1,15 @@
 /*
 This file tests the objects of the 3D lab tables (LabBody.ts): a body is taken by a point and follows the hand, leans and turns
-as the keys say, never goes under the table, falls and stands upright when let go, shoves what stands in its way only
-when it is not higher than that, and the bodies on the table do not go through each other.
+as the keys say, never goes under the table, falls and stands upright when let go (about its middle, without jumping
+aside), lands on the top of a body under it or slides off it, shoves what stands in its way only when it is not higher
+than that, and the bodies on the table do not go through each other.
 Edit this file when LabBody.ts changes.
 Copy a test pattern here when another kind of object is added to the lab.
 */
 
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { boxHull, keepOnTable, LabBody, LEAN_MAX, MM, roundHull, separate, shove, type BodySpec } from "./LabBody";
+import { boxHull, keepOnTable, LabBody, landingFloor, LEAN_MAX, MM, roundHull, separate, shove, type BodySpec } from "./LabBody";
 
 function block(name: string, mass: number, radius: number, height: number): LabBody {
   const spec: BodySpec = { name, mass, footprint: [[0, 0, radius]], height, lift: 20, hull: roundHull(radius, radius, height) };
@@ -87,6 +88,20 @@ describe("LabBody let go", () => {
     expect(body.position.y).toBeCloseTo(0, 4);
   });
 
+  it("rights itself about its middle: let go leaning, it does not jump aside", () => {
+    const body = block("a", 0.2, 30, 100);
+    body.position.set(0, 0.2, 0);
+    body.lean.set(1.2, 0);
+    body.orient();
+    const middle = body.middle();
+    body.state = "falling";
+    run(body, 3);
+    expect(body.state).toBe("rest");
+    expect(body.lean.length()).toBe(0);
+    expect(body.position.x).toBeCloseTo(middle.x, 4);
+    expect(body.position.z).toBeCloseTo(middle.z, 4);
+  });
+
   it("falls with gravity: a drop of 0.2 m takes about √(2h/g)", () => {
     const body = block("a", 0.2, 30, 100);
     body.position.y = 0.2;
@@ -135,6 +150,37 @@ describe("bodies among themselves", () => {
     const rest = block("rest", 1, 25, 112);
     expect(shove(over, [rest, over])).toBe(false);
     expect(rest.position.x).toBe(0);
+  });
+
+  it("land on the top of a body under them (a pencil on the calculator) and stay there", () => {
+    const base = block("base", 0.2, 40, 20);
+    const small = block("small", 0.01, 5, 8);
+    small.position.set(0.01, 0.15, 0);
+    small.state = "falling";
+    const bodies = [base, small];
+    for (let i = 0; i < 240; i += 1) small.stepFree(1 / 60, landingFloor(small, bodies));
+    expect(small.state).toBe("rest");
+    expect(small.position.y).toBeCloseTo(0.02, 4);
+    expect(small.position.x).toBeCloseTo(0.01, 9);
+    expect(separate(bodies, 1 / 60)).toBe(false);
+  });
+
+  it("slide off a body they are only partly over, and off the mouth of an open vessel, instead of falling through", () => {
+    const base = block("base", 1, 40, 60);
+    const side = block("side", 0.1, 20, 50);
+    side.position.set(0.05, 0.2, 0);
+    side.state = "falling";
+    for (let i = 0; i < 240; i += 1) side.stepFree(1 / 60, landingFloor(side, [base, side]));
+    expect(side.position.y).toBeCloseTo(0, 4);
+    expect(Math.hypot(side.position.x, side.position.z)).toBeGreaterThanOrEqual(0.06 - 1e-9);
+    const vase = block("vase", 1, 40, 60);
+    vase.carries = false;
+    const dropped = block("dropped", 0.1, 20, 50);
+    dropped.position.set(0.001, 0.2, 0);
+    dropped.state = "falling";
+    for (let i = 0; i < 240; i += 1) dropped.stepFree(1 / 60, landingFloor(dropped, [vase, dropped]));
+    expect(dropped.position.y).toBeCloseTo(0, 4);
+    expect(dropped.position.x).toBeGreaterThanOrEqual(0.06 - 1e-9);
   });
 
   it("stay on the table", () => {

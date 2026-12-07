@@ -2,14 +2,15 @@
 This file is a vessel with liquid for the 3D lab tables: a body (LabBody.ts) with a round inside (a vase, a jug, a measuring
 cylinder) and some water in it. The water is drawn as the part of the inside below a horizontal plane (it stays level when
 the vessel is tilted), and it runs over the lowest point of the rim as soon as the plane gets above it (fluid.ts):
-a vessel tilted a little lets out drops, one tilted a lot a stream. The vessel never says how much water it holds; the
+a vessel tilted a little lets out drops, one tilted a lot a stream. The stream leaves the lip at the speed of the layer of
+water over it and is caught by the vessel it falls into (traceStream). The vessel never says how much water it holds; the
 volume is read by the student on a scale.
 Edit this file when the picture of the water or the way a vessel pours changes; update Vessel.test.ts too.
 Copy this file as a starting point for another kind of container.
 */
 
 import * as THREE from "three";
-import { Basin, lowestLip, spill, volumeHeld, type Interior, type Vec3 } from "./fluid";
+import { Basin, fall, lipSpeed, lowestLip, outlineArea, spill, volumeHeld, type Interior, type Vec3 } from "./fluid";
 import { LabBody, MM, type BodySpec } from "./LabBody";
 
 export type VesselSpec = BodySpec & {
@@ -26,8 +27,8 @@ export type VesselSpec = BodySpec & {
   refill?: number;
 };
 
-/** A stream of water leaving a vessel: where it starts, how it is thrown, how much runs. */
-export type Outflow = { from: THREE.Vector3; direction: THREE.Vector3; rate: number; ml: number };
+/** A stream of water leaving a vessel: where it starts, which way and how fast it is thrown (m/s), how much runs. */
+export type Outflow = { from: THREE.Vector3; direction: THREE.Vector3; speed: number; rate: number; ml: number };
 
 export class Vessel extends LabBody {
   readonly basin: Basin;
@@ -77,6 +78,8 @@ export class Vessel extends LabBody {
     this.disposables.push(geometry, this.surface.geometry, this.edge.geometry, this.edge.material as THREE.Material);
     this.disposables.push(this.water);
     this.setVisible(false);
+    // Nothing stands on an open vessel: a body let go over its mouth slides off to the side (LabBody.ts landingFloor).
+    this.carries = false;
   }
 
   /** "Up" in the frame of the inside of the vessel. */
@@ -176,8 +179,11 @@ export class Vessel extends LabBody {
     if (this.volume <= 0) return null;
     const u = this.up();
     const held = volumeHeld(this.basin, this.inner.lips, u);
-    const { left, gone } = spill(this.volume * 1000, held, this.inner.tau, seconds);
+    const before = this.volume * 1000;
+    const { left, gone } = spill(before, held, this.inner.tau, seconds);
     if (gone / seconds <= 2) return null;
+    // The layer over the lip is the water above it spread over the free surface: it sets how fast the stream leaves.
+    const speed = lipSpeed(before - held, outlineArea(this.basin.surface(u, this.basin.planeFor(u, before))));
     this.volume = left / 1000;
     const lip = lowestLip(this.inner.lips, u).point;
     const from = this.insideToWorld(lip);
@@ -185,10 +191,44 @@ export class Vessel extends LabBody {
     const direction = new THREE.Vector3(from.x - rimCentre.x, 0, from.z - rimCentre.z);
     if (direction.lengthSq() < 1e-10) direction.set(1, 0, 0);
     direction.normalize();
-    return { from, direction, rate: gone / 1000 / seconds, ml: gone / 1000 };
+    return { from, direction, speed, rate: gone / 1000 / seconds, ml: gone / 1000 };
   }
 
   dispose(): void {
     for (const item of this.disposables) item.dispose();
   }
+}
+
+/**
+Where a stream goes, in metres: the path it falls along from the lip, its end, and the vessel that catches it (null: it
+ends on the table). A stream that falls into a vessel through its mouth stays in it, also when it then hits the inner wall
+(the water runs down the glass inside); one that hits the outside of a glass runs down it to the table.
+*/
+export function traceStream(out: Outflow, others: Vessel[]): { points: THREE.Vector3[]; end: THREE.Vector3; target: Vessel | null } {
+  const surfaces = new Map(others.map((vessel) => [vessel, vessel.volume > 0.02 ? vessel.surfaceHeight() : -1] as const));
+  let target: Vessel | null = null;
+  // The vessel the stream has fallen into through its mouth.
+  let within: Vessel | null = null;
+  const path = fall(out.from, { x: out.direction.x * out.speed, y: 0, z: out.direction.z * out.speed }, (p) => {
+    if (p.y <= 0) {
+      target = within;
+      return true;
+    }
+    const point = new THREE.Vector3(p.x, p.y, p.z);
+    for (const other of others) {
+      if (other.holds(point)) {
+        within = other;
+        if (p.y <= (surfaces.get(other) ?? -1) || other.worldToInside(point).y <= 1) {
+          target = other;
+          return true;
+        }
+      } else if (other.inGlass(point)) {
+        target = within === other ? other : null;
+        return true;
+      }
+    }
+    return false;
+  });
+  const points = path.points.map((p) => new THREE.Vector3(p.x, Math.max(p.y, 0), p.z));
+  return { points, end: points[points.length - 1], target };
 }

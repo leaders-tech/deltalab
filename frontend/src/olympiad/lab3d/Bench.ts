@@ -4,8 +4,10 @@ can turn, and the objects on it (LabBody.ts, Vessel.ts). The student holds the m
 carries it where he likes, leans it with the arrow keys (Shift: slowly), turns it round with Q and E, raises and lowers
 it with the wheel or PageUp and PageDown, and lets go of the button to put it down: it falls to the table and stands
 upright. Parts of an object that are made to be pressed (the keys of a calculator) are pressed, not carried. Water runs
-by the physics of fluid.ts: it leaves a tilted vessel over the lowest point of the rim, flies as a stream and ends in
-another vessel, on the glass or on the table, where it makes a puddle.
+by the physics of fluid.ts: it leaves a tilted vessel over the lowest point of the rim at the speed of the layer over the
+lip, flies as a stream and ends in another vessel (also when it hits its wall from inside), on the outside of a glass or
+on the table, where it makes a puddle (Vessel.ts traceStream). A body let go lands on the table or on the top of the body
+under it and never falls through another one (LabBody.ts landingFloor).
 Edit this file when the controls, the light or the way things move on the table change.
 Copy this file as a starting point for the table of another topic (VaseScene.ts is an example).
 */
@@ -13,9 +15,8 @@ Copy this file as a starting point for the table of another topic (VaseScene.ts 
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { fall } from "./fluid";
-import { keepOnTable, LabBody, LEAN_SPEED, LEAN_SPEED_FINE, MM, separate, shove, TURN_SPEED } from "./LabBody";
-import { Vessel, type Outflow } from "./Vessel";
+import { keepOnTable, LabBody, landingFloor, LEAN_SPEED, LEAN_SPEED_FINE, MM, separate, shove, TURN_SPEED } from "./LabBody";
+import { traceStream, Vessel } from "./Vessel";
 
 export type BenchOptions = {
   /** The table: width, depth, colour. Metres. */
@@ -404,42 +405,15 @@ export abstract class Bench {
     this.dirty = true;
   }
 
-  /** Where a stream thrown from the lip goes: into a vessel, on its glass, or on the table. */
-  private trace(source: Vessel, out: Outflow): { points: THREE.Vector3[]; end: THREE.Vector3; target: Vessel | null } {
-    const others = this.vessels.filter((v) => v !== source);
-    const surfaces = new Map(others.map((v) => [v, v.volume > 0.02 ? v.surfaceHeight() : -1] as const));
-    let target: Vessel | null = null;
-    const speed = 0.1 + 0.014 * out.rate;
-    const path = fall(
-      out.from,
-      { x: out.direction.x * speed, y: 0, z: out.direction.z * speed },
-      (p) => {
-        if (p.y <= 0) return true;
-        const point = new THREE.Vector3(p.x, p.y, p.z);
-        for (const other of others) {
-          if (other.holds(point)) {
-            const inside = other.worldToInside(point);
-            if (p.y <= (surfaces.get(other) ?? -1) || inside.y <= 1) {
-              target = other;
-              return true;
-            }
-          } else if (other.inGlass(point)) {
-            return true;
-          }
-        }
-        return false;
-      },
-    );
-    const points = path.points.map((p) => new THREE.Vector3(p.x, Math.max(p.y, 0), p.z));
-    return { points, end: points[points.length - 1], target };
-  }
-
   private updateFluids(seconds: number): void {
     const active = new Set<Vessel>();
     for (const vessel of this.vessels) {
       const out = vessel.pour(seconds);
       if (!out) continue;
-      const { points, end, target } = this.trace(vessel, out);
+      const { points, end, target } = traceStream(
+        out,
+        this.vessels.filter((other) => other !== vessel),
+      );
       if (target) target.volume += out.ml;
       else this.addPuddle(end.x, end.z, out.ml);
       this.showStream(vessel, points, out.rate);
@@ -499,9 +473,12 @@ export abstract class Bench {
         body.stepHeld(seconds);
         shove(body, this.bodies);
         moved = true;
-      } else if (body.state === "falling" || body.lean.lengthSq() > 0 || body.lowest() > 1e-5) {
-        if (body.state === "rest") body.state = "falling";
-        moved = body.stepFree(seconds) || moved;
+      } else {
+        const floor = landingFloor(body, this.bodies);
+        if (body.state === "falling" || body.lean.lengthSq() > 0 || Math.abs(body.lowest() - floor) > 1e-5) {
+          if (body.state === "rest") body.state = "falling";
+          moved = body.stepFree(seconds, floor) || moved;
+        }
       }
     }
     if (separate(this.bodies, seconds)) moved = true;

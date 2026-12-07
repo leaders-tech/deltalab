@@ -1,8 +1,9 @@
 /*
 This file is the base of every object on a 3D lab table: a body with a mass, a size, a place on the table and a way it is
 turned. The student takes a body in the hand (the mouse is held on it), carries it where he likes, turns it (the arrow
-keys lean it, Q and E turn it round, the wheel raises it) and lets go: it falls to the table and stands upright again.
-Bodies that rest on the table do not go through each other. Sizes are in millimetres in the specs and in metres in
+keys lean it, Q and E turn it round, the wheel raises it) and lets go: it falls and stands upright again, turning about its
+middle. It lands on the table or on the top of the body under it (a pencil on the calculator); a body only partly over
+another one, or over the open mouth of a vessel, slides off to the side. Bodies never go through each other. Sizes are in millimetres in the specs and in metres in
 the scene; the origin of a body is the middle of its foot, the y axis goes up.
 Edit this file when the way objects are carried, turned or dropped changes; update LabBody.test.ts too.
 Copy this file as a starting point for a new kind of object (a vessel with liquid is Vessel.ts).
@@ -35,6 +36,8 @@ export const TURN_SPEED = 1.6;
 
 const scratch = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
+/** Closer than this (metres) a body stands on its floor. */
+const ON_FLOOR = 1e-5;
 
 export class LabBody {
   readonly group = new THREE.Group();
@@ -52,6 +55,8 @@ export class LabBody {
   readonly handGoal = new THREE.Vector3();
   /** Pressable parts (keys of a calculator): called with the id of the part and whether it goes down. */
   press?: (id: string, down: boolean) => void;
+  /** Another body let go over this one can stand on its top (false for an open vessel: nothing stands on its mouth). */
+  carries = true;
   private readonly hull: THREE.Vector3[];
 
   constructor(readonly spec: BodySpec) {
@@ -128,28 +133,43 @@ export class LabBody {
     this.apply();
   }
 
-  /** One step of a body on its own: it falls to the table and stands upright (the hand put it down gently). */
-  stepFree(seconds: number): boolean {
+  /** The middle of the body on its axis, in the scene (metres): the body rights itself about it. */
+  middle(): THREE.Vector3 {
+    return this.toWorld(new THREE.Vector3(0, (this.spec.height * MM) / 2, 0));
+  }
+
+  /**
+  One step of a body on its own: it falls to its floor (the table, or the top of the body it lands on: landingFloor) and
+  stands upright (the hand put it down gently). It rights itself about its middle, not about its foot, so a body let go
+  leaning does not jump aside.
+  */
+  stepFree(seconds: number, floor = 0): boolean {
     let moved = false;
     if (this.lean.lengthSq() > 1e-8) {
+      this.orient();
+      const before = this.middle();
       this.lean.multiplyScalar(Math.exp(-seconds * 9));
       if (this.lean.length() < 5e-3) this.lean.set(0, 0);
+      this.orient();
+      const after = this.middle();
+      this.position.x += before.x - after.x;
+      this.position.z += before.z - after.z;
       moved = true;
     }
     this.orient();
-    const low = this.lowest();
-    if (low > 1e-5) {
+    const low = this.lowest() - floor;
+    if (low > ON_FLOOR) {
       this.fallSpeed += 9.81 * seconds;
       this.position.y = Math.max(this.position.y - this.fallSpeed * seconds, this.position.y - low);
       moved = true;
-    } else if (low < -1e-5) {
+    } else if (low < -ON_FLOOR) {
       this.position.y -= low;
       this.fallSpeed = 0;
       moved = true;
     } else {
       this.fallSpeed = 0;
     }
-    if (this.lowest() <= 1e-5 && this.lean.lengthSq() === 0) this.state = "rest";
+    if (this.lowest() - floor <= ON_FLOOR && this.lean.lengthSq() === 0) this.state = "rest";
     if (moved) this.apply();
     return moved;
   }
@@ -179,8 +199,8 @@ export function separate(bodies: LabBody[], seconds: number): boolean {
       const a = bodies[i];
       const b = bodies[j];
       if (a.state === "held" || b.state === "held") continue;
-      // A body still falling from above another one does not touch it yet.
-      if (a.lowest() > b.spec.height * MM || b.lowest() > a.spec.height * MM) continue;
+      // A body above another one (still falling, or standing on its top) does not push it sideways.
+      if (a.lowest() >= b.position.y + b.spec.height * MM - 1e-4 || b.lowest() >= a.position.y + a.spec.height * MM - 1e-4) continue;
       for (const [ax, az, ar] of a.circles()) {
         for (const [bx, bz, br] of b.circles()) {
           const dx = bx - ax;
@@ -202,6 +222,44 @@ export function separate(bodies: LabBody[], seconds: number): boolean {
   }
   if (moved) for (const body of bodies) if (body.state !== "held") body.apply();
   return moved;
+}
+
+/**
+The height a body that is not held comes down to, metres: the table (0) or the top of a body under it. A body whose
+middle is over the top of another one that carries things lands on it; a body only partly over another one, or over an
+open vessel, is moved aside out of its way before it gets down there, so it never falls through it. Bodies beside each
+other (lower than the other's top) are separate()'s job.
+*/
+export function landingFloor(body: LabBody, bodies: LabBody[]): number {
+  let floor = 0;
+  const low = body.lowest();
+  for (const other of bodies) {
+    if (other === body || other.state === "held") continue;
+    const top = other.position.y + other.spec.height * MM;
+    if (low < top - 1e-4) continue;
+    const circles = other.circles();
+    if (other.carries && circles.some(([x, z, r]) => Math.hypot(body.position.x - x, body.position.z - z) <= r)) {
+      floor = Math.max(floor, top);
+      continue;
+    }
+    let moved = false;
+    for (const [ox, oz, or] of circles) {
+      for (const [bx, bz, br] of body.circles()) {
+        const dx = bx - ox;
+        const dz = bz - oz;
+        const distance = Math.hypot(dx, dz);
+        const overlap = or + br - distance;
+        if (overlap <= 0) continue;
+        const nx = distance > 1e-6 ? dx / distance : 1;
+        const nz = distance > 1e-6 ? dz / distance : 0;
+        body.position.x += nx * overlap;
+        body.position.z += nz * overlap;
+        moved = true;
+      }
+    }
+    if (moved) body.apply();
+  }
+  return floor;
 }
 
 /** A body in the hand shoves the ones standing in its way (it passes over them when it is higher than they are). */
