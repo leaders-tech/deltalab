@@ -12,7 +12,7 @@ import { t } from "../shared/i18n";
 
 export function OlympiadPage() {
   return (
-    <main className="page">
+    <main className="page olymp-index">
       <SectionTabs />
       <div className="page-head">
         <div>

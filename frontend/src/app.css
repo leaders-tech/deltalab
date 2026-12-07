@@ -510,8 +510,9 @@ input[type="range"]:disabled {
   gap: 18px;
 }
 
-/* "Мои проекты" has a white page background (report #58); the cards keep a thin frame so they do not vanish on it. */
-body:has(.projects-page) {
+/* "Мои проекты" and the olympiad preparation pages ("Обучение") have a white page background (reports #58 and the
+   follow-up); the cards keep a thin frame so they do not vanish on it. */
+body:has(.projects-page, .olymp-index, .olymp-page) {
   background: var(--paper);
 }
 
@@ -2353,6 +2354,7 @@ dl.kv dd {
 }
 .olymp-card {
   background: var(--paper);
+  border: 1px solid var(--hair);
   border-radius: var(--radius);
   padding: 24px 28px;
   margin-bottom: 20px;
