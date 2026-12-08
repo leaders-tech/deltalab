@@ -3,7 +3,7 @@ This file is the 3D window of the topic § 2.3: the lab table with the calculato
 and the pencil (CalculatorScene.ts) and the controls around it. The keys of the calculator are pressed with the mouse (or
 the keyboard when the picture has the focus), and every thing can be taken by holding the mouse button on it, carried,
 leaned with the arrow keys, turned with Q and E, raised with the wheel and put down. On a touch screen the buttons under
-the picture lean and turn the thing in the hand. Over the window: the full screen button, the front view and the close up
+the picture lean and turn the thing in the hand. Over the window: the full screen button, the "?" panel of the controls, the reset of the camera and the close up
 of the keys. Without WebGL the picture is missing.
 Edit this file when the controls around the 3D window change.
 Copy this file as a starting point for the 3D window of another olympiad topic.
@@ -11,7 +11,9 @@ Copy this file as a starting point for the 3D window of another olympiad topic.
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { CalculatorScene, type DisplayLine } from "./CalculatorScene";
-import { loadPhysics, physicsLoaded } from "./lab3d/physics";
+import { loadPhysics, physicsLoaded } from "../lab3d/physics";
+import type { CursorHint } from "../lab3d/Bench";
+import { BenchHelp, CursorHintLabel } from "../lab3d/BenchHelp";
 import { FullscreenButton, useFullscreen } from "../shared/Fullscreen";
 import { t, type Key } from "../shared/i18n";
 
@@ -29,6 +31,7 @@ export function CalculatorStage({ lines }: Props) {
   const [scene, setScene] = useState<CalculatorScene | null>(null);
   const [failed, setFailed] = useState(false);
   const [holding, setHolding] = useState<string | null>(null);
+  const [hint, setHint] = useState<{ hint: CursorHint | null; at: { x: number; y: number } | null }>({ hint: null, at: null });
   const fullscreen = useFullscreen(boxRef);
 
   useEffect(() => {
@@ -40,7 +43,7 @@ export function CalculatorStage({ lines }: Props) {
     const make = () => {
       if (gone) return;
       try {
-        created = new CalculatorScene(canvas, { onHold: setHolding });
+        created = new CalculatorScene(canvas, { onHold: setHolding, onHint: (hint, at) => setHint({ hint, at }) });
       } catch {
         setFailed(true);
         return;
@@ -87,11 +90,13 @@ export function CalculatorStage({ lines }: Props) {
         <canvas ref={canvasRef} tabIndex={0} role="img" aria-label={t("olymp.t23.view")} />
         {failed ? <p className="no3d">{t("lab.noWebgl")}</p> : null}
         <FullscreenButton state={fullscreen} />
+        <CursorHintLabel hint={hint.hint} at={hint.at} />
         {!failed && scene ? (
           <>
             <div className="stage-tools">
-              <button type="button" className="btn secondary sm" onClick={() => scene.resetView()}>
-                {t("lab.frontView")}
+              <BenchHelp />
+              <button type="button" className="btn secondary sm" title="Home" onClick={() => scene.resetView()}>
+                {t("lab3d.resetCamera")}
               </button>
               <button type="button" className="btn secondary sm" onClick={() => scene.closeUp()}>
                 {t("olymp.t23.closeUp")}

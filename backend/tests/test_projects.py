@@ -57,6 +57,19 @@ async def test_create_uses_template_name_when_title_missing(logged_in, auth_head
 
 
 @pytest.mark.asyncio
+async def test_create_free_lab_and_keep_its_arrangement(logged_in, auth_headers) -> None:
+    _, payload = await create(logged_in, auth_headers, template="freelab")
+    project = payload["data"]["project"]
+    assert project["template"] == "freelab"
+    assert project["title"] == "Свободная лаборатория"
+    state = {"version": 1, "intro": False, "objects": [{"id": "a", "kind": "ball", "material": "steel", "size": [25], "x": 0.1, "y": 0, "z": 0, "yaw": 0}]}
+    saved = await logged_in.post("/api/projects/save", json={"id": project["id"], "state": state}, headers=auth_headers)
+    assert saved.status == 200
+    got = await (await logged_in.post("/api/projects/get", json={"id": project["id"]})).json()
+    assert got["data"]["project"]["state"] == state
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "body", [{"template": "spring"}, {"template": None}, {"template": "pendulum", "title": ""}, {"template": "pendulum", "title": "x" * 81}]
 )

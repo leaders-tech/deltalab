@@ -1,7 +1,7 @@
 /*
 This file tests the sizes of the lab table of the topic § 2.2 (#49): the objects stand apart when the table is set, the 50 ml
 scale fits on the measuring cylinder with room above it, and the jug holds enough for several portions. The motion and
-the water are tested in lab3d/ (fluid, LabBody, Vessel); the picture itself needs WebGL and is checked in the browser test.
+the water are tested in src/lab3d/ (fluid, LabBody, Vessel); the picture itself needs WebGL and is checked in the browser test.
 Edit this file when the sizes in VaseScene.ts change.
 Copy a test pattern here when another 3D scene needs its objects to stand apart and fit their scales.
 */

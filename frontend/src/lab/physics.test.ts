@@ -5,6 +5,7 @@ Copy a test pattern here when you add the physics of another experiment.
 */
 
 import {
+  AIR_DENSITY,
   BOBS,
   G,
   HOOK,
@@ -94,15 +95,16 @@ describe("simulation", () => {
     expect(Math.abs(sim.energy() - start) / start).toBeLessThan(1e-7);
   });
 
-  it("takes the air drag of the ball (½ρCAv²) and of the thread (½ρCD s⁴ω²/4) from the formulas", () => {
+  it("takes the air drag of the ball (½ρCAv²) and of the thread (½ρCD s⁴ω²/4) from the formulas, air of 1.204 kg/m³ (20 °C, the common engine)", () => {
+    expect(AIR_DENSITY).toBe(1.204);
     for (const s of [0.2, 0.8]) {
       const d = pivotToCentre(s, steel);
       const r = steel.diameter / 2;
       const inertia = steel.mass * d * d + 0.4 * steel.mass * r * r;
-      const ball = 0.5 * 1.2 * 0.47 * Math.PI * r * r * d ** 3;
-      const thread = (0.5 * 1.2 * 3 * THREAD_DIAMETER * s ** 4) / 4;
+      const ball = 0.5 * 1.204 * 0.47 * Math.PI * r * r * d ** 3;
+      const thread = (0.5 * 1.204 * 3 * THREAD_DIAMETER * s ** 4) / 4;
       expect(coefficients(s, steel).drag).toBeCloseTo((ball + thread) / inertia, 12);
-      expect(coefficients(s, steel).ballDrag).toBeCloseTo((0.5 * 1.2 * 0.47 * Math.PI * r * r) / steel.mass, 12);
+      expect(coefficients(s, steel).ballDrag).toBeCloseTo((0.5 * 1.204 * 0.47 * Math.PI * r * r) / steel.mass, 12);
       expect(coefficients(s, steel).inertiaShare).toBeCloseTo((steel.mass * d * d) / inertia, 12);
     }
   });

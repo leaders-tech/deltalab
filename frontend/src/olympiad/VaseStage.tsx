@@ -5,7 +5,8 @@ it, leans it with the arrow keys (Shift: slowly), turns it with Q and E, raises 
 down. The jug is filled from the tap while it stands, the cylinder is filled from the jug and poured into the vase; what
 has run into the vase when everything stands still again is one portion. The page never says how much water there is:
 the student reads it on the cylinder and on the ruler. On a touch screen the buttons under the picture lean and turn the
-body in the hand. Over the window: the full screen button, the front view and the eye level with the water.
+body in the hand. Over the window: the full screen button, the "?" panel of the controls (lab3d/BenchHelp.tsx), the reset of
+the camera and the eye level with the water; a hint follows the cursor.
 Without WebGL the picture is missing and the table cannot be filled.
 Edit this file when the controls around the 3D window change.
 Copy this file as a starting point for the 3D window of another olympiad topic.
@@ -13,8 +14,10 @@ Copy this file as a starting point for the 3D window of another olympiad topic.
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { VaseScene } from "./VaseScene";
-import { loadPhysics, physicsLoaded } from "./lab3d/physics";
+import { loadPhysics, physicsLoaded } from "../lab3d/physics";
 import { MAX_PORTIONS } from "./vase";
+import type { CursorHint } from "../lab3d/Bench";
+import { BenchHelp, CursorHintLabel } from "../lab3d/BenchHelp";
 import { FullscreenButton, useFullscreen } from "../shared/Fullscreen";
 import { TexText } from "../shared/Tex";
 import { t, type Key } from "../shared/i18n";
@@ -44,6 +47,7 @@ export function VaseStage({ vase, cylinder, portions, onSettle, onEmptyVase, onE
   const [scene, setScene] = useState<VaseScene | null>(null);
   const [failed, setFailed] = useState(false);
   const [holding, setHolding] = useState<string | null>(null);
+  const [hint, setHint] = useState<{ hint: CursorHint | null; at: { x: number; y: number } | null }>({ hint: null, at: null });
   const fullscreen = useFullscreen(boxRef);
   // The scene is made once; it calls the newest handler through this.
   const settleRef = useRef(onSettle);
@@ -61,7 +65,7 @@ export function VaseStage({ vase, cylinder, portions, onSettle, onEmptyVase, onE
     const make = () => {
       if (gone) return;
       try {
-        created = new VaseScene(canvas, { onSettle: (water) => settleRef.current(water), onHold: setHolding });
+        created = new VaseScene(canvas, { onSettle: (water) => settleRef.current(water), onHold: setHolding, onHint: (hint, at) => setHint({ hint, at }) });
       } catch {
         setFailed(true);
         return;
@@ -116,11 +120,13 @@ export function VaseStage({ vase, cylinder, portions, onSettle, onEmptyVase, onE
         <canvas ref={canvasRef} tabIndex={0} role="img" aria-label={t("olymp.t22.view")} />
         {failed ? <p className="no3d">{t("lab.noWebgl")}</p> : null}
         <FullscreenButton state={fullscreen} />
+        <CursorHintLabel hint={hint.hint} at={hint.at} />
         {!failed && scene ? (
           <>
             <div className="stage-tools">
-              <button type="button" className="btn secondary sm" onClick={() => scene.resetView()}>
-                {t("lab.frontView")}
+              <BenchHelp />
+              <button type="button" className="btn secondary sm" title="Home" onClick={() => scene.resetView()}>
+                {t("lab3d.resetCamera")}
               </button>
               <button type="button" className="btn secondary sm" disabled={cylinder <= 0} onClick={() => scene.eyeLevelCylinder()}>
                 {t("olymp.t22.eyeCylinder")}

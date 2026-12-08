@@ -1,14 +1,17 @@
 /*
 This file runs the lab in time: it moves the pendulum with the physics model, keeps the stopwatch, and redraws the 3D scene.
 The hand can also lift the ball closer to the clamp: the thread goes slack, and after release the ball falls freely
-until the thread snaps tight and the pendulum swings (SlackFlight in physics.ts).
+until the thread snaps tight and the pendulum swings. The physics is the common engine of DeltaLab (worldPendulum.ts on
+src/lab3d); its WebAssembly is loaded when a pendulum is first hung, until then the setup is shown without a swing.
 Edit this file when holding, releasing, stopping the ball, or the stopwatch behaviour change.
 Copy this pattern (one loop, a snapshot for React, direct callbacks for every frame) for another live experiment.
 */
 
-import { BOBS, HOOK, PendulumSim, SlackFlight, ThreadSpring } from "./physics";
+import { loadPhysics, physicsLoaded } from "../lab3d/physics";
+import { BOBS, HOOK, ThreadSpring } from "./physics";
 import { LabScene } from "./scene";
 import { pendulumReady, type PlaceOptions, type Setup, type SetupItemId } from "./state";
+import { WorldPendulum } from "./worldPendulum";
 
 const RAD = Math.PI / 180;
 export const MAX_FRAME = 0.25; // s
@@ -44,9 +47,7 @@ export type AssemblyHandler = {
 
 export class LabEngine {
   readonly scene: LabScene;
-  private sim: PendulumSim | null = null;
-  /** The ball on a slack thread: held by the hand (held = true) or flying until the thread is tight again. */
-  private slack: SlackFlight | null = null;
+  private sim: WorldPendulum | null = null;
   /** The short spring-back of the thread right after it snapped tight (report #34). */
   private spring: ThreadSpring | null = null;
   private setup: Setup | null = null;
@@ -64,10 +65,11 @@ export class LabEngine {
   private lastSnapshot: Snapshot | null = null;
   private lastNotify = 0;
   private assembly: AssemblyHandler | null = null;
+  private disposed = false;
 
   constructor(canvas: HTMLCanvasElement) {
     this.scene = new LabScene(canvas, {
-      onGrab: () => (this.slack ? this.holdAt(this.slack.x, this.slack.y) : this.hold(this.sim?.theta ?? 0)),
+      onGrab: () => (this.sim?.slack ? this.holdAt(this.sim.x, this.sim.y) : this.hold(this.sim?.theta ?? 0)),
       onDrag: (x, y) => this.holdAt(x, y),
       onRelease: () => this.release(),
       onPlace: (item, options) => this.assembly?.place(item, options),
@@ -85,18 +87,21 @@ export class LabEngine {
     if (pendulumReady(setup) && setup.bob) {
       const bob = BOBS[setup.bob];
       const changed = !previous || previous.stringLength !== setup.stringLength || previous.bob !== setup.bob || previous.clampHeight !== setup.clampHeight;
-      if (!this.sim) {
-        this.sim = new PendulumSim(setup.stringLength, bob);
-      } else if (changed) {
-        this.sim.setPendulum(setup.stringLength, bob);
-        this.sim.hold(0);
+      if (!physicsLoaded()) {
+        // The engine comes in a moment; then the setup is applied again.
+        void loadPhysics().then(() => {
+          if (this.setup && !this.disposed) this.setSetup(this.setup);
+        });
+      } else if (!this.sim || changed || this.sim.stringLength !== setup.stringLength || this.sim.bob !== bob) {
+        this.sim?.dispose();
+        this.sim = new WorldPendulum(setup.stringLength, bob);
         this.held = false;
-        this.slack = null;
+        this.endSpring();
       }
     } else {
+      this.sim?.dispose();
       this.sim = null;
       this.held = false;
-      this.slack = null;
     }
     this.scene.draggable = this.sim !== null;
     this.scene.setTheta(this.sim?.theta ?? 0);
@@ -117,7 +122,6 @@ export class LabEngine {
   hold(theta: number): void {
     if (!this.sim) return;
     this.held = true;
-    this.slack = null;
     this.endSpring();
     this.sim.hold(theta);
     this.scene.setTheta(theta);
@@ -141,9 +145,8 @@ export class LabEngine {
     const reach = Math.max(near, distance);
     this.held = true;
     this.endSpring();
-    this.slack = new SlackFlight(Math.sin(angle) * reach, -Math.cos(angle) * reach, this.setup.stringLength, BOBS[this.setup.bob]);
-    this.sim.hold(angle);
-    this.scene.setSlack(this.slack.x, this.slack.y);
+    this.sim.holdAt(Math.sin(angle) * reach, -Math.cos(angle) * reach);
+    this.scene.setSlack(this.sim.x, this.sim.y);
     this.notify(true);
   }
 
@@ -151,9 +154,8 @@ export class LabEngine {
   release(): void {
     if (!this.sim || !this.held) return;
     this.held = false;
-    this.sim.hold(this.sim.theta);
     this.crossings = 0;
-    this.releaseReading = this.slack ? null : this.protractorReading();
+    this.releaseReading = this.sim.slack ? null : this.protractorReading();
     this.notify(true);
   }
 
@@ -161,7 +163,6 @@ export class LabEngine {
   stop(): void {
     if (!this.sim) return;
     this.held = false;
-    this.slack = null;
     this.endSpring();
     this.sim.hold(0);
     this.scene.setTheta(0);
@@ -182,7 +183,7 @@ export class LabEngine {
 
   /** True while the thread is slack (the ball is lifted or flying). */
   get isSlack(): boolean {
-    return this.slack !== null;
+    return this.sim?.slack ?? false;
   }
 
   get theta(): number {
@@ -226,13 +227,13 @@ export class LabEngine {
   }
 
   private protractorReading(): number | null {
-    if (!this.sim || !this.setup?.protractor || this.slack) return null;
+    if (!this.sim || !this.setup?.protractor || this.sim.slack) return null;
     return Math.round(Math.abs(this.sim.theta) / RAD);
   }
 
   private isSwinging(): boolean {
     if (!this.sim || this.held) return false;
-    return !!this.slack || Math.abs(this.sim.theta) > 0.0015 || Math.abs(this.sim.omega) > 0.0015;
+    return this.sim.slack || Math.abs(this.sim.theta) > 0.0015 || Math.abs(this.sim.omega) > 0.0015;
   }
 
   snapshot(): Snapshot {
@@ -243,7 +244,7 @@ export class LabEngine {
       held: this.held,
       heldAngle: this.held && this.sim ? this.sim.theta / RAD : 0,
       swinging,
-      slack: this.slack !== null,
+      slack: this.sim?.slack ?? false,
       protractor: fast ? null : this.protractorReading(),
       oscillations: Math.floor(this.crossings / 2),
       stopwatchRunning: this.stopwatchRunning,
@@ -293,31 +294,22 @@ export class LabEngine {
     const dt = this.lastFrame ? Math.min(MAX_FRAME, (now - this.lastFrame) / 1000) : 0;
     this.lastFrame = now;
     this.clock += dt;
-    let swingTime = dt;
-    if (this.sim && this.slack && !this.held && dt > 0) {
-      // The ball flies on the slack thread; when the thread snaps tight, the rest of the frame it swings.
-      swingTime = dt - this.slack.step(dt);
-      if (this.slack.tight) {
-        this.spring = new ThreadSpring(this.slack.outwardSpeed);
-        const { theta, omega } = this.slack.snap();
-        this.slack = null;
-        this.sim.theta = theta;
-        this.sim.omega = omega;
-        this.scene.setTheta(theta);
-      } else {
-        this.scene.setSlack(this.slack.x, this.slack.y);
-      }
-    }
-    if (this.sim && !this.slack && !this.held && swingTime > 0) {
+    if (this.sim && !this.held && dt > 0) {
+      const wasSlack = this.sim.slack;
       const before = this.sim.theta;
-      this.sim.step(swingTime);
-      if ((before > 0 && this.sim.theta <= 0) || (before < 0 && this.sim.theta >= 0)) {
-        this.crossings += 1;
+      const snapped = this.sim.step(dt);
+      // The thread snapped tight: it stretches and springs back for a moment (report #34).
+      if (snapped !== null) this.spring = new ThreadSpring(snapped);
+      if (this.sim.slack) {
+        this.scene.setSlack(this.sim.x, this.sim.y);
+      } else {
+        const after = this.sim.theta;
+        if (!wasSlack && ((before > 0 && after <= 0) || (before < 0 && after >= 0))) this.crossings += 1;
+        this.scene.setTheta(after);
       }
-      this.scene.setTheta(this.sim.theta);
     }
     if (this.spring && !this.held) {
-      this.spring.step(swingTime);
+      this.spring.step(dt);
       if (this.spring.settled) this.endSpring();
       else this.scene.setStretch(this.spring.stretch);
     }
@@ -330,6 +322,9 @@ export class LabEngine {
   };
 
   dispose(): void {
+    this.disposed = true;
+    this.sim?.dispose();
+    this.sim = null;
     cancelAnimationFrame(this.raf);
     this.listeners.clear();
     this.frameListeners.clear();

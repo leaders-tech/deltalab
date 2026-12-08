@@ -26,7 +26,7 @@ const stage = vi.hoisted(() => ({
 }));
 
 // The physics engine (WebAssembly) is not needed by a stand-in scene.
-vi.mock("./lab3d/physics", () => ({ loadPhysics: () => Promise.resolve(), physicsLoaded: () => true }));
+vi.mock("../lab3d/physics", () => ({ loadPhysics: () => Promise.resolve(), physicsLoaded: () => true }));
 
 vi.mock("./VaseScene", () => ({
   VaseScene: class {
@@ -188,7 +188,7 @@ describe("GraphsTopic", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Порций в вазе: 0");
 
     press("Расставить стол");
-    press("Вид спереди");
+    press("Сбросить камеру");
     expect(stage.calls).toEqual(["resetTable", "resetView"]);
     // Eye levels need water to look at.
     expect(screen.getByRole("button", { name: "Глаза на уровень мензурки" })).toBeDisabled();

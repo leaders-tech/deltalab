@@ -1,6 +1,6 @@
 /*
 This file is the lab table of the topic § 2.3 in 3D: a pocket calculator with real keys, a slip of paper with the numbers of
-the exercise and a pencil, on a bench (lab3d/Bench.ts). Everything is a rigid body of real shape and mass: the calculator
+the exercise and a pencil, on a bench (src/lab3d/Bench.ts). Everything is a rigid body of real shape and mass: the calculator
 stands on rubber feet, the pencil is a hexagonal prism (it rolls a little and stops on a face), the slip is a sheet of
 paper. Everything can be taken with the mouse held on it, carried, leaned, turned and let go; physics does the rest. The keys go down under the finger as long as the mouse button is held and the calculator counts
 (calc.ts): press them with the mouse, or type the digits and the signs on the keyboard while the picture has the focus.
@@ -13,8 +13,8 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { fitView } from "../lab/scene";
 import { type CalcKey, type CalcState, displayText, KEY_ROWS, keyFor, pendingText, press, START } from "./calc";
-import { Bench } from "./lab3d/Bench";
-import { LabBody, MM, SURFACES } from "./lab3d/LabBody";
+import { Bench, type BenchEvents } from "../lab3d/Bench";
+import { LabBody, MM, SURFACES } from "../lab3d/LabBody";
 import { DECIMAL, t } from "../shared/i18n";
 
 /** One line of the slip: the symbol of the quantity and its number with all the digits. */
@@ -261,7 +261,7 @@ export class CalculatorScene extends Bench {
   };
   private onFocusClick = (): void => this.canvas.focus({ preventScroll: true });
 
-  constructor(canvas: HTMLCanvasElement, events: { onHold?: (name: string | null) => void } = {}) {
+  constructor(canvas: HTMLCanvasElement, events: BenchEvents = {}) {
     super(canvas, { table: { width: 0.6, depth: 0.4, color: 0x46515b }, calm: 0.3 }, events);
     this.calculator = this.addBody(new Calculator((key) => this.pressKey(key), this.display, (...items) => this.track(...items)));
 

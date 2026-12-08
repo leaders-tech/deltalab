@@ -257,7 +257,8 @@ export function ProjectsPage() {
                 </Link>
               </h3>
               <div className="meta">
-                <span>{measurementsLabel(project.measurement_count)}</span>
+                {/* A free lab has no measurements (it keeps an arrangement of the table). */}
+                {project.template === "freelab" ? null : <span>{measurementsLabel(project.measurement_count)}</span>}
                 <span>{formatDate(project.updated_at)}</span>
               </div>
               <div className="card-actions">

@@ -26,9 +26,15 @@ vi.mock("./scene", () => ({
   },
 }));
 
+import { loadPhysics } from "../lab3d/physics";
 import { LabEngine, MAX_FRAME, TIGHT_ZONE } from "./engine";
 import { BOBS, exactPeriod, pivotToCentre } from "./physics";
 import { defaultState } from "./state";
+
+// The pendulum swings on the common engine (WebAssembly): it is loaded once before the tests.
+beforeAll(async () => {
+  await loadPhysics();
+});
 
 let frames: FrameRequestCallback[] = [];
 let now = 0;

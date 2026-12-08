@@ -976,6 +976,70 @@ body:has(.projects-page, .olymp-index, .olymp-page) {
   gap: 6px;
 }
 
+/* The help of a 3D lab table (src/lab3d/BenchHelp.tsx): the "?" button, the panel of the controls, the hint at the cursor. */
+.bench-help-button {
+  min-width: 34px;
+  font-weight: 600;
+}
+/* The panel hangs from the row of buttons over the picture (.stage-tools), so its size is not taken from that row. */
+.bench-help {
+  position: absolute;
+  top: 40px;
+  right: 0;
+  z-index: 4;
+  width: min(460px, 80vw);
+  max-height: min(60vh, 520px);
+  overflow: auto;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.14);
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--deep);
+}
+.bench-help-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.bench-help h4 {
+  margin: 10px 0 4px;
+  font-size: 13px;
+}
+.bench-help dl {
+  margin: 0;
+}
+.bench-help dl > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 3px 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+.bench-help dt {
+  font-weight: 600;
+}
+.bench-help dd {
+  margin: 0;
+}
+.bench-cursor-hint {
+  position: absolute;
+  z-index: 3;
+  max-width: 300px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: rgba(29, 29, 31, 0.82);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.3;
+  pointer-events: none;
+  white-space: normal;
+}
+
 /* A short message over the 3D window: why a piece cannot be put there yet, how to drag. */
 .stage-hint {
   position: absolute;
@@ -3037,5 +3101,82 @@ table.data.olymp-wide th.left {
 @media (min-width: 1000px) {
   .olymp-lab:has(.olymp-record) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+/* ---------- the free lab (src/pages/FreeLabPage.tsx) ---------- */
+.free-grid {
+  display: grid;
+  grid-template-columns: minmax(240px, 300px) 1fr;
+  gap: 16px;
+  align-items: start;
+}
+.free-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.free-card {
+  padding: 16px;
+}
+.free-card h2 {
+  font-size: 16px;
+  margin: 0 0 6px;
+}
+.free-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.free-props {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.free-selected {
+  font-weight: 600;
+  margin: 0;
+}
+.free-field {
+  display: grid;
+  grid-template-columns: 1fr 110px;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.free-field input,
+.free-field select {
+  width: 100%;
+}
+.free-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.free-stage-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.free-runbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.free-mode {
+  margin-left: 6px;
+  font-size: 14px;
+  color: var(--deep);
+}
+.free-stage {
+  height: min(78vh, 760px);
+}
+@media (max-width: 900px) {
+  .free-grid {
+    grid-template-columns: 1fr;
   }
 }

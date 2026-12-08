@@ -6,6 +6,10 @@ round, R stands it upright, the wheel or PageUp and PageDown raise and lower it;
 and from then on only physics moves it: it falls, slides, rolls, tips over or stands, pushes the others. Parts of an
 object made to be pressed (the keys of a calculator) are pressed, not carried. Only what is drawn of a body takes the
 mouse: the water, the streams and the puddles never do.
+The camera (input.ts reads the devices): the left button on the empty table or the right button turns it, the middle
+button or Shift with a drag moves it, the mouse wheel or a pinch on a touchpad brings it closer, two fingers sliding on a
+touchpad move it; neither the page nor the browser scrolls or zooms. F, L and T show the table from the front, the side
+and above, Home brings the camera back to the start. A hint follows the cursor: what the button does on what is under it.
 Edit this file when the controls, the light or the camera change.
 Copy this file as a starting point for the table of another topic (VaseScene.ts is an example).
 */
@@ -14,6 +18,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { LabBody, LEAN_SPEED, LEAN_SPEED_FINE, MM, TURN_SPEED } from "./LabBody";
+import { panScale, typing, viewForKey, viewPose, type ViewKind, wheelIntent } from "./input";
 import { LabWorld } from "./LabWorld";
 import { physicsLoaded } from "./physics";
 import type { Vessel } from "./Vessel";
@@ -30,7 +35,15 @@ export type BenchEvents = {
   onCalm?: () => void;
   /** The body in the hand changed (null: the hand is empty). */
   onHold?: (name: string | null) => void;
+  /** The hint at the cursor: what the button does here (null: no hint), and where the cursor is on the canvas (CSS px). */
+  onHint?: (hint: CursorHint | null, at: { x: number; y: number } | null) => void;
 };
+
+/** take: a body to take; press: a part to press; held: a body is in the hand; move: a body to move (editing); moving: it moves. */
+export type CursorHint = "take" | "press" | "held" | "move" | "moving";
+
+/** What is under the cursor: the body, the point on it, the pressable part. */
+export type Pick = { body: LabBody; point: THREE.Vector3; press: string | null };
 
 const HOLD_HEIGHT_MAX = 0.3;
 
@@ -56,8 +69,11 @@ export abstract class Bench {
   private pressed: { body: LabBody; id: string } | null = null;
   private activity = false;
   private quiet = 0;
-  private halfWidth: number;
-  private halfDepth: number;
+  protected halfWidth: number;
+  protected halfDepth: number;
+  private wheelMemory = { touchpadAt: -1e9 };
+  private pinchScale = 1;
+  private hint: CursorHint | null = null;
 
   constructor(
     protected canvas: HTMLCanvasElement,
@@ -119,6 +135,9 @@ export abstract class Bench {
     this.controls.minPolarAngle = 0.1;
     // The eye may go down to the water level, but not under the table.
     this.controls.maxPolarAngle = Math.PI / 2 + 0.02;
+    // The left button turns the camera only on the empty table (on a body it takes the body), the right one anywhere;
+    // the middle one moves it, and so does Shift with any of them.
+    this.controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
     this.controls.addEventListener("change", () => (this.dirty = true));
     this.controls.addEventListener("start", () => (this.fly = null));
 
@@ -130,6 +149,11 @@ export abstract class Bench {
     canvas.addEventListener("pointerup", this.onPointerUp);
     canvas.addEventListener("pointercancel", this.onPointerUp);
     canvas.addEventListener("wheel", this.onWheel, { capture: true, passive: false });
+    canvas.addEventListener("contextmenu", this.onContextMenu);
+    canvas.addEventListener("pointerleave", this.onPointerLeave);
+    // Safari sends a pinch on a touchpad as gesture events, not as a wheel.
+    canvas.addEventListener("gesturestart", this.onGesture as EventListener, { passive: false });
+    canvas.addEventListener("gesturechange", this.onGesture as EventListener, { passive: false });
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("keyup", this.onKeyUp);
     window.addEventListener("blur", this.onBlur);
@@ -168,6 +192,40 @@ export abstract class Bench {
     this.flyTo(this.framing(), instant);
   }
 
+  /** The table from the front, the side or above (around the point the start looks at), or back to the start. */
+  view(kind: ViewKind, instant = false): void {
+    if (kind === "reset") {
+      this.resetView(instant);
+      return;
+    }
+    // A hair above the orbit's limit, so the orbit does not push the camera back while it flies there.
+    const pose = viewPose(kind, this.framing(), this.controls.minPolarAngle + 1e-3);
+    this.flyTo({ position: new THREE.Vector3(pose.position.x, pose.position.y, pose.position.z), target: new THREE.Vector3(pose.target.x, pose.target.y, pose.target.z) }, instant);
+  }
+
+  /** Moves the camera and the point it looks at by a drag of the picture of (dx, dy) CSS pixels. */
+  panBy(dx: number, dy: number): void {
+    this.fly = null;
+    const distance = this.camera.position.distanceTo(this.controls.target);
+    const k = panScale(distance, this.camera.fov, this.canvas.clientHeight);
+    const e = this.camera.matrixWorld.elements;
+    const right = new THREE.Vector3(e[0], e[1], e[2]);
+    const up = new THREE.Vector3(e[4], e[5], e[6]);
+    const shift = right.multiplyScalar(-dx * k).add(up.multiplyScalar(dy * k));
+    this.camera.position.add(shift);
+    this.controls.target.add(shift);
+    this.dirty = true;
+  }
+
+  /** Brings the camera closer (factor < 1) or farther (> 1) from the point it looks at, within the limits of the orbit. */
+  zoomBy(factor: number): void {
+    this.fly = null;
+    const offset = this.camera.position.clone().sub(this.controls.target);
+    const length = Math.min(Math.max(offset.length() * factor, this.controls.minDistance), this.controls.maxDistance);
+    this.camera.position.copy(this.controls.target).add(offset.setLength(length));
+    this.dirty = true;
+  }
+
   protected flyTo(goal: { position: THREE.Vector3; target: THREE.Vector3 }, instant: boolean): void {
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     if (instant || reduced) {
@@ -204,14 +262,14 @@ export abstract class Bench {
 
   // ---- pointer and keys -------------------------------------------------------------------------------------------
 
-  private toPoint(event: { clientX: number; clientY: number }): THREE.Vector2 | null {
+  protected toPoint(event: { clientX: number; clientY: number }): THREE.Vector2 | null {
     const rect = this.canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
     return new THREE.Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -(((event.clientY - rect.top) / rect.height) * 2 - 1));
   }
 
   /** The body under the pointer, the point of it, and the pressable part if the pointer is on one. */
-  protected pick(event: { clientX: number; clientY: number }): { body: LabBody; point: THREE.Vector3; press: string | null } | null {
+  protected pick(event: { clientX: number; clientY: number }): Pick | null {
     const point = this.toPoint(event);
     if (!point) return null;
     this.raycaster.setFromCamera(point, this.camera);
@@ -231,10 +289,57 @@ export abstract class Bench {
     return null;
   }
 
+  // ---- editing: a scene that arranges its table (the free lab) takes the mouse first -----------------------------
+
+  /** The left button went down (hit: what is under it). True: the scene took it, the hand and the orbit do nothing. */
+  protected editDown(_event: PointerEvent, _hit: Pick | null): boolean {
+    return false;
+  }
+
+  /** The pointer moved; true while the scene is busy with it (a drag of its own). */
+  protected editMove(_event: PointerEvent): boolean {
+    return false;
+  }
+
+  /** The button went up; true if it ended a drag of the scene. */
+  protected editUp(_event: PointerEvent): boolean {
+    return false;
+  }
+
+  /** The hint over what the cursor hovers (a scene may say "move" instead of "take"). */
+  protected hoverHint(hit: Pick | null): CursorHint | null {
+    const takes = hit && !(hit.body.spec.fixed && !(hit.press && hit.body.press));
+    return takes ? (hit.press && hit.body.press ? "press" : "take") : null;
+  }
+
+  /** Takes the pointer for a drag of the scene: the orbit stops, the moves come even outside the picture. */
+  protected capture(event: PointerEvent): void {
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    this.canvas.focus({ preventScroll: true });
+    this.controls.enabled = false;
+    this.fly = null;
+    try {
+      this.canvas.setPointerCapture(event.pointerId);
+    } catch {
+      // Without pointer capture the move events still arrive over the picture.
+    }
+  }
+
+  protected showHint(hint: CursorHint | null, event: { clientX: number; clientY: number } | null): void {
+    this.setHint(hint, event);
+  }
+
   private onPointerDown = (event: PointerEvent): void => {
     if (event.button !== 0 || this.held || this.pressed) return;
     const hit = this.pick(event);
-    if (!hit) return;
+    if (this.editDown(event, hit)) {
+      this.capture(event);
+      this.dirty = true;
+      return;
+    }
+    // A fixed body (an incline screwed down) is not taken: the press turns the camera as on the empty table.
+    if (!hit || (hit.body.spec.fixed && !(hit.press && hit.body.press))) return;
     event.stopImmediatePropagation();
     event.preventDefault();
     this.canvas.focus({ preventScroll: true });
@@ -255,6 +360,7 @@ export abstract class Bench {
       this.anchor();
       this.events.onHold?.(hit.body.spec.name);
       this.canvas.style.cursor = "grabbing";
+      this.setHint("held", event);
     }
     this.activity = true;
     this.dirty = true;
@@ -278,6 +384,10 @@ export abstract class Bench {
   }
 
   private onPointerMove = (event: PointerEvent): void => {
+    if (this.editMove(event)) {
+      this.dirty = true;
+      return;
+    }
     if (this.held) {
       const point = this.toPoint(event);
       if (!point) return;
@@ -286,15 +396,30 @@ export abstract class Bench {
       if (!hit) return;
       this.held.handGoal.x = Math.min(Math.max(hit.x, -this.halfWidth), this.halfWidth);
       this.held.handGoal.z = Math.min(Math.max(hit.z, -this.halfDepth), this.halfDepth);
+      this.setHint("held", event);
       return;
     }
     if (event.buttons === 0) {
-      const hit = this.pick(event);
-      this.canvas.style.cursor = hit ? (hit.press ? "pointer" : "grab") : "";
+      const hint = this.hoverHint(this.pick(event));
+      this.canvas.style.cursor = hint === "press" ? "pointer" : hint ? "grab" : "";
+      this.setHint(hint, event);
+    } else if (this.hint) {
+      this.setHint(null, null);
     }
   };
 
   private onPointerUp = (event: PointerEvent): void => {
+    if (this.editUp(event)) {
+      this.controls.enabled = true;
+      this.canvas.style.cursor = "";
+      try {
+        this.canvas.releasePointerCapture(event.pointerId);
+      } catch {
+        // The pointer was not captured.
+      }
+      this.dirty = true;
+      return;
+    }
     if (this.pressed) {
       const { body, id } = this.pressed;
       this.pressed = null;
@@ -319,23 +444,61 @@ export abstract class Bench {
     this.activity = true;
     this.canvas.style.cursor = "";
     this.controls.enabled = true;
+    this.setHint(null, null);
   }
 
   private onWheel = (event: WheelEvent): void => {
-    if (!this.held) return;
+    if (!this.held) {
+      // A mouse wheel and a pinch go on to the orbit (it zooms to the cursor); two fingers on a touchpad move the view.
+      if (wheelIntent(event, this.wheelMemory, event.timeStamp) === "zoom") return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.camera.updateMatrixWorld();
+      this.panBy(-event.deltaX, -event.deltaY);
+      return;
+    }
     event.preventDefault();
     event.stopImmediatePropagation();
     this.held.handGoal.y = Math.min(Math.max(this.held.handGoal.y - event.deltaY * 0.0004, 0), HOLD_HEIGHT_MAX);
     this.anchor();
   };
 
-  private static typing(target: EventTarget | null): boolean {
-    return target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName));
+  private onContextMenu = (event: Event): void => {
+    // The right button turns the camera; the menu of the browser would get in the way.
+    event.preventDefault();
+  };
+
+  private onGesture = (event: Event & { scale?: number }): void => {
+    event.preventDefault();
+    const scale = event.scale ?? 1;
+    if (event.type === "gesturestart") this.pinchScale = 1;
+    else if (scale > 0) this.zoomBy(this.pinchScale / scale);
+    this.pinchScale = scale;
+  };
+
+  private onPointerLeave = (): void => {
+    if (this.held) return;
+    this.setHint(null, null);
+  };
+
+  private setHint(hint: CursorHint | null, event: { clientX: number; clientY: number } | null): void {
+    const rect = this.canvas.getBoundingClientRect();
+    const at = event ? { x: event.clientX - rect.left, y: event.clientY - rect.top } : null;
+    if (hint === this.hint && hint === null) return;
+    this.hint = hint;
+    this.events.onHint?.(hint, hint ? at : null);
   }
 
   private onKeyDown = (event: KeyboardEvent): void => {
     if (event.code === "ShiftLeft" || event.code === "ShiftRight") this.keys.add(event.code);
-    if (!this.held || Bench.typing(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (typing(event.target)) return;
+    const view = viewForKey(event);
+    if (view && !event.repeat) {
+      this.view(view);
+      event.preventDefault();
+      return;
+    }
+    if (!this.held || event.ctrlKey || event.metaKey || event.altKey) return;
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyQ", "KeyE", "KeyR", "PageUp", "PageDown"].includes(event.code)) {
       this.keys.add(event.code);
       event.preventDefault();
@@ -471,6 +634,10 @@ export abstract class Bench {
     this.canvas.removeEventListener("pointerup", this.onPointerUp);
     this.canvas.removeEventListener("pointercancel", this.onPointerUp);
     this.canvas.removeEventListener("wheel", this.onWheel, true);
+    this.canvas.removeEventListener("contextmenu", this.onContextMenu);
+    this.canvas.removeEventListener("pointerleave", this.onPointerLeave);
+    this.canvas.removeEventListener("gesturestart", this.onGesture as EventListener);
+    this.canvas.removeEventListener("gesturechange", this.onGesture as EventListener);
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("keyup", this.onKeyUp);
     window.removeEventListener("blur", this.onBlur);

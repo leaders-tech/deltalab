@@ -2,7 +2,7 @@
 This file checks the olympiad preparation in the browser: a student goes from "Мои проекты" by the tab "Обучение"
 to the topic list, opens § 2.1, moves the ruler, gets the magnifiers only as a hint after a reading that does not fit
 the box, fills Table 1 by the rules, checks it and checks the volume. In § 2.2 the student takes the jug with the mouse
-held on it, tilts it with the arrow keys and puts it down (the pouring itself is tested in lab3d/ and by hand in the
+held on it, tilts it with the arrow keys and puts it down (the pouring itself is tested in src/lab3d/ and by hand in the
 browser; here the saved portions are put into the browser), opens the 3D window on the whole screen, fills Table 2, sets the
 axes on the millimetre paper, draws the line by hand and gets the shape of the vase. In § 2.3 the student presses the keys
 of the calculator with the mouse and from the keyboard, takes the pencil, and writes the right record.

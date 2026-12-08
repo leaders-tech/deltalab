@@ -5,14 +5,15 @@ Edit this file when the pendulum model, the bobs, or the stand sizes change. Eve
 Copy the pattern here (pure functions + one small class, SI units) when you add the physics of another experiment.
 */
 
+import { AIR, G as WORLD_G } from "../lab3d/physics";
 import { t } from "../shared/i18n";
 
-// SI units everywhere: metres, kilograms, seconds, radians.
-export const G = 9.81;
-const AIR_DENSITY = 1.2; // kg/m³
-const SPHERE_DRAG = 0.47; // drag coefficient of a smooth ball
+// SI units everywhere: metres, kilograms, seconds, radians. Gravity and air are those of the common engine (lab3d).
+export const G = WORLD_G;
+export const AIR_DENSITY = AIR.density; // kg/m³
+export const SPHERE_DRAG = 0.47; // drag coefficient of a smooth ball
 export const THREAD_DIAMETER = 0.0005; // m, an ordinary cotton thread
-const THREAD_DRAG = 3; // drag coefficient of a thin thread: it moves slowly through the air (Re ≈ 10)
+export const THREAD_DRAG = 3; // drag coefficient of a thin thread: it moves slowly through the air (Re ≈ 10)
 // 1/s, the loss in the suspension: the thread bends and rubs in the clamp at every swing and the stand trembles a
 // little. In a school stand this loss is larger than the air drag on the ball.
 export const SUSPENSION_LOSS = 0.01;

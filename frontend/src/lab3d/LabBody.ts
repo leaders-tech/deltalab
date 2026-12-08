@@ -1,8 +1,9 @@
 /*
 This file is the base of every object on a 3D lab table: a rigid body of the physics engine (physics.ts) with its real
-shape, mass, friction and bounce, and its picture (a three.js group). The shape is made of boxes and cylinders (the
-engine collides them exactly; it lets things sink through general convex hulls, so there are none): a glass is a bottom and
-many small tilted slabs of wall, so a pencil can fall into it. Bodies fall,
+shape, mass, friction and bounce, and its picture (a three.js group). The shape is made of boxes, cylinders and balls (the
+engine collides them exactly); a solid convex piece (`hull`, a wedge of an incline) is allowed for thick bodies only, never
+for thin walls (things sink through thin hulls): a glass is a bottom and many small tilted slabs of wall, so a pencil can
+fall into it. A body can be fixed (it never moves: a heavy stand screwed to the table). Bodies fall,
 slide, roll, tip over, stand on each other and push each other only as the engine computes it, nothing is placed by hand.
 The student takes a body in the hand (the mouse is held on it): the hand drives it to the cursor and to the turn asked
 with the keys (the arrow keys lean it, Q and E turn it round, R stands it upright, the wheel raises it), the body still
@@ -10,6 +11,9 @@ collides with the table and the other bodies on its way. Let go, it keeps the sp
 Every body also has small pieces of its volume (samples): with them LabWorld.ts finds how much of it is under water
 (buoyancy, the water it pushes up in a vessel). Sizes are in millimetres in the specs and in metres in the scene; the
 origin of a body is the middle of its foot, the y axis goes up.
+Nothing slows a body by itself (no damping of the engine, since 08.12): LabWorld.ts slows it by the real air drag
+F = ½ρC·A·v² (`air`, or from its shape: C = 1, A a quarter of its surface) and by the rolling and spinning resistance
+in its contacts (a torque k·N against the turning, k the rolling length of the two surfaces, N the push of the contact).
 Edit this file when the way objects are built, carried or let go changes; update LabBody.test.ts too.
 Copy a body spec from VaseScene.ts or CalculatorScene.ts as a starting point for a new kind of object
 (a vessel with liquid is Vessel.ts).
@@ -27,18 +31,39 @@ export type Sample = [number, number, number, number];
 /** A piece of a body, sizes in mm, mass in kg. `at` is its centre, `turn` its Euler angles (rad, order XYZ). */
 export type Part =
   | { kind: "box"; size: V3; at?: V3; turn?: V3; round?: number; mass: number }
-  | { kind: "cylinder"; radius: number; height: number; at?: V3; turn?: V3; mass: number };
+  | { kind: "cylinder"; radius: number; height: number; at?: V3; turn?: V3; mass: number }
+  | { kind: "ball"; radius: number; at?: V3; mass: number }
+  /** A solid convex piece through these points (mm, frame of the body); its mass centre is the centre of its volume. */
+  | { kind: "hull"; points: V3[]; mass: number };
 
-/** How a surface rubs and bounces (Coulomb friction coefficient, restitution); the engine takes the mean of two. */
-export type Surface = { friction: number; restitution: number };
+/** How fast a body loses speed by itself (1/s): the engine multiplies the speed by 1/(1 + damping·dt) every step. */
+export type Damping = { linear: number; angular: number };
+/** No damping by the engine: the body is slowed only by what slows it really (air, friction, rolling, water). */
+export const NO_DAMPING: Damping = { linear: 0, angular: 0 };
+/**
+The damping every body had before 08.12 (§ 2.2, § 2.3): it stood in for the air and for the rolling resistance. Not used
+any more; kept so a test can show what it did.
+*/
+export const OLD_DAMPING: Damping = { linear: 0.05, angular: 0.15 };
+/** Air drag of a body: the drag coefficient C and the area A it shows to the flow (mm²; for a ball πr²). */
+export type Air = { drag: number; area: number };
+
+/**
+How a surface rubs and bounces (Coulomb friction coefficient, restitution; the engine takes the mean of two) and how it
+resists rolling: the rolling length k, m (the lever of the push of a contact against rolling; the mean of two surfaces is
+taken). Typical values of the engineering tables: steel on steel 0.01–0.05 mm, wood on wood 0.5–0.8 mm.
+*/
+export type Surface = { friction: number; restitution: number; rolling?: number };
 export const SURFACES = {
-  glass: { friction: 0.4, restitution: 0.12 },
-  china: { friction: 0.5, restitution: 0.1 },
-  wood: { friction: 0.45, restitution: 0.2 },
-  plastic: { friction: 0.4, restitution: 0.2 },
-  rubber: { friction: 0.9, restitution: 0.25 },
-  paper: { friction: 0.55, restitution: 0.02 },
+  glass: { friction: 0.4, restitution: 0.12, rolling: 0.00005 },
+  china: { friction: 0.5, restitution: 0.1, rolling: 0.0001 },
+  wood: { friction: 0.45, restitution: 0.2, rolling: 0.0005 },
+  plastic: { friction: 0.4, restitution: 0.2, rolling: 0.0002 },
+  rubber: { friction: 0.9, restitution: 0.25, rolling: 0.001 },
+  paper: { friction: 0.55, restitution: 0.02, rolling: 0.0003 },
 } satisfies Record<string, Surface>;
+/** The top of the lab table (a hard laminate): its rolling length, m. */
+export const TABLE_ROLLING = 0.0002;
 
 export type BodySpec = {
   name: string;
@@ -52,6 +77,12 @@ export type BodySpec = {
   ccd?: boolean;
   /** More pieces of volume for the buoyancy (the inside of a vessel, which its wall pieces do not cover). */
   samples?: Sample[];
+  /** The body never moves (the engine treats its mass as infinite); the hand cannot take it. */
+  fixed?: boolean;
+  /** Damping by the engine itself; none (NO_DAMPING) when not given. */
+  damping?: Damping;
+  /** Air drag, applied by LabWorld.ts on every step; when not given, C = 1 and A a quarter of the surface of the parts. */
+  air?: Air;
 };
 
 /** The leaning speed with the arrow keys, rad/s, and with Shift (for drops). */
@@ -74,7 +105,88 @@ const PLACE_TIME = 1.5;
 
 const UP = new THREE.Vector3(0, 1, 0);
 
+/** Samples of a convex solid: the middles of the cells of a grid (about 5 mm) that lie inside it. */
+function solidSamples(points: V3[], inside: (x: number, y: number, z: number) => boolean): Sample[] {
+  const lo = [0, 1, 2].map((i) => Math.min(...points.map((p) => p[i])));
+  const hi = [0, 1, 2].map((i) => Math.max(...points.map((p) => p[i])));
+  const n = lo.map((l, i) => Math.max(2, Math.round((hi[i] - l) / 5)));
+  const cell = lo.map((l, i) => (hi[i] - l) / n[i]);
+  const out: Sample[] = [];
+  for (let i = 0; i < n[0]; i += 1)
+    for (let j = 0; j < n[1]; j += 1)
+      for (let k = 0; k < n[2]; k += 1) {
+        const x = lo[0] + (i + 0.5) * cell[0];
+        const y = lo[1] + (j + 0.5) * cell[1];
+        const z = lo[2] + (k + 0.5) * cell[2];
+        if (inside(x, y, z)) out.push([x, y, z, cell[0] * cell[1] * cell[2]]);
+      }
+  return out;
+}
+
+/** The planes of the faces of a convex solid through the points: normal (outward) and offset, n·p ≤ d inside. */
+export function hullPlanes(points: V3[]): { n: V3; d: number }[] {
+  const planes: { n: V3; d: number }[] = [];
+  const c = [0, 1, 2].map((i) => points.reduce((sum, p) => sum + p[i], 0) / points.length);
+  for (let a = 0; a < points.length; a += 1)
+    for (let b = a + 1; b < points.length; b += 1)
+      for (let e = b + 1; e < points.length; e += 1) {
+        const [p, q, r] = [points[a], points[b], points[e]];
+        const u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+        const v = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
+        let n: V3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+        const length = Math.hypot(...n);
+        if (length < 1e-9) continue;
+        n = n.map((x) => x / length) as V3;
+        let d = n[0] * p[0] + n[1] * p[1] + n[2] * p[2];
+        if (n[0] * c[0] + n[1] * c[1] + n[2] * c[2] > d) {
+          n = n.map((x) => -x) as V3;
+          d = -d;
+        }
+        // A face: every point on its inner side.
+        if (points.some((o) => n[0] * o[0] + n[1] * o[1] + n[2] * o[2] > d + 1e-6)) continue;
+        if (planes.some((other) => Math.abs(other.d - d) < 1e-6 && Math.abs(other.n[0] * n[0] + other.n[1] * n[1] + other.n[2] * n[2] - 1) < 1e-9)) continue;
+        planes.push({ n, d });
+      }
+  return planes;
+}
+
+/** The volume (mm³) of a convex solid through the points, by its samples refined to about 1 mm. */
+export function hullVolume(points: V3[]): number {
+  const planes = hullPlanes(points);
+  const lo = [0, 1, 2].map((i) => Math.min(...points.map((p) => p[i])));
+  const hi = [0, 1, 2].map((i) => Math.max(...points.map((p) => p[i])));
+  const n = lo.map((l, i) => Math.max(20, Math.round(hi[i] - l)));
+  const cell = lo.map((l, i) => (hi[i] - l) / n[i]);
+  let count = 0;
+  for (let i = 0; i < n[0]; i += 1)
+    for (let j = 0; j < n[1]; j += 1)
+      for (let k = 0; k < n[2]; k += 1) {
+        const x = lo[0] + (i + 0.5) * cell[0];
+        const y = lo[1] + (j + 0.5) * cell[1];
+        const z = lo[2] + (k + 0.5) * cell[2];
+        if (planes.every(({ n: m, d }) => m[0] * x + m[1] * y + m[2] * z <= d)) count += 1;
+      }
+  return count * cell[0] * cell[1] * cell[2];
+}
+
 function partSamples(part: Part): Sample[] {
+  if (part.kind === "ball") {
+    const [cx, cy, cz] = part.at ?? [0, 0, 0];
+    const r = part.radius;
+    const corners: V3[] = [
+      [cx - r, cy - r, cz - r],
+      [cx + r, cy + r, cz + r],
+    ];
+    const inside = solidSamples(corners, (x, y, z) => (x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2 <= r * r);
+    // The grid misses a little of the round surface: the samples together keep the real volume 4/3·πr³.
+    const total = inside.reduce((sum, sample) => sum + sample[3], 0);
+    const scale = total > 0 ? ((4 / 3) * Math.PI * r ** 3) / total : 1;
+    return inside.length > 0 ? inside.map(([x, y, z, v]) => [x, y, z, v * scale]) : [[cx, cy, cz, (4 / 3) * Math.PI * r ** 3]];
+  }
+  if (part.kind === "hull") {
+    const planes = hullPlanes(part.points);
+    return solidSamples(part.points, (x, y, z) => planes.every(({ n, d }) => n[0] * x + n[1] * y + n[2] * z <= d));
+  }
   const out: Sample[] = [];
   const matrix = new THREE.Matrix4().compose(
     new THREE.Vector3(...(part.at ?? [0, 0, 0])),
@@ -123,6 +235,19 @@ foot still on a table, while a flat round face makes it rock by itself (and a gl
 not physics).
 */
 function collidersFor(part: Part): Engine.ColliderDesc[] {
+  if (part.kind === "hull") {
+    const desc = RAPIER.ColliderDesc.convexHull(new Float32Array(part.points.flat().map((x) => x * MM)));
+    if (!desc) throw new Error("A hull part needs at least four points not in one plane");
+    return [desc.setMass(part.mass)];
+  }
+  if (part.kind === "ball") {
+    const [x, y, z] = (part.at ?? [0, 0, 0]).map((v) => v * MM);
+    return [
+      RAPIER.ColliderDesc.ball(part.radius * MM)
+        .setTranslation(x, y, z)
+        .setMass(part.mass),
+    ];
+  }
   const centre = new THREE.Vector3(...(part.at ?? [0, 0, 0]));
   const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(...(part.turn ?? [0, 0, 0])));
   const placed = (desc: Engine.ColliderDesc, at: V3, mass: number): Engine.ColliderDesc => {
@@ -169,6 +294,8 @@ export class LabBody {
   /** The pieces of the volume of the body in its frame, metres and m³: x, y, z, volume. */
   readonly samples: Float32Array;
   rigid: Engine.RigidBody | null = null;
+  /** The volume of the body under water on the last step, m³ (LabWorld.buoyancy). */
+  submerged = 0;
   readonly colliders: Engine.Collider[] = [];
   private still = 0;
   private placingTime = 0;
@@ -185,13 +312,13 @@ export class LabBody {
 
   /** Makes the rigid body of this object in the world, where the object is now. */
   attach(world: Engine.World): void {
-    const desc = RAPIER.RigidBodyDesc.dynamic()
+    const damping = this.damping();
+    const desc = (this.spec.fixed ? RAPIER.RigidBodyDesc.fixed() : RAPIER.RigidBodyDesc.dynamic())
       .setTranslation(this.position.x, this.position.y, this.position.z)
       .setRotation({ x: this.quaternion.x, y: this.quaternion.y, z: this.quaternion.z, w: this.quaternion.w })
       .setCcdEnabled(Boolean(this.spec.ccd))
-      // Air and the table damp a little; a body never slides for ever.
-      .setLinearDamping(0.05)
-      .setAngularDamping(0.15);
+      .setLinearDamping(damping.linear)
+      .setAngularDamping(damping.angular);
     this.rigid = world.createRigidBody(desc);
     for (const part of this.spec.parts) {
       for (const desc of collidersFor(part)) {
@@ -200,6 +327,55 @@ export class LabBody {
       }
     }
     if (this.spec.ccd) this.rigid.setSoftCcdPrediction(0.01);
+  }
+
+  /** The damping of the engine for this body. */
+  damping(): Damping {
+    return this.spec.damping ?? NO_DAMPING;
+  }
+
+  /** The air drag of the body: given, or C = 1 and A a quarter of the surface of its parts (Cauchy: the mean shadow). */
+  air(): Air {
+    if (this.spec.air) return this.spec.air;
+    if (!this.airCache) {
+      let surface = 0;
+      for (const part of this.spec.parts) {
+        if (part.kind === "box") surface += 2 * (part.size[0] * part.size[1] + part.size[1] * part.size[2] + part.size[0] * part.size[2]);
+        else if (part.kind === "cylinder") surface += 2 * Math.PI * part.radius * (part.radius + part.height);
+        else if (part.kind === "ball") surface += 4 * Math.PI * part.radius ** 2;
+      }
+      this.airCache = { drag: 1, area: surface / 4 };
+    }
+    return this.airCache;
+  }
+  private airCache: Air | null = null;
+
+  /**
+  Takes the body from a world restored from a snapshot (LabWorld.restore): the same handles, new objects. The place and
+  the turn come from the engine.
+  */
+  rebind(world: Engine.World): void {
+    if (!this.rigid) return;
+    const rigid = world.getRigidBody(this.rigid.handle);
+    const colliders = this.colliders.map((collider) => world.getCollider(collider.handle));
+    this.rigid = rigid;
+    this.colliders.splice(0, this.colliders.length, ...colliders);
+    this.load = { mass: 0, x: 0, y: 0, z: 0 };
+    this.sync();
+  }
+
+  /** What a snapshot keeps of the body besides the engine: the hand and the rest. */
+  saveState(): { state: LabBody["state"]; yaw: number; lean: [number, number]; still: number; load: LabBody["load"] } {
+    return { state: this.state, yaw: this.yaw, lean: [this.lean.x, this.lean.y], still: this.still, load: { ...this.load } };
+  }
+
+  loadState(saved: ReturnType<LabBody["saveState"]>): void {
+    this.state = saved.state === "held" || saved.state === "placing" ? "falling" : saved.state;
+    this.yaw = saved.yaw;
+    this.lean.set(...saved.lean);
+    this.still = saved.still;
+    this.load = { ...saved.load };
+    this.handSpeed.set(0, 0, 0);
   }
 
   /** Puts the body upright on the table at (x, z) (metres), turned by `yaw`, standing still. */
@@ -294,6 +470,7 @@ export class LabBody {
 
   /** Takes the body at `point` (in the scene): the hand raises it by the lift and drives it from now on. */
   grab(point: THREE.Vector3): void {
+    if (this.spec.fixed) return;
     this.sync();
     this.readTurn();
     this.state = "held";

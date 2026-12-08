@@ -20,6 +20,10 @@ MESSAGES: dict[str, dict[str, str]] = {
         "en": "Simple pendulum",
         "kk": "Математикалық маятник",
     },
+    "Свободная лаборатория": {
+        "en": "Free lab",
+        "kk": "Еркін зертхана",
+    },
     "Нужен номер проекта.": {
         "en": "Project number is missing.",
         "kk": "Жоба нөмірі керек.",

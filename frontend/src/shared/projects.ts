@@ -11,6 +11,7 @@ export type Template = { id: string; name: string; description: string; ready: b
 
 export const TEMPLATES: Template[] = [
   { id: "pendulum", name: t("tpl.pendulum.name"), description: t("tpl.pendulum.text"), ready: true },
+  { id: "freelab", name: t("tpl.freelab.name"), description: t("tpl.freelab.text"), ready: true },
   { id: "spring", name: t("tpl.spring.name"), description: t("tpl.spring.text"), ready: false },
   { id: "circuit", name: t("tpl.circuit.name"), description: t("tpl.circuit.text"), ready: false },
   { id: "heat", name: t("tpl.heat.name"), description: t("tpl.heat.text"), ready: false },

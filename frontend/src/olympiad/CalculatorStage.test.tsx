@@ -1,7 +1,8 @@
 /*
 This file tests the window of the topic § 2.3 around the 3D table (the scene is replaced by a stand-in here, WebGL is
 tested in the browser): the slip gets the numbers of the exercise and is written again when they change, the status line
-tells what is in the hand, the table is set again, and the touch buttons lean and turn the thing in the hand.
+tells what is in the hand, the table is set again, the touch buttons lean and turn the thing in the hand, the "?" panel
+of the controls opens and closes, and the hint of the scene shows at the cursor.
 Edit this file when CalculatorStage.tsx changes.
 Copy a test pattern here when another 3D window gets controls.
 */
@@ -14,19 +15,21 @@ import { CalculatorStage } from "./CalculatorStage";
 const stage = vi.hoisted(() => ({
   fail: false,
   onHold: undefined as undefined | ((name: string | null) => void),
+  onHint: undefined as undefined | ((hint: "take" | "press" | "held" | null, at: { x: number; y: number } | null) => void),
   slips: [] as { symbol: string; text: string }[][],
   calls: [] as string[],
   touch: [] as number[][],
 }));
 
 // The physics engine (WebAssembly) is not needed by a stand-in scene.
-vi.mock("./lab3d/physics", () => ({ loadPhysics: () => Promise.resolve(), physicsLoaded: () => true }));
+vi.mock("../lab3d/physics", () => ({ loadPhysics: () => Promise.resolve(), physicsLoaded: () => true }));
 
 vi.mock("./CalculatorScene", () => ({
   CalculatorScene: class {
-    constructor(_canvas: unknown, events: { onHold?: (name: string | null) => void }) {
+    constructor(_canvas: unknown, events: { onHold?: (name: string | null) => void; onHint?: (hint: "take" | "press" | "held" | null, at: { x: number; y: number } | null) => void }) {
       if (stage.fail) throw new Error("no webgl");
       stage.onHold = events.onHold;
+      stage.onHint = events.onHint;
     }
     setSlip(lines: { symbol: string; text: string }[]) {
       stage.slips.push(lines);
@@ -80,10 +83,31 @@ describe("CalculatorStage", () => {
     expect(screen.getByRole("status")).toHaveTextContent("");
   });
 
+  it("opens the panel of the controls by the ? button and by the ? key, closes it by Esc", () => {
+    render(<CalculatorStage lines={lines("1")} />);
+    expect(screen.queryByRole("dialog", { name: "Управление столом" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Управление" }));
+    const panel = screen.getByRole("dialog", { name: "Управление столом" });
+    expect(panel).toHaveTextContent("ЛКМ по пустому месту или ПКМ + перетащить");
+    expect(panel).toHaveTextContent("вид спереди, сбоку, сверху");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.keyDown(window, { key: "?" });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("shows the hint the scene gives at the cursor", () => {
+    render(<CalculatorStage lines={lines("1")} />);
+    act(() => stage.onHint?.("take", { x: 100, y: 50 }));
+    expect(screen.getByText("Зажмите — взять")).toBeInTheDocument();
+    act(() => stage.onHint?.(null, null));
+    expect(screen.queryByText("Зажмите — взять")).toBeNull();
+  });
+
   it("gives the buttons around the picture to the scene", () => {
     render(<CalculatorStage lines={lines("1")} />);
     fireEvent.click(screen.getByRole("button", { name: "Расставить стол" }));
-    fireEvent.click(screen.getByRole("button", { name: "Вид спереди" }));
+    fireEvent.click(screen.getByRole("button", { name: "Сбросить камеру" }));
     fireEvent.click(screen.getByRole("button", { name: "Крупно: клавиши" }));
     expect(stage.calls).toEqual(["resetTable", "resetView", "closeUp"]);
     const left = screen.getByRole("button", { name: "Наклонить влево" });

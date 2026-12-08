@@ -1,10 +1,10 @@
 /*
 This file is the lab table of the topic § 2.2 in 3D: a dark bench with a glass vase of a curved shape, a jug, a measuring
-cylinder and a 20 cm school ruler on a steel foot. Every object is a rigid body of real shape and mass (lab3d/LabBody.ts,
-lab3d/Vessel.ts): the vase, the jug and the cylinder are hollow (a bottom and a wall of many small pieces), so things
+cylinder and a 20 cm school ruler on a steel foot. Every object is a rigid body of real shape and mass (src/lab3d/LabBody.ts,
+src/lab3d/Vessel.ts): the vase, the jug and the cylinder are hollow (a bottom and a wall of many small pieces), so things
 can be put into them, they stand, slide, tip over and push each other as the physics engine says. The student holds the
 mouse button on one to take it, carries it, leans it with the arrow keys (Shift: slowly), turns it with Q and E, stands
-it upright with R, raises it with the wheel, and lets go. Water is real too (lab3d/fluid.ts, Vessel.ts, Water.ts): it
+it upright with R, raises it with the wheel, and lets go. Water is real too (src/lab3d/fluid.ts, Vessel.ts, Water.ts): it
 runs over the lowest part of a tilted rim by the weir law (the jug through its spout), flies as a stream that narrows
 and breaks into drops, lands in a vessel or on the table, sloshes when a vessel is moved, makes the jug heavier.
 The scene never prints a volume: the student reads the cylinder and the ruler. When everything stands still again the
@@ -15,11 +15,11 @@ Copy this file as a starting point when another olympiad topic needs its own 3D 
 
 import * as THREE from "three";
 import { fitView } from "../lab/scene";
-import { Bench } from "./lab3d/Bench";
-import { LabBody, latheWall, MM, SURFACES, type Part } from "./lab3d/LabBody";
-import { glassMaterial } from "./lab3d/materials";
-import { ring } from "./lab3d/fluid";
-import { spoutLoop, Vessel } from "./lab3d/Vessel";
+import { Bench, type BenchEvents } from "../lab3d/Bench";
+import { LabBody, latheWall, MM, SURFACES, type Part } from "../lab3d/LabBody";
+import { glassMaterial } from "../lab3d/materials";
+import { ring } from "../lab3d/fluid";
+import { spoutLoop, Vessel } from "../lab3d/Vessel";
 import { RULER_END, RULER_START, RULER_THICKNESS, RULER_WIDTH, rulerTexture } from "./matchboxTextures";
 import { BOTTOM, CYLINDER_MAX_ML, INNER_HEIGHT, innerRadius, OUTER_MAX, WALL } from "./vase";
 import { t } from "../shared/i18n";
@@ -29,6 +29,8 @@ export type VaseEvents = {
   onSettle: (water: { vase: number; cylinder: number }) => void;
   /** The body in the hand (null: none). */
   onHold?: (name: string | null) => void;
+  /** The hint at the cursor (Bench.ts). */
+  onHint?: BenchEvents["onHint"];
 };
 
 /** The ruler: a 20 cm school ruler standing on its end just beyond the widest place of the vase. */
@@ -136,6 +138,7 @@ export class VaseScene extends Bench {
     super(canvas, { table: { width: 1.2, depth: 0.8, color: 0x46515b } });
     this.events.onCalm = () => this.report();
     this.events.onHold = (name) => this.vaseEvents.onHold?.(name);
+    this.events.onHint = (hint, at) => this.vaseEvents.onHint?.(hint, at);
     this.vase = this.buildVase();
     this.cylinder = this.buildCylinder();
     this.jug = this.buildJug();

@@ -130,6 +130,30 @@ export class Vessel extends LabBody {
     }
   }
 
+  /** What a snapshot keeps of the water in the vessel (LabWorld.snapshot). */
+  saveVessel() {
+    return {
+      volume: this.volume,
+      displaced: this.displaced,
+      normal: this.normal.clone(),
+      normalSpeed: this.normalSpeed.clone(),
+      lastVelocity: this.lastVelocity.clone(),
+      accel: this.accel.clone(),
+      ripples: this.ripples.map((ripple) => ({ ...ripple })),
+    };
+  }
+
+  loadVessel(saved: ReturnType<Vessel["saveVessel"]>): void {
+    this.volume = saved.volume;
+    this.displaced = saved.displaced;
+    this.normal.copy(saved.normal);
+    this.normalSpeed.copy(saved.normalSpeed);
+    this.lastVelocity.copy(saved.lastVelocity);
+    this.accel.copy(saved.accel);
+    this.ripples = saved.ripples.map((ripple) => ({ ...ripple }));
+    this.key = "";
+  }
+
   /** "Up" of the surface (the normal) in the frame of the inside of the vessel. */
   up(): Vec3 {
     const u = this.normal.clone().applyQuaternion(this.quaternion.clone().invert());

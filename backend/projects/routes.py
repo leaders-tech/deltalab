@@ -18,8 +18,8 @@ from backend.http.json_api import AppError, ok, read_json
 from backend.http.middleware import require_allowed_origin
 from backend.i18n import request_lang, translate
 
-# Lab templates a project can start from. Only the pendulum exists for now.
-TEMPLATES = {"pendulum": "Математический маятник"}
+# Lab templates a project can start from: the pendulum lab and the free lab (objects of the common physics engine).
+TEMPLATES = {"pendulum": "Математический маятник", "freelab": "Свободная лаборатория"}
 MAX_TITLE_LENGTH = 80
 MAX_STATE_BYTES = 256 * 1024
 MAX_PROJECTS_PER_USER = 200

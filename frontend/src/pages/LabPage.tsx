@@ -8,9 +8,12 @@ Copy this file as a starting point when another template needs its own lab page.
 */
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { FreeLabPage } from "./FreeLabPage";
+import { TitleEditor } from "../shared/TitleEditor";
+import { useAutosave } from "../shared/useAutosave";
 import { Link, useParams } from "react-router-dom";
 import { useAuth } from "../app/auth";
-import { ApiError, apiUrl, postJson } from "../shared/api";
+import { ApiError, postJson } from "../shared/api";
 import { Logo } from "../shared/icons";
 import type { Project } from "../shared/types";
 import type { LabEngine } from "../lab/engine";
@@ -26,75 +29,6 @@ import { IntroDialog } from "../lab/ui/IntroDialog";
 import { useFullscreen } from "../shared/Fullscreen";
 import { QuickPanel } from "../app/QuickPanel";
 import { t } from "../shared/i18n";
-
-type SaveStatus = "saved" | "saving" | "error";
-
-/** Save the state a moment after the last change; on leaving the page send what is still waiting. */
-function useAutosave(projectId: number, state: LabState | null) {
-  const [status, setStatus] = useState<SaveStatus>("saved");
-  const pending = useRef<LabState | null>(null);
-  const timer = useRef<number | undefined>(undefined);
-  const running = useRef<Promise<void>>(Promise.resolve());
-  const loaded = useRef(false);
-
-  const retry = useRef<() => void>(() => {});
-
-  const flush = useCallback(() => {
-    window.clearTimeout(timer.current);
-    running.current = running.current.then(async () => {
-      const next = pending.current;
-      if (!next) return;
-      pending.current = null;
-      try {
-        await postJson("/projects/save", { id: projectId, state: next });
-        setStatus(pending.current ? "saving" : "saved");
-      } catch {
-        // Keep the newest unsaved state and try again a bit later.
-        pending.current = pending.current ?? next;
-        setStatus("error");
-        timer.current = window.setTimeout(() => retry.current(), 5000);
-      }
-    });
-    return running.current;
-  }, [projectId]);
-
-  useEffect(() => {
-    retry.current = () => void flush();
-  }, [flush]);
-
-  useEffect(() => {
-    if (!state) return;
-    if (!loaded.current) {
-      loaded.current = true;
-      return;
-    }
-    pending.current = state;
-    setStatus("saving");
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(flush, 700);
-  }, [state, flush]);
-
-  useEffect(() => {
-    const sendNow = () => {
-      if (!pending.current) return;
-      const body = new Blob([JSON.stringify({ id: projectId, state: pending.current })], { type: "application/json" });
-      if (navigator.sendBeacon(apiUrl("/projects/save"), body)) pending.current = null;
-    };
-    const onHide = () => {
-      if (document.visibilityState === "hidden") sendNow();
-    };
-    window.addEventListener("pagehide", sendNow);
-    document.addEventListener("visibilitychange", onHide);
-    return () => {
-      window.removeEventListener("pagehide", sendNow);
-      document.removeEventListener("visibilitychange", onHide);
-      // Leaving the lab inside the app (for example back to the list): save right away.
-      void flush();
-    };
-  }, [projectId, flush]);
-
-  return status;
-}
 
 /** The next step of the assembly, shown at the bottom of the 3D window in stage 1. */
 function assemblyTip(setup: Setup): string {
@@ -130,47 +64,6 @@ function Foldable({ kind, name, folded, onToggle, children }: { kind: "side" | "
   );
 }
 
-function TitleEditor({ project, onRenamed }: { project: Project; onRenamed: (title: string) => void }) {
-  const [value, setValue] = useState(project.title);
-  const [error, setError] = useState("");
-
-  const commit = async () => {
-    const title = value.trim();
-    if (!title || title === project.title) {
-      setValue(project.title);
-      return;
-    }
-    try {
-      const data = await postJson<{ title: string }>("/projects/rename", { id: project.id, title });
-      onRenamed(data.title);
-      setError("");
-    } catch (renameError) {
-      setValue(project.title);
-      setError(renameError instanceof Error ? renameError.message : t("projects.renameFailed"));
-    }
-  };
-
-  return (
-    <input
-      className="title-input"
-      value={value}
-      maxLength={80}
-      aria-label={t("projects.titleLabel")}
-      title={error || t("lab.titleHint")}
-      aria-invalid={error ? true : undefined}
-      onChange={(event) => setValue(event.target.value)}
-      onBlur={() => void commit()}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") event.currentTarget.blur();
-        if (event.key === "Escape") {
-          setValue(project.title);
-          event.currentTarget.blur();
-        }
-      }}
-    />
-  );
-}
-
 export function LabPage() {
   const { projectId } = useParams();
   const id = Number(projectId);
@@ -179,7 +72,7 @@ export function LabPage() {
   const [state, setState] = useState<LabState | null>(null);
   const [error, setError] = useState("");
   const [engine, setEngine] = useState<LabEngine | null>(null);
-  const saveStatus = useAutosave(id, state);
+  const saveStatus = useAutosave<LabState>(id, state);
   // The foreword opens by itself until it is read, and again from the "Задание" button.
   const [introOpen, setIntroOpen] = useState(false);
   const [reveal, setReveal] = useState(false);
@@ -201,8 +94,9 @@ export function LabPage() {
     postJson<{ project: Project }>("/projects/get", { id })
       .then((data) => {
         setProject(data.project);
+        // A free lab keeps its own state (FreeLabPage): it is never read as a pendulum, so this page never saves over it.
         // A project of a removed lab is shown read-only below: no lab state, so autosave never overwrites its data.
-        if (templateReady(data.project.template)) setState(normalizeState(data.project.state));
+        if (data.project.template !== "freelab" && templateReady(data.project.template)) setState(normalizeState(data.project.state));
       })
       .catch((loadError) => {
         setError(loadError instanceof ApiError && loadError.status === 404 ? t("lab.notFoundOther") : loadError.message);
@@ -236,6 +130,10 @@ export function LabPage() {
         </div>
       </div>
     );
+  }
+
+  if (project && project.template === "freelab") {
+    return <FreeLabPage project={project} onProject={setProject} />;
   }
 
   if (project && !templateReady(project.template)) {

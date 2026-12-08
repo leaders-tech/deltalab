@@ -1,6 +1,6 @@
 /*
 This file loads the rigid body engine of the 3D lab tables (Rapier, a WebAssembly physics library) and keeps the
-constants of the real world they share: gravity, the density of water, the surface tension, how much a step lasts.
+constants of the real world they share: gravity, the density of water and of air, the surface tension, how much a step lasts.
 The engine (about 1.7 MB) is downloaded only when a lab table is opened: every table waits for loadPhysics() before it is
 built (the Stage components do it), the tests await it too. Until then RAPIER throws if anything touches it.
 Edit this file when the physics library or the common constants change.
@@ -25,6 +25,8 @@ export const RAPIER = new Proxy({} as typeof Engine, {
 export const G = 9.81;
 /** Water at room temperature: density kg/m³, surface tension N/m, the capillary length √(σ/ρg) m. */
 export const WATER = { density: 998, tension: 0.072, capillary: Math.sqrt(0.072 / (998 * 9.81)) };
+/** Air at room temperature (20 °C, 1 atm): density kg/m³. */
+export const AIR = { density: 1.204 };
 /** The physics runs with this fixed step, seconds: small enough for thin glass walls and a pencil of 7 mm. */
 export const STEP = 1 / 240;
 

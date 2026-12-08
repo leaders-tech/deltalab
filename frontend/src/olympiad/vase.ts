@@ -2,7 +2,7 @@
 This file is the physical truth of the olympiad topic § 2.2: a glass vase of a curved shape, a jug, a measuring
 cylinder the student fills from the jug and pours into the vase (portions of about 40 ml, as even as the student makes
 them), and a school ruler standing on the table next to the vase. How the water runs (tilting, streams, spilling) is
-the job of the engine in lab3d/; this file keeps the shape of the vase and the readings. The water level comes from the inner shape of the
+the job of the engine in src/lab3d/; this file keeps the shape of the vase and the readings. The water level comes from the inner shape of the
 vase (the volume below a level is the sum of thin discs πr²·dy). The page never shows the volumes or the levels: the
 student reads them on the scale of the cylinder and on the ruler. No random noise is added.
 Edit this file when the shape of the vase or the equipment changes; update vase.test.ts too.

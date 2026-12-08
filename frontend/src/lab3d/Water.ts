@@ -263,22 +263,26 @@ export class Water {
     }
   }
 
+  /** A new puddle at (x, z) with its water (ml) and its radius (m). */
+  private newPuddle(x: number, z: number, ml: number, radius: number): Puddle {
+    const mesh = new THREE.Mesh(new THREE.CircleGeometry(1, 48), this.puddleMaterial);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, 0.0003, z);
+    mesh.userData.noPick = true;
+    mesh.renderOrder = 1;
+    mesh.scale.set(radius, radius, 1);
+    this.group.add(mesh);
+    const puddle = { x, z, ml, radius, mesh };
+    this.puddles.push(puddle);
+    return puddle;
+  }
+
   /** Water reaches the table at (x, z): it joins the puddle there or makes a new one. */
   private toTable(x: number, z: number, volume: number): void {
     const ml = volume * 1e6;
     let puddle = this.puddles.find((p) => Math.hypot(p.x - x, p.z - z) < p.radius + 0.006);
     if (!puddle && this.puddles.length >= 16) puddle = this.puddles.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) < Math.hypot(b.x - x, b.z - z) ? a : b));
-    if (!puddle) {
-      const mesh = new THREE.Mesh(new THREE.CircleGeometry(1, 48), this.puddleMaterial);
-      mesh.rotation.x = -Math.PI / 2;
-      mesh.position.y = 0.0003;
-      mesh.userData.noPick = true;
-      mesh.renderOrder = 1;
-      mesh.scale.set(1e-4, 1e-4, 1);
-      this.group.add(mesh);
-      puddle = { x, z, ml: 0, radius: 1e-4, mesh };
-      this.puddles.push(puddle);
-    }
+    if (!puddle) puddle = this.newPuddle(x, z, 0, 1e-4);
     const total = puddle.ml + ml;
     puddle.x = (puddle.x * puddle.ml + x * ml) / total;
     puddle.z = (puddle.z * puddle.ml + z * ml) / total;
@@ -302,6 +306,31 @@ export class Water {
       }
     }
     this.puddles = this.puddles.filter((p) => p.ml > 0);
+    this.dirty = true;
+  }
+
+  /** What a snapshot keeps of the water out of the vessels: in the air, the spray, the puddles (LabWorld.snapshot). */
+  saveState() {
+    return {
+      parcels: this.parcels.map((parcel) => ({ ...parcel, p: parcel.p.clone(), v: parcel.v.clone() })),
+      spray: this.spray.map((drop) => ({ ...drop, p: drop.p.clone(), v: drop.v.clone() })),
+      puddles: this.puddles.map(({ x, z, ml, radius }) => ({ x, z, ml, radius })),
+      chains: [...this.chains.entries()].map(([vessel, chain]) => [vessel, { ...chain }] as const),
+      frame: this.frame,
+      nextChain: this.nextChain,
+      time: this.time,
+    };
+  }
+
+  loadState(saved: ReturnType<Water["saveState"]>): void {
+    this.wipe();
+    this.parcels = saved.parcels.map((parcel) => ({ ...parcel, p: parcel.p.clone(), v: parcel.v.clone() }));
+    this.spray = saved.spray.map((drop) => ({ ...drop, p: drop.p.clone(), v: drop.v.clone() }));
+    for (const { x, z, ml, radius } of saved.puddles) this.newPuddle(x, z, ml, radius);
+    this.chains = new Map(saved.chains.map(([vessel, chain]) => [vessel, { ...chain }]));
+    this.frame = saved.frame;
+    this.nextChain = saved.nextChain;
+    this.time = saved.time;
     this.dirty = true;
   }
 

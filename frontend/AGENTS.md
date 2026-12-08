@@ -19,26 +19,46 @@
   `TablesTopic.tsx` for its block, register the block in `TOPIC_PAGES` of `OlympiadTopicPage.tsx`, texts in all three
   locales. Equipment models follow the physics-first rule: the page never prints the true values. Equipment is 3D
   (three.js, like the lab): `MatchboxScene.ts` is the example of a 3D table with optional magnifiers; its dev server exposes
-  `canvas.olympDebug` for the Playwright drag test. `lab3d/` is the engine of the 3D lab tables, the base of the future free lab: real rigid-body physics on Rapier
+  `canvas.olympDebug` for the Playwright drag test. `src/lab3d/` (shared, not only olympiad) is the engine of the 3D lab tables, the base of the future free lab: real rigid-body physics on Rapier
   (WebAssembly, its own lazy chunk; `physics.ts` loads it — `loadPhysics()` before a scene is built — and holds g, water
-  constants, the fixed step 1/240 s). `LabBody.ts` (a rigid body made of `box`/`cylinder` parts with mass, `SURFACES`
-  friction and bounce, volume samples; round feet stand on small balls, walls of vessels are `latheWall` slabs — no convex
-  hulls: the engine lets things sink through them; the hand drives a held body by velocities, `release` puts an upright
-  body down, R straightens), `LabWorld.ts` (the world without a picture: table with walls, fixed steps, hand, sloshing,
-  Archimedes, pouring; the tests drive it directly), `fluid.ts` (`Basin` volume under a tilted plane and its centroid,
+  and air constants, the fixed step 1/240 s). `LabBody.ts` (a rigid body made of `box`/`cylinder`/`ball` parts and a
+  solid convex `hull` for thick bodies only, with mass, `SURFACES` friction and bounce, volume samples; `fixed` bodies never
+  move and the hand does not take them; no body is damped by the engine (`NO_DAMPING`; `air()` gives the air drag, from the
+  shape when not given); `SURFACES` also hold the rolling length k (rolling and spinning resistance k·N in contacts); round feet stand on small balls, walls of vessels are `latheWall` slabs — never thin hulls: things
+  sink through them; the hand drives a held body by velocities, `release` puts an upright body down, R straightens),
+  `LabWorld.ts` (the world without a picture: table with walls, fixed steps, hand, sloshing, Archimedes, air drag
+  ½ρC·A·v², rolling resistance, pouring; `paused`, `snapshot()`/`restore()` — the engine's own snapshot plus water and hand, a restored
+  world repeats bit for bit; the tests drive it directly), `catalog.ts` (free-lab objects from real materials: `ball`,
+  `block`, `cylinder`, `weight`, `incline`; mass = density × volume), `joints.ts` (`hinge`, `ballJoint`, `thread` — the
+  engine's joints, a thread never pushes; `spring` — own Hooke force with the lead (1 − 1/N)/2 of a step, N the solver
+  iterations, which keeps its energy; `pulley` — ideal block, the tension solved each step; `precise` — the exact
+  Runge–Kutta model of a body hanging alone on a joint to the stand, handing over to the engine on contact, hand, water,
+  another link or a slack thread; all are `Link`s of `LabWorld.link`, `null` = the stand `LabWorld.ground()`), `fluid.ts` (`Basin` volume under a tilted plane and its centroid,
   weir flow `crest`, `sloshFrequency`, stream radius and break-up), `Vessel.ts` (a body with water: surface normal follows
   g − a, pours by the weir law, water mass at its centre of mass, meniscus and ripples), `Water.ts` (parcels in flight,
   drops, splashes, puddles; water is never made or lost), `materials.ts` (refracting water, Fresnel glass), `Bench.ts`
-  (renderer, pointer, keys, `onCalm`; only body meshes take the mouse, never water or lines); a new scene extends `Bench`. `VaseScene.ts` (§ 2.2) is the example of glass and water, `CalculatorScene.ts`
+  (renderer, pointer, keys, `onCalm`; only body meshes take the mouse, never water or lines; camera: left on empty / right
+  = orbit, middle / Shift = pan, mouse wheel and pinch = zoom, touchpad two fingers = pan, Safari gesture events; F/L/T
+  views, Home reset; `onHint` for the cursor hint), `input.ts` (pure: `wheelIntent` mouse vs touchpad, view keys,
+  `viewPose`, `typing`), `BenchHelp.tsx` (the "?" panel of the controls and the cursor hint, three languages); a new scene extends `Bench`. `VaseScene.ts` (§ 2.2) is the example of glass and water, `CalculatorScene.ts`
   (§ 2.3) of pressable parts (`userData.press` on a mesh + `body.press(id, down)`; the logic is in `calc.ts`). Dev
   servers expose `canvas.vaseDebug` / `canvas.calcDebug` for the Playwright tests (screen points, body states, display).
-  Tests: `lab3d/*.test.ts` (pure math and bodies), `VaseScene.test.ts` (sizes), the page tests replace the scene with a
+  Tests: `src/lab3d/*.test.ts` (pure math and bodies; `accuracy.test.ts` checks the engine against the formulas of the
+  pendulum, the incline and the spring and prints the error in per cent; `catalog.test.ts` the catalogue, air drag,
+  pause and the exact repeat after `restore`; `joints.test.ts` springs, threads, exact pendulums, Atwood's machine), `VaseScene.test.ts` (sizes), the page tests replace the scene with a
   stand-in (`vi.mock`). `VaseStage.tsx` is the window around the scene. A graph on
   millimetre paper with a line drawn by hand: `GraphPaper.tsx` + `graphCheck.ts`. § 2.3 (`RecordTopic.tsx`) is the example
   of an answer form with exact rules: `recordCheck.ts` holds the exercises and the checks (no randomness, so the tests
   check every answer), `CalculatorScene.ts` is the 3D calculator, the slip and the pencil.
-- The pendulum lab lives in `src/lab/`. Keep the layers apart: `physics.ts` knows nothing about the screen,
-  `engine.ts` runs time and the stopwatch, `scene.ts` only draws, `ui/*` are React panels.
+- The free lab (project template `freelab`) lives in `src/freelab/` and `src/pages/FreeLabPage.tsx` (LabPage hands a
+  `freelab` project to it and never reads its state as a pendulum). `layout.ts` is pure (the saved arrangement and its
+  normalising, snapping to the grid and neighbours, resting height, undo history, the keymap `commandFor`), `FreeScene.ts`
+  is the 3D table (a `Bench` that edits through `editDown`/`editMove`/`editUp`, `run`/`pause`/`reset` with a world
+  snapshot, `canvas.freeDebug` on the dev server for `tests/e2e/freelab.spec.ts`). Saving is `shared/useAutosave.ts`.
+- The pendulum lab lives in `src/lab/`. Keep the layers apart: `physics.ts` knows nothing about the screen (numbers of
+  the model and the reference `PendulumSim`/`SlackFlight` for the tests), `worldPendulum.ts` swings the ball on the common
+  engine (`src/lab3d`: a thread and the exact model `precise` with the losses of `physics.ts`), `engine.ts` runs time and
+  the stopwatch, `scene.ts` only draws, `ui/*` are React panels.
 - Stage 1 is assembled by dragging equipment in 3D: `equipment.ts` builds the parts and says where they lie and mount,
   `bench.ts` drags and snaps them. The assembly rules (order, what hangs on what) live only in `state.ts`
   (`placeItem`, `removeItem`, `hangingOn`) and are shared by dragging and by the buttons in `ui/SetupPanel.tsx`.
