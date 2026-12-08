@@ -255,12 +255,14 @@ export class Pulley implements Link {
     atA: THREE.Vector3,
     readonly b: LabBody,
     atB: THREE.Vector3,
+    /** The length of the thread without the part on the wheel, m; as long as the strands are now when not given. */
+    length?: number,
   ) {
     this.bodies = [a, b];
     this.anchors = [localPoint(a, atA), localPoint(b, atB)];
     this.side = axis.clone().normalize().cross(UP).normalize();
     if (this.side.lengthSq() < 0.5) throw new Error("The axis of a pulley must be horizontal");
-    this.length = this.strands().reduce((sum, strand) => sum + strand.length, 0);
+    this.length = length ?? this.strands().reduce((sum, strand) => sum + strand.length, 0);
   }
 
   /** Where the thread leaves the wheel toward a point of the scene. */
@@ -320,8 +322,9 @@ export function pulley(
   atA: THREE.Vector3,
   b: LabBody,
   atB: THREE.Vector3,
+  length?: number,
 ): Pulley {
-  return lab.link(new Pulley(lab, centre, radius, axis, a, atA, b, atB));
+  return lab.link(new Pulley(lab, centre, radius, axis, a, atA, b, atB, length));
 }
 
 type PivotState = { active: boolean; q: THREE.Quaternion; spin: THREE.Vector3 };

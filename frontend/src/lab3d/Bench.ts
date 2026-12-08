@@ -2,7 +2,7 @@
 This file is the 3D lab table for the topics of the olympiad section: a dark bench, the light, the camera the student
 can turn, and the physical world on it (LabWorld.ts: rigid bodies, vessels, water). The student holds the mouse button
 on an object to take it: the hand carries it after the cursor, the arrow keys lean it (Shift: slowly), Q and E turn it
-round, R stands it upright, the wheel or PageUp and PageDown raise and lower it; letting go of the button lets it go,
+round, R stands it upright, the wheel, Ctrl+↑/↓ (Cmd on a Mac) or PageUp and PageDown raise and lower it; letting go of the button lets it go,
 and from then on only physics moves it: it falls, slides, rolls, tips over or stands, pushes the others. Parts of an
 object made to be pressed (the keys of a calculator) are pressed, not carried. Only what is drawn of a body takes the
 mouse: the water, the streams and the puddles never do.
@@ -39,8 +39,11 @@ export type BenchEvents = {
   onHint?: (hint: CursorHint | null, at: { x: number; y: number } | null) => void;
 };
 
-/** take: a body to take; press: a part to press; held: a body is in the hand; move: a body to move (editing); moving: it moves. */
-export type CursorHint = "take" | "press" | "held" | "move" | "moving";
+/**
+take: a body to take; press: a part to press; held: a body is in the hand; move: a body to move (editing); moving: it
+moves; link: a body to pick for a link; turn: the ring that turns the selected body (editing).
+*/
+export type CursorHint = "take" | "press" | "held" | "move" | "moving" | "link" | "turn";
 
 /** What is under the cursor: the body, the point on it, the pressable part. */
 export type Pick = { body: LabBody; point: THREE.Vector3; press: string | null };
@@ -495,6 +498,15 @@ export abstract class Bench {
     const view = viewForKey(event);
     if (view && !event.repeat) {
       this.view(view);
+      event.preventDefault();
+      return;
+    }
+    // Ctrl+↑/↓ (Cmd on a Mac) raise and lower the body in the hand, a step on every press and repeat: a Mac does not
+    // tell when an arrow pressed with Cmd is let go, so nothing is held down for it.
+    if (this.held && (event.ctrlKey || event.metaKey) && !event.altKey && (event.code === "ArrowUp" || event.code === "ArrowDown")) {
+      const step = (event.shiftKey ? 0.05 : 0.01) * (event.code === "ArrowUp" ? 1 : -1);
+      this.held.handGoal.y = Math.min(Math.max(this.held.handGoal.y + step, 0), HOLD_HEIGHT_MAX);
+      this.anchor();
       event.preventDefault();
       return;
     }

@@ -11,10 +11,10 @@ Copy a test here for a new object of the catalogue.
 
 import * as THREE from "three";
 import { beforeAll, describe, expect, it } from "vitest";
-import { ball, block, cylinder, incline, MATERIALS, weight, WEIGHT_DIAMETER } from "./catalog";
+import { ball, beaker, beakerCapacity, block, cone, cylinder, incline, MATERIALS, prism, tube, weight, WEIGHT_DIAMETER } from "./catalog";
 import { hullVolume, LabBody, SURFACES, TABLE_ROLLING } from "./LabBody";
 import { LabWorld } from "./LabWorld";
-import { AIR, G, loadPhysics, STEP } from "./physics";
+import { AIR, G, loadPhysics, STEP, WATER } from "./physics";
 
 beforeAll(async () => {
   await loadPhysics();
@@ -57,7 +57,7 @@ A world with an incline of the angle (fixed, low edge at x = −0.2 m) and a bod
 top edge. Returns the distance its centre of mass went down the slope after `seconds` (m) and how much farther from the
 slope the centre is than `centre` (m): negative if the body sank into the wedge.
 */
-function downTheSlope(angle: number, make: () => ReturnType<typeof ball>, centre: number, seconds: number): { s: number; gap: number } {
+function downTheSlope(angle: number, make: () => ReturnType<typeof ball>, centre: number, seconds: number, across = false): { s: number; gap: number } {
   const lab = new LabWorld({ width: 1.2, depth: 0.6 });
   const length = 400;
   lab.add(incline({ angle, length, width: 120 })).place(0, 0);
@@ -72,7 +72,10 @@ function downTheSlope(angle: number, make: () => ReturnType<typeof ball>, centre
   // The foot of the body (its origin) touches the slope: the body is turned with the slope.
   body.lean.set(0, 0);
   body.place(contact.x, 0, 0, contact.y);
-  body.rigid!.setRotation({ x: 0, y: 0, z: Math.sin(a / 2), w: Math.cos(a / 2) }, true);
+  // Tilted with the slope; a lying cylinder also turned a quarter about the vertical, its axis across the slope.
+  const tilt = new THREE.Quaternion(0, 0, Math.sin(a / 2), Math.cos(a / 2));
+  if (across) tilt.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2));
+  body.rigid!.setRotation(tilt, true);
   body.sync();
   // The origin of a body is its foot, which turns with a rolling ball: the centre of mass is what goes down the slope.
   const start = body.rigid!.worldCom();
@@ -120,6 +123,53 @@ describe("the incline of the catalogue", () => {
     run(lab, 1);
     const p = wedge.rigid!.translation();
     expect(Math.hypot(p.x, p.y, p.z)).toBe(0);
+  });
+});
+
+describe("tubes, cones, prisms, lying cylinders", () => {
+  it("masses: a tube of aluminium 40×80 mm with a wall of 3 mm, a wooden cone 40×60 mm, a wooden prism 60×40×80 mm", () => {
+    const density = { al: MATERIALS.aluminium.density, wood: MATERIALS.wood.density };
+    expect(tube("aluminium", 40, 80, 3).mass).toBeCloseTo(Math.PI * (0.02 ** 2 - 0.017 ** 2) * 0.08 * density.al, 6);
+    // The cone is a hull of 48 points round its base: its volume is that of the pyramid on a 48-gon, 0.3 % less than πr²h/3.
+    const coneMass = cone("wood", 40, 60).mass;
+    const exact = (Math.PI * 0.02 ** 2 * 0.06 * density.wood) / 3;
+    expect(coneMass / exact).toBeGreaterThan(0.99);
+    expect(coneMass / exact).toBeLessThan(1.001);
+    expect(prism("wood", 60, 40, 80).mass).toBeCloseTo(0.5 * 0.06 * 0.04 * 0.08 * density.wood, 6);
+  });
+
+  it("a tube has the inertia of a tube about its axis, I = m(r₁² + r₂²)/2, not that of a solid cylinder", () => {
+    const lab = new LabWorld({ width: 1, depth: 1 });
+    const body = lab.add(tube("aluminium", 40, 80, 3, true));
+    const m = body.totalMass();
+    const axial = (m * (0.02 ** 2 + 0.017 ** 2)) / 2;
+    const p = body.rigid!.principalInertia();
+    // Lying, its axis is x of the scene; the principal axes may come in any order.
+    expect([p.x, p.y, p.z].some((v) => Math.abs(v - axial) / axial < 1e-4)).toBe(true);
+  });
+
+  for (const [name, make, ratio] of [
+    ["a solid cylinder (I = mr²/2)", () => cylinder("aluminium", 40, 80, true), 0.5],
+    ["a tube 40 mm with a wall of 3 mm (I = m(r₁² + r₂²)/2)", () => tube("aluminium", 40, 80, 3, true), (0.02 ** 2 + 0.017 ** 2) / (2 * 0.02 ** 2)],
+  ] as const) {
+    it(`${name} lying rolls down 20° of wood with a = g(sinα − (k/r)cosα)/(1 + I/mr²) (within 1 %)`, () => {
+      const t = 0.4;
+      const { s } = downTheSlope(20, make, 0.02, t, true);
+      const k = ((MATERIALS.aluminium.surface.rolling ?? 0) + (MATERIALS.wood.surface.rolling ?? 0)) / 2;
+      const a = (G * (Math.sin(20 * DEG) - (k / 0.02) * Math.cos(20 * DEG))) / (1 + ratio);
+      const formula = (a * t * t) / 2;
+      console.log(`catalogue: ${name} rolling 20°: ${((100 * (s - formula)) / formula).toFixed(3)} %`);
+      expect(Math.abs(s - formula) / formula).toBeLessThan(0.01);
+    });
+  }
+
+  it("the race down an incline: the ball first, then the solid cylinder, then the tube", () => {
+    const t = 0.4;
+    const ballRun = downTheSlope(20, () => ball("aluminium", 40), 0.02, t).s;
+    const solidRun = downTheSlope(20, () => cylinder("aluminium", 40, 80, true), 0.02, t, true).s;
+    const tubeRun = downTheSlope(20, () => tube("aluminium", 40, 80, 3, true), 0.02, t, true).s;
+    expect(ballRun).toBeGreaterThan(solidRun);
+    expect(solidRun).toBeGreaterThan(tubeRun);
   });
 });
 
@@ -225,3 +275,51 @@ describe("running an experiment", () => {
     expect(positions(a)).toEqual(positions(b));
   });
 });
+
+describe("a beaker of water", () => {
+  const settle = (lab: LabWorld, seconds: number) => {
+    for (let t = 0; t < seconds; t += 1 / 60) lab.step(1 / 60);
+  };
+
+  it("holds the water it is given (at most 95 % of the brim), its level is V/S", () => {
+    const lab = new LabWorld({ width: 1, depth: 1 });
+    const glass = lab.add(beaker(100, 200, 800));
+    glass.place(0, 0);
+    settle(lab, 0.5);
+    expect(glass.volume).toBeCloseTo(800, 6);
+    expect((glass.surfaceHeight() - glass.position.y) * 1000).toBeCloseTo(6 + 800000 / (Math.PI * 50 * 50), 1);
+    expect(beaker(100, 200, 1e9).volume).toBeCloseTo(0.95 * beakerCapacity(100, 200), 6);
+  });
+
+  it("a wooden ball floats: the part under water weighs as much as the ball (Archimedes), the level rises by m/(ρS)", () => {
+    const lab = new LabWorld({ width: 1, depth: 1 });
+    const glass = lab.add(beaker(100, 200, 800));
+    glass.place(0, 0);
+    const wood = lab.add(ball("wood", 40));
+    wood.place(0.3, 0.3);
+    settle(lab, 0.5);
+    const before = glass.surfaceHeight();
+    wood.place(0, 0, 0, 0.17);
+    settle(lab, 6);
+    const r = 0.02;
+    const h = glass.surfaceHeight() - wood.position.y;
+    // The volume of the cap of a ball under a plane h above its bottom: πh²(3r − h)/3.
+    const under = (Math.PI * h * h * (3 * r - h)) / 3;
+    const ratio = (under * WATER.density) / wood.totalMass();
+    console.log(`catalogue: floating wooden ball: displaced water / mass ${ratio.toFixed(4)}`);
+    expect(Math.abs(ratio - 1)).toBeLessThan(0.02);
+    const rise = wood.totalMass() / WATER.density / (Math.PI * 0.05 * 0.05);
+    expect(Math.abs(glass.surfaceHeight() - before - rise) / rise).toBeLessThan(0.03);
+  });
+
+  it("a steel ball sinks to the bottom", () => {
+    const lab = new LabWorld({ width: 1, depth: 1 });
+    const glass = lab.add(beaker(100, 200, 800));
+    glass.place(0, 0);
+    const steel = lab.add(ball("steel", 25));
+    steel.place(0, 0, 0, 0.17);
+    settle(lab, 3);
+    expect(steel.position.y - glass.position.y).toBeLessThan(0.0065);
+  });
+});
+

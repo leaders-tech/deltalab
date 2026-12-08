@@ -1,6 +1,7 @@
 /*
 This file is the free lab without a picture: what a project keeps (the objects on the table: their kind, material, sizes,
-place and turn), how a saved project is read back safely, how a dragged object snaps to the grid and to its neighbours,
+place and turn; the threads and springs between them: their ends, length, stiffness), how a saved project is read back
+safely, how a dragged object snaps to the grid and to its neighbours,
 the undo history of the arrangement, and which key does what.
 The objects are those of the catalogue of the common engine (src/lab3d/catalog.ts); the physics is never kept: a project
 keeps only how the table was arranged, and "run" always starts from it.
@@ -10,9 +11,14 @@ Copy a kind of DEFAULTS for a new object of the catalogue.
 
 import type { MaterialId } from "../lab3d/catalog";
 
-export type FreeKind = "ball" | "block" | "cylinder" | "weight" | "incline";
+export type FreeKind = "ball" | "block" | "cylinder" | "roller" | "tube" | "cone" | "prism" | "weight" | "incline" | "stand" | "pulley" | "beaker";
 
-/** One object on the table. Sizes in mm (ball: [diameter]; block: [w, h, d]; cylinder: [diameter, height]; weight: [grams]; incline: [angle°, length, width]). */
+/**
+One object on the table. Sizes in mm (ball: [diameter]; block: [w, h, d]; cylinder: [diameter, height]; roller, a cylinder
+lying on its side: [diameter, length]; tube, lying: [diameter, length, wall]; cone: [diameter, height]; prism: [base,
+height, length]; weight: [grams]; incline: [angle°, length, width]; stand: [height]; pulley: [height]; beaker: [inner
+diameter, height, water ml]).
+*/
 export type FreeObject = {
   id: string;
   kind: FreeKind;
@@ -24,18 +30,45 @@ export type FreeObject = {
   z: number;
   /** Turn about the vertical, radians. */
   yaw: number;
+  /** Its surface other than that of its material: the friction coefficient and the restitution (bounce). */
+  friction?: number;
+  bounce?: number;
 };
 
-export type FreeState = { version: 1; objects: FreeObject[]; intro: boolean };
+/** The limits of the friction coefficient and the restitution a student may give a surface. */
+export const SURFACE_LIMITS = { friction: [0, 1.5], bounce: [0, 0.95] } as const;
+
+/**
+A link between the tops of two objects (or the end of the arm of a stand):
+- thread: length is the length of the thread, mm;
+- spring: length is its length when neither stretched nor squeezed, mm; k its stiffness, N/m;
+- pulley: a thread from a over the wheel of the pulley `via` to b; length is the thread without its part on the wheel, mm;
+- hinge: a swings about a horizontal axle at the top of b (the end of the arm of a stand), its top pinned there.
+*/
+export type LinkKind = "thread" | "spring" | "pulley" | "hinge";
+export type FreeLink = { id: string; kind: LinkKind; a: string; b: string; length: number; k: number; via?: string };
+export const LINK_KINDS: LinkKind[] = ["thread", "spring", "pulley", "hinge"];
+
+/** What the undo history keeps: the whole arrangement of the table. */
+export type Arrangement = { objects: FreeObject[]; links: FreeLink[] };
+
+export type FreeState = { version: 1; objects: FreeObject[]; links: FreeLink[]; intro: boolean };
 
 export const MATERIAL_IDS: MaterialId[] = ["steel", "brass", "aluminium", "wood", "plastic", "rubber", "glass"];
-export const KINDS: FreeKind[] = ["ball", "block", "cylinder", "weight", "incline"];
+export const KINDS: FreeKind[] = ["ball", "block", "cylinder", "roller", "tube", "cone", "prism", "weight", "incline", "stand", "pulley", "beaker"];
+
+/** These stand on the table screwed to it (held fixed): they are not raised or lowered. */
+export const SCREWED: ReadonlySet<FreeKind> = new Set<FreeKind>(["stand", "incline", "pulley", "beaker"]);
 
 /** What a new object of each kind is, and the limits of its sizes (mm, degrees, grams). */
 export const DEFAULTS: Record<FreeKind, { material: MaterialId; size: number[]; min: number[]; max: number[]; materials: MaterialId[] }> = {
   ball: { material: "steel", size: [25], min: [5], max: [120], materials: MATERIAL_IDS },
   block: { material: "wood", size: [60, 30, 40], min: [5, 5, 5], max: [300, 200, 300], materials: MATERIAL_IDS },
   cylinder: { material: "aluminium", size: [30, 60], min: [5, 5], max: [200, 300], materials: MATERIAL_IDS },
+  roller: { material: "aluminium", size: [40, 80], min: [5, 5], max: [200, 300], materials: MATERIAL_IDS },
+  tube: { material: "aluminium", size: [40, 80, 3], min: [6, 5, 1], max: [200, 300, 50], materials: MATERIAL_IDS },
+  cone: { material: "wood", size: [40, 60], min: [5, 5], max: [200, 300], materials: MATERIAL_IDS },
+  prism: { material: "wood", size: [60, 40, 80], min: [5, 5, 5], max: [300, 200, 300], materials: MATERIAL_IDS },
   weight: { material: "brass", size: [100], min: [10], max: [1000], materials: ["brass"] },
   incline: {
     material: "wood",
@@ -44,7 +77,15 @@ export const DEFAULTS: Record<FreeKind, { material: MaterialId; size: number[]; 
     max: [60, 800, 300],
     materials: ["wood", "plastic", "aluminium", "steel", "glass", "rubber"],
   },
+  stand: { material: "steel", size: [500], min: [200], max: [900], materials: ["steel"] },
+  pulley: { material: "aluminium", size: [450], min: [150], max: [900], materials: ["aluminium"] },
+  beaker: { material: "glass", size: [100, 200, 800], min: [40, 60, 0], max: [300, 400, 25000], materials: ["glass"] },
 };
+
+/** The limits of a thread or a spring: length mm, stiffness N/m. */
+export const LINK_LIMITS = { length: [10, 1500], k: [1, 5000] } as const;
+/** A new spring is this stiff, N/m (a school spring for weights of 50–200 g). */
+export const SPRING_K = 20;
 
 /** The table of the free lab, m. */
 export const TABLE = { width: 1.4, depth: 0.9 };
@@ -52,7 +93,7 @@ export const TABLE = { width: 1.4, depth: 0.9 };
 export const MAX_OBJECTS = 60;
 
 export function emptyState(): FreeState {
-  return { version: 1, objects: [], intro: false };
+  return { version: 1, objects: [], links: [], intro: false };
 }
 
 const finite = (value: unknown, fallback: number): number => (typeof value === "number" && Number.isFinite(value) ? value : fallback);
@@ -83,9 +124,40 @@ export function normalizeState(raw: unknown): FreeState {
       y: clamp(finite(o.y, 0), 0, 1),
       z: clamp(finite(o.z, 0), -TABLE.depth / 2, TABLE.depth / 2),
       yaw: finite(o.yaw, 0),
+      ...(typeof o.friction === "number" && Number.isFinite(o.friction)
+        ? { friction: clamp(o.friction, SURFACE_LIMITS.friction[0], SURFACE_LIMITS.friction[1]) }
+        : {}),
+      ...(typeof o.bounce === "number" && Number.isFinite(o.bounce) ? { bounce: clamp(o.bounce, SURFACE_LIMITS.bounce[0], SURFACE_LIMITS.bounce[1]) } : {}),
     });
   }
-  return { version: 1, objects, intro: data.intro === true };
+  const ids = new Set(objects.map((o) => o.id));
+  const links: FreeLink[] = [];
+  for (const item of Array.isArray(data.links) ? data.links : []) {
+    if (!item || typeof item !== "object") continue;
+    const l = item as Record<string, unknown>;
+    const kind = LINK_KINDS.find((k) => k === l.kind);
+    if (!kind) continue;
+    if (typeof l.a !== "string" || typeof l.b !== "string" || l.a === l.b || !ids.has(l.a) || !ids.has(l.b)) continue;
+    const via = typeof l.via === "string" ? l.via : undefined;
+    if (kind === "pulley" && (!via || via === l.a || via === l.b || objects.find((o) => o.id === via)?.kind !== "pulley")) continue;
+    const id = typeof l.id === "string" && l.id && !seen.has(l.id) ? l.id : newId(seen);
+    seen.add(id);
+    links.push({
+      id,
+      kind,
+      ...(kind === "pulley" ? { via } : {}),
+      a: l.a,
+      b: l.b,
+      length: clamp(finite(l.length, 300), LINK_LIMITS.length[0], LINK_LIMITS.length[1]),
+      k: clamp(finite(l.k, SPRING_K), LINK_LIMITS.k[0], LINK_LIMITS.k[1]),
+    });
+  }
+  return { version: 1, objects, links, intro: data.intro === true };
+}
+
+/** The arrangement without an object and the links of it. */
+export function withoutObject(arrangement: Arrangement, id: string): Arrangement {
+  return { objects: arrangement.objects.filter((o) => o.id !== id), links: arrangement.links.filter((l) => l.a !== id && l.b !== id && l.via !== id) };
 }
 
 let counter = 0;
@@ -152,29 +224,30 @@ export function restHeight(x: number, z: number, own: { hx: number; hz: number }
   return height;
 }
 
-/** The undo history of the arrangement: past and future layouts around the present one. */
-export type History = { past: FreeObject[][]; future: FreeObject[][] };
+/** The undo history of the arrangement: past and future arrangements around the present one. */
+export type History = { past: Arrangement[]; future: Arrangement[] };
 const HISTORY_LIMIT = 100;
 
-export function record(history: History, before: FreeObject[]): History {
+export function record(history: History, before: Arrangement): History {
   return { past: [...history.past, before].slice(-HISTORY_LIMIT), future: [] };
 }
 
-export function undo(history: History, present: FreeObject[]): { history: History; objects: FreeObject[] } | null {
+export function undo(history: History, present: Arrangement): { history: History; arrangement: Arrangement } | null {
   const previous = history.past.at(-1);
   if (!previous) return null;
-  return { history: { past: history.past.slice(0, -1), future: [present, ...history.future] }, objects: previous };
+  return { history: { past: history.past.slice(0, -1), future: [present, ...history.future] }, arrangement: previous };
 }
 
-export function redo(history: History, present: FreeObject[]): { history: History; objects: FreeObject[] } | null {
+export function redo(history: History, present: Arrangement): { history: History; arrangement: Arrangement } | null {
   const next = history.future[0];
   if (!next) return null;
-  return { history: { past: [...history.past, present], future: history.future.slice(1) }, objects: next };
+  return { history: { past: [...history.past, present], future: history.future.slice(1) }, arrangement: next };
 }
 
 export type Command =
   | { kind: "nudge"; dx: number; dz: number }
   | { kind: "turn"; angle: number }
+  | { kind: "lift"; dy: number }
   | { kind: "delete" }
   | { kind: "undo" }
   | { kind: "redo" }
@@ -185,14 +258,20 @@ export type Command =
 /** Steps of the arrow keys, m: Shift a large one, Alt a fine one. And of Q/E, radians: Alt turns by a degree. */
 export const NUDGE = { normal: 0.005, large: 0.025, fine: 0.001 };
 export const TURN = { step: Math.PI / 12, fine: Math.PI / 180 };
+/** Steps of raising and lowering, m: 1 cm, Shift 5 cm, Alt 1 mm. */
+export const LIFT = { normal: 0.01, large: 0.05, fine: 0.001 };
 
 /**
 What a key does in the free lab (null: nothing of the lab). The arrows and WASD move the selected object across the
-picture (up: away from the viewer), Q and E turn it by 15° (Alt: by 1°), Delete or Backspace removes it, Ctrl+Z (Cmd on a
-Mac) undoes, Ctrl+Y or Ctrl+Shift+Z redoes, Ctrl+D duplicates, Space runs or pauses, Esc deselects.
+picture (up: away from the viewer), Ctrl+↑/↓ (Cmd on a Mac, as in Tinkercad) or PageUp/PageDown raise and lower it, Q and
+E turn it by 15° (Alt: by 1°), Delete or Backspace removes it, Ctrl+Z (Cmd on a Mac) undoes, Ctrl+Y or Ctrl+Shift+Z
+redoes, Ctrl+D duplicates, Space runs or pauses, Esc deselects.
 */
 export function commandFor(event: { code: string; key: string; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; altKey: boolean }): Command | null {
   const mod = event.ctrlKey || event.metaKey;
+  const lift = event.shiftKey ? LIFT.large : event.altKey ? LIFT.fine : LIFT.normal;
+  if ((mod && event.code === "ArrowUp") || event.code === "PageUp") return { kind: "lift", dy: lift };
+  if ((mod && event.code === "ArrowDown") || event.code === "PageDown") return { kind: "lift", dy: -lift };
   if (mod) {
     if (event.code === "KeyZ") return event.shiftKey ? { kind: "redo" } : { kind: "undo" };
     if (event.code === "KeyY") return { kind: "redo" };

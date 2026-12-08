@@ -31,7 +31,12 @@ export type Sample = [number, number, number, number];
 /** A piece of a body, sizes in mm, mass in kg. `at` is its centre, `turn` its Euler angles (rad, order XYZ). */
 export type Part =
   | { kind: "box"; size: V3; at?: V3; turn?: V3; round?: number; mass: number }
-  | { kind: "cylinder"; radius: number; height: number; at?: V3; turn?: V3; mass: number }
+  /**
+  A cylinder. `hollow`: the inner radius of a tube (mm): it collides as a solid cylinder (it rolls smoothly) but has the
+  mass and the inertia of the tube, I = m(r₁² + r₂²)/2 about its axis. `plain`: no ring of small balls under its foot (a
+  cylinder that lies and rolls).
+  */
+  | { kind: "cylinder"; radius: number; height: number; at?: V3; turn?: V3; mass: number; hollow?: number; plain?: boolean }
   | { kind: "ball"; radius: number; at?: V3; mass: number }
   /** A solid convex piece through these points (mm, frame of the body); its mass centre is the centre of its volume. */
   | { kind: "hull"; points: V3[]; mass: number };
@@ -207,17 +212,18 @@ function partSamples(part: Part): Sample[] {
     return out;
   }
   const { radius, height } = part;
+  const inner = part.hollow ?? 0;
   const layers = Math.max(1, Math.round(height / 5));
-  const rings = Math.max(1, Math.round(radius / 5));
+  const rings = Math.max(1, Math.round((radius - inner) / 5));
   for (let j = 0; j < layers; j += 1) {
     for (let r = 0; r < rings; r += 1) {
-      const r0 = (r / rings) * radius;
-      const r1 = ((r + 1) / rings) * radius;
-      const count = r === 0 ? 1 : Math.max(6, Math.round((2 * Math.PI * (r0 + r1)) / 2 / 5));
+      const r0 = inner + (r / rings) * (radius - inner);
+      const r1 = inner + ((r + 1) / rings) * (radius - inner);
+      const count = r0 === 0 ? 1 : Math.max(6, Math.round((2 * Math.PI * (r0 + r1)) / 2 / 5));
       const volume = (Math.PI * (r1 * r1 - r0 * r0) * (height / layers)) / count;
       for (let a = 0; a < count; a += 1) {
         const angle = (a / count) * Math.PI * 2;
-        const rho = r === 0 ? 0 : (r0 + r1) / 2;
+        const rho = r0 === 0 ? 0 : (r0 + r1) / 2;
         point.set(rho * Math.cos(angle), ((j + 0.5) / layers - 0.5) * height, rho * Math.sin(angle)).applyMatrix4(matrix);
         out.push([point.x, point.y, point.z, volume]);
       }
@@ -260,6 +266,17 @@ function collidersFor(part: Part): Engine.ColliderDesc[] {
     const [w, h, d] = part.size.map((s) => (s * MM) / 2);
     const round = Math.min(part.round ?? 0, Math.min(w, h, d) / MM - 0.05) * MM;
     return [placed(round > 0 ? RAPIER.ColliderDesc.roundCuboid(w - round, h - round, d - round, round) : RAPIER.ColliderDesc.cuboid(w, h, d), [0, 0, 0], part.mass)];
+  }
+  if (part.plain || part.hollow) {
+    const desc = placed(RAPIER.ColliderDesc.cylinder((part.height / 2) * MM, part.radius * MM), [0, 0, 0], part.mass);
+    if (part.hollow) {
+      // The mass and inertia of the tube, in the frame of the collider (its axis is y).
+      const r2 = (part.radius * MM) ** 2 + (part.hollow * MM) ** 2;
+      const axial = (part.mass * r2) / 2;
+      const across = (part.mass * (3 * r2 + (part.height * MM) ** 2)) / 12;
+      desc.setMassProperties(part.mass, { x: 0, y: 0, z: 0 }, { x: across, y: axial, z: across }, { x: 0, y: 0, z: 0, w: 1 });
+    }
+    return [desc];
   }
   const lift = Math.min(FOOT.ball, part.height / 4);
   const half = (part.height - lift) / 2;

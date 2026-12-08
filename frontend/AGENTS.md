@@ -54,7 +54,13 @@
   `freelab` project to it and never reads its state as a pendulum). `layout.ts` is pure (the saved arrangement and its
   normalising, snapping to the grid and neighbours, resting height, undo history, the keymap `commandFor`), `FreeScene.ts`
   is the 3D table (a `Bench` that edits through `editDown`/`editMove`/`editUp`, `run`/`pause`/`reset` with a world
-  snapshot, `canvas.freeDebug` on the dev server for `tests/e2e/freelab.spec.ts`). Saving is `shared/useAutosave.ts`.
+  snapshot, `canvas.freeDebug` on the dev server for `tests/e2e/freelab.spec.ts`; draws threads, springs, pulley
+  strands and hinge pins, `linkTool` makes a click name an end; the blue ring round the selected object turns it,
+  `bodyFor` builds the body of an object with its own friction and bounce), `links.ts` (where links are tied,
+  `addLinks`/`removeLinks` put threads, springs, pulley threads and hinges into the world only for an experiment; tested
+  in `links.test.ts`). The shapes (`roller`, `tube`, `cone`, `prism`) and the beaker of water are in `lab3d/catalog.ts`
+  (tested in `catalog.test.ts`); a new kind needs `DEFAULTS`/`KINDS` in `layout.ts`, `bodyFor`, and the names of the
+  kind and its sizes in `FreeLabPage.tsx` and the three locales. Saving is `shared/useAutosave.ts`.
 - The pendulum lab lives in `src/lab/`. Keep the layers apart: `physics.ts` knows nothing about the screen (numbers of
   the model and the reference `PendulumSim`/`SlackFlight` for the tests), `worldPendulum.ts` swings the ball on the common
   engine (`src/lab3d`: a thread and the exact model `precise` with the losses of `physics.ts`), `engine.ts` runs time and

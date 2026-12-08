@@ -43,6 +43,8 @@ const HINTS: Record<CursorHint, Key> = {
   held: "lab3d.hintHeld",
   move: "lab3d.hintMove",
   moving: "lab3d.hintMoving",
+  link: "lab3d.hintLink",
+  turn: "lab3d.hintTurn",
 };
 
 /** The "?" button and the panel of the controls, over the 3D window; a table may add its own groups of rows first. */

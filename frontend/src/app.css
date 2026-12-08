@@ -3155,11 +3155,14 @@ table.data.olymp-wide th.left {
   gap: 6px;
   margin-top: 4px;
 }
+/* The table stays in sight while the panels on the left are scrolled (they grow with the links). */
 .free-stage-col {
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+  position: sticky;
+  top: 72px;
 }
 .free-runbar {
   display: flex;
@@ -3173,10 +3176,28 @@ table.data.olymp-wide th.left {
   color: var(--deep);
 }
 .free-stage {
-  height: min(78vh, 760px);
+  height: min(calc(100vh - 150px), 760px);
 }
 @media (max-width: 900px) {
   .free-grid {
     grid-template-columns: 1fr;
   }
+}
+.free-link {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  font-size: 14px;
+}
+.free-link-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.free-kinds .btn[aria-pressed="true"] {
+  background: var(--accent, #0b8fb3);
+  color: #fff;
 }
