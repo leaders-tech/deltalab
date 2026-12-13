@@ -58,7 +58,7 @@ export function Chart({ points, kind, fit, interactive = true, hex = false }: Pr
 
   let fitPath = "";
   if (fit) {
-    const samples = kind === "T2" ? 2 : 80;
+    const samples = 80;
     const parts: string[] = [];
     for (let i = 0; i <= samples; i += 1) {
       const x = (x1 * i) / samples;
