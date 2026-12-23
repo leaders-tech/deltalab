@@ -8,7 +8,10 @@
   `deltalab-app-fallback` plugin in `vite.config.ts` does the same.
 - The React app: `src/app/` (routes, auth; the account links are in the quick panel `QuickPanel.tsx`, there is no "Мой аккаунт" drop-down since #54), `src/pages/` (Login,
   Register, Projects, Lab, Settings, the admin panel: Admin + Reports with `AdminTabs.tsx`, NotFound), `src/shared/`
-  (api, types, icons, roles, LaTeX), `src/app.css` (all app styles, no Tailwind).
+  (api, types, icons, roles, LaTeX), `src/app.css` (the app styles, no Tailwind).
+- Styles shared by the landing page and the app: `src/shared/tokens.css` (colours, fonts, radii, shadows: the only place for
+  a new colour) and `src/shared/ui.css` (base type, buttons `.btn`/`.pill`, trays `.shell` + `.inner`, `.tag`, `.field`, `.input`,
+  `.alert`). `app.css` and `landing.css` import `ui.css` first. The whole site follows the look of the landing page.
 - The quick panel on the left (`src/shared/quickPanel.ts`, `quickPanel.css`, React mount `src/app/QuickPanel.tsx`) is
   shared by the landing page and the app. When you add, rename, or remove a page, update `quickSections()` too.
 - Formulas and physics symbols are LaTeX drawn by KaTeX: `src/shared/tex.ts` (helpers, `renderTexIn` for the
@@ -78,7 +81,7 @@
 - This frontend is for students, so keep flows obvious and easy to inspect in a browser.
 - Keep components small and readable — one file, one job.
 - Use plain React state and small hooks. Do not add state managers (no Redux, Zustand, Jotai, etc.).
-- Do not add a UI component library (no MUI, Ant Design, etc.). Styles are plain CSS in `src/app.css`.
+- Do not add a UI component library (no MUI, Ant Design, etc.). Styles are plain CSS in `src/app.css` and `src/shared/*.css`.
 - Every user-facing text goes through `t()` / `tn()` from `src/shared/i18n.ts`; the texts are in `src/shared/locales/`
   for all three languages (see the root `AGENTS.md`). The landing page HTML uses `data-i18n` / `data-i18n-attr`.
   Numbers use `DECIMAL` from `i18n.ts` (`fmt` in `src/lab/analysis.ts`): a point in English, a comma otherwise.

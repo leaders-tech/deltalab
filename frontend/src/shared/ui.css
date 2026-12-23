@@ -1,0 +1,298 @@
+/*
+This file keeps the parts that look the same on the landing page and in the app: the base type, buttons, trays with
+white cards, labels, fields, messages and switches.
+Edit this file when one of these parts changes on the whole site. A part of one page stays in src/app.css or
+src/landing/landing.css, which both import this file first.
+Copy a block pattern here when you add another shared part. Colours, fonts and radii come from tokens.css.
+*/
+@import "./tokens.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 16px/1.5 var(--font);
+  letter-spacing: 0;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "tnum";
+}
+::selection {
+  background: var(--wash);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+a {
+  color: var(--link);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 500;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+button {
+  cursor: pointer;
+}
+
+/* ---------- buttons: .btn in the app, .pill on the landing page ---------- */
+.btn,
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 9px 24px;
+  border-radius: var(--radius-pill);
+  background: var(--btn);
+  color: var(--accent-ink);
+  font-size: 15px;
+  font-weight: 500;
+  text-align: center;
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    opacity 0.2s;
+}
+.btn {
+  gap: 8px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.pill {
+  gap: 14px;
+}
+.btn:hover:not(:disabled) {
+  background: var(--btn-h);
+  text-decoration: none;
+}
+.pill:hover {
+  background: var(--btn-h);
+  text-decoration: none;
+}
+.btn:disabled,
+.pill:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.pill.sm {
+  min-height: 36px;
+  padding: 6px 18px;
+  font-size: 14px;
+}
+/* The app has rows of many small buttons (labs, tables), so its small button is a little denser. */
+.btn.sm {
+  min-height: 34px;
+  padding: 5px 14px;
+  font-size: 13px;
+}
+.btn.lg {
+  min-height: 48px;
+  padding: 12px 28px;
+  font-size: 16px;
+}
+.btn.block,
+.pill.block {
+  width: 100%;
+}
+/* The main action of a screen: dark, with an arrow in a white circle. One on a screen. */
+.btn.arrow,
+.pill.arrow {
+  gap: 14px;
+  padding: 5px 5px 5px 26px;
+  background: var(--ink);
+  color: #fff;
+}
+.btn.arrow:hover:not(:disabled) {
+  background: var(--deep);
+}
+.btn.arrow i,
+.pill.arrow i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--ink);
+  font-style: normal;
+  transition: transform 0.25s;
+}
+.btn.arrow i svg {
+  width: 14px;
+  height: 14px;
+}
+.btn.arrow:hover:not(:disabled) i,
+.pill.arrow:hover i {
+  transform: rotate(45deg);
+}
+/* On the whole width of a form the text stays in the middle and the arrow at the right edge. */
+.btn.arrow.block {
+  padding-left: 43px;
+}
+.btn.arrow.block span {
+  flex: 1;
+}
+.btn.secondary {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--hair);
+}
+.btn.secondary:hover:not(:disabled) {
+  background: var(--paper);
+  border-color: var(--ink);
+}
+.btn.ghost {
+  background: transparent;
+  color: var(--link);
+  padding-inline: 10px;
+}
+.btn.ghost:hover:not(:disabled) {
+  background: var(--wash);
+}
+.btn.danger {
+  background: var(--paper);
+  color: var(--bad);
+  border-color: var(--bad-line);
+}
+.btn.danger:hover:not(:disabled) {
+  background: var(--bad-wash);
+  border-color: var(--bad);
+}
+
+/* ---------- a soft tray with white cards inside ---------- */
+.shell {
+  list-style: none;
+  padding: 9px;
+  border-radius: var(--radius-tray);
+  background: var(--soft);
+}
+.inner {
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+.tag {
+  display: inline-block;
+  margin-bottom: 12px;
+  padding: 9px 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--soft);
+  font-size: 13px;
+}
+
+/* ---------- fields ---------- */
+.field {
+  display: grid;
+  gap: 6px;
+}
+.field > span {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--deep);
+}
+.input {
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-field);
+  padding: 10px 14px;
+  background: var(--paper);
+  font-family: var(--font-data);
+  font-size: 16px;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.input::placeholder {
+  color: var(--gray);
+}
+.input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--wash);
+}
+.input[aria-invalid="true"] {
+  border-color: var(--bad);
+}
+textarea.input {
+  min-height: 140px;
+  resize: vertical;
+  line-height: 1.5;
+}
+input[type="range"] {
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--hair);
+}
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--hair);
+}
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid var(--hair);
+  margin-top: -9px;
+}
+input[type="range"]::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid var(--hair);
+}
+input[type="range"]:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ---------- messages ---------- */
+.alert {
+  border-radius: var(--radius-field);
+  padding: 10px 14px;
+  font-size: 14px;
+  background: var(--bad-wash);
+  color: var(--bad);
+}
+.alert.info {
+  background: var(--canvas);
+  color: var(--deep);
+}
+.alert.ok {
+  background: #edf7ef;
+  color: #17602d;
+}

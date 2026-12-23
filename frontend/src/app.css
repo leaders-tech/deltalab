@@ -1,62 +1,18 @@
 /*
-This file keeps the look of the DeltaLab app pages: colours, type, buttons, forms, cards, and the lab layout.
+This file keeps the look of the DeltaLab app pages: the shell, cards, windows, and the lab layout. What the app shares with
+the landing page (colours, fonts, buttons, trays, fields) is in src/shared/tokens.css and src/shared/ui.css, imported below.
 Edit this file when the app design changes. The landing page has its own styles in src/landing/landing.css.
 Copy a block pattern here when you add another kind of page or panel.
 */
-
-:root {
-  --ink: #0d2633;
-  --gray: #506773;
-  --deep: #314c58;
-  --hair: #cbdde3;
-  --line: #dcebf0;
-  --canvas: #eff8fb;
-  --paper: #ffffff;
-  --wash: #e1f0f5;
-  /* Interface accents for actions, focus and labels. */
-  --accent: #0091b3;
-  --accent-ink: #ffffff;
-  --accent-h: #006e83;
-  --link: #006e83;
-  --gold: #c99700;
-  --ember: #795800;
-  --tint: #e4f2f6;
-  /* The background behind the 3D experiment: a calm grey-blue, not yellow (owner's request, Dec 1). */
-  --lab-bg: #e1e7ed;
-  --good: #1d7a3a;
-  --bad: #c0362c;
-  --series-1: #2a78d6;
-  --series-2: #eb6834;
-  --series-3: #1baf7a;
-  --radius: 18px;
-  color-scheme: light;
-}
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+@import "./shared/ui.css";
 
 html,
 body {
   margin: 0;
 }
-
 body {
   background: var(--canvas);
-  color: var(--ink);
-  font:
-    400 16px/1.47 "Inter",
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    sans-serif;
-  letter-spacing: -0.016em;
-  -webkit-font-smoothing: antialiased;
-  font-feature-settings: "tnum";
 }
-
 #root {
   min-height: 100vh;
 }
@@ -73,42 +29,13 @@ dd {
   margin: 0;
 }
 
-a {
-  color: var(--link);
-  text-decoration: none;
-}
-
-a:hover {
-  text-decoration: underline;
-}
-
-button,
-input,
-select,
-textarea {
-  font: inherit;
-  color: inherit;
-  letter-spacing: inherit;
-}
-
-button {
-  cursor: pointer;
-}
-
 button:disabled {
   cursor: not-allowed;
 }
-
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 8px;
+strong,
+b {
+  font-weight: 600;
 }
-
-::selection {
-  background: var(--wash);
-}
-
 .muted {
   color: var(--gray);
 }
@@ -126,188 +53,7 @@ button:disabled {
   white-space: nowrap;
 }
 
-/* ---------- buttons ---------- */
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 8px 20px;
-  border-radius: 980px;
-  border: 1px solid transparent;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-weight: 500;
-  font-size: 15px;
-  white-space: nowrap;
-  transition:
-    background 0.15s,
-    box-shadow 0.15s,
-    opacity 0.15s;
-}
-
-.btn:hover:not(:disabled) {
-  background: var(--accent-h);
-  text-decoration: none;
-}
-
-.btn:disabled {
-  opacity: 0.4;
-}
-
-.btn.secondary {
-  background: var(--paper);
-  color: var(--ink);
-  border-color: var(--hair);
-}
-
-.btn.secondary:hover:not(:disabled) {
-  background: var(--wash);
-}
-
-.btn.ghost {
-  background: transparent;
-  color: var(--link);
-  padding-inline: 10px;
-}
-
-.btn.ghost:hover:not(:disabled) {
-  background: rgba(0, 0, 0, 0.08);
-}
-
-.btn.danger {
-  background: var(--paper);
-  color: var(--bad);
-  border-color: #f0c8c4;
-}
-
-.btn.danger:hover:not(:disabled) {
-  background: #fdf0ef;
-}
-
-.btn.sm {
-  min-height: 32px;
-  padding: 4px 14px;
-  font-size: 13px;
-}
-
-.btn.lg {
-  min-height: 48px;
-  padding: 12px 28px;
-  font-size: 17px;
-}
-
-.btn.block {
-  width: 100%;
-}
-
-/* ---------- forms ---------- */
-
-.field {
-  display: grid;
-  gap: 6px;
-}
-
-.field > span {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--deep);
-}
-
-.input {
-  width: 100%;
-  min-height: 44px;
-  border: 1px solid var(--hair);
-  border-radius: 12px;
-  padding: 10px 14px;
-  background: var(--paper);
-  font-size: 16px;
-  transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
-}
-
-.input:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--wash);
-}
-
-.input[aria-invalid="true"] {
-  border-color: var(--bad);
-}
-
-textarea.input {
-  min-height: 140px;
-  resize: vertical;
-  line-height: 1.5;
-}
-
-.alert {
-  border-radius: 12px;
-  padding: 10px 14px;
-  font-size: 14px;
-  background: #fdf0ef;
-  color: #8a241c;
-}
-
-.alert.info {
-  background: #eef5fd;
-  color: #0b4a8b;
-}
-
-.alert.ok {
-  background: #edf7ef;
-  color: #17602d;
-}
-
-input[type="range"] {
-  width: 100%;
-  height: 26px;
-  margin: 0;
-  appearance: none;
-  background: transparent;
-  cursor: pointer;
-}
-
-input[type="range"]::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 4px;
-  background: var(--hair);
-}
-
-input[type="range"]::-moz-range-track {
-  height: 4px;
-  border-radius: 4px;
-  background: var(--hair);
-}
-
-input[type="range"]::-webkit-slider-thumb {
-  appearance: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: #fff;
-  border: 1px solid #c4c4c8;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
-  margin-top: -9px;
-}
-
-input[type="range"]::-moz-range-thumb {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #fff;
-  border: 1px solid #c4c4c8;
-}
-
-input[type="range"]:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
+/* ---------- switches (buttons and fields are in shared/ui.css) ---------- */
 .check {
   display: inline-flex;
   align-items: center;
@@ -345,6 +91,16 @@ input[type="range"]:disabled {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
+/* Numbers of tables and instruments: Onest, so the digits match the Russian and Kazakh text around them. */
+table.data,
+dl.kv,
+.reading,
+.slider-row,
+.legend,
+.chart-tip,
+.settings-list dd {
+  font-family: var(--font-data);
+}
 /* ---------- app shell ---------- */
 
 .topnav {
@@ -424,7 +180,7 @@ input[type="range"]:disabled {
 }
 
 .topnav nav a.btn:hover {
-  background: var(--accent-h);
+  background: var(--btn-h);
 }
 
 .page {
@@ -444,8 +200,8 @@ input[type="range"]:disabled {
 
 .page-head h1 {
   font-size: clamp(32px, 4vw, 44px);
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-weight: 500;
+  letter-spacing: -0.01em;
   line-height: 1.1;
 }
 
@@ -480,8 +236,8 @@ input[type="range"]:disabled {
 
 .auth-card h1 {
   font-size: 30px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-weight: 500;
+  letter-spacing: -0.01em;
 }
 
 .auth-card .lead {
@@ -548,7 +304,7 @@ body:has(.projects-page, .olymp-index, .olymp-page) {
 
 .project-card h3 {
   font-size: 19px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
@@ -645,7 +401,7 @@ body:has(.projects-page, .olymp-index, .olymp-page) {
   width: 46px;
   height: 46px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--btn);
   color: var(--accent-ink);
   display: grid;
   place-items: center;
@@ -666,7 +422,7 @@ body:has(.projects-page, .olymp-index, .olymp-page) {
 
 .empty h2 {
   font-size: 26px;
-  font-weight: 700;
+  font-weight: 500;
   margin-top: 18px;
 }
 
@@ -706,8 +462,8 @@ body:has(.projects-page, .olymp-index, .olymp-page) {
 
 .modal h2 {
   font-size: 26px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
+  font-weight: 500;
+  letter-spacing: -0.01em;
 }
 
 .modal-foot {
@@ -759,7 +515,7 @@ body:has(.projects-page, .olymp-index, .olymp-page) {
 }
 
 .template .t-name {
-  font-weight: 600;
+  font-weight: 500;
   font-size: 17px;
 }
 
@@ -886,7 +642,7 @@ body:has(.projects-page, .olymp-index, .olymp-page) {
 }
 
 .stages button[aria-current="step"] .num {
-  background: var(--accent);
+  background: var(--btn);
   color: var(--accent-ink);
 }
 
@@ -1141,7 +897,7 @@ body:has(.projects-page, .olymp-index, .olymp-page) {
 
 .panel h2 {
   font-size: 17px;
-  font-weight: 600;
+  font-weight: 500;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1327,7 +1083,7 @@ body:has(.projects-page, .olymp-index, .olymp-page) {
 
 .reading {
   font-size: 34px;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: -0.01em;
   line-height: 1.1;
 }
@@ -1342,7 +1098,7 @@ body:has(.projects-page, .olymp-index, .olymp-page) {
   font-family: "SF Mono", ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
   font-size: 44px;
   font-weight: 500;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
   text-align: center;
   background: #10141a;
   color: #e9f1ff;
@@ -1438,7 +1194,7 @@ body:has(.projects-page, .olymp-index, .olymp-page) {
 
 .journal-head h2 {
   font-size: 17px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .table-scroll {
@@ -1607,8 +1363,8 @@ table.olymp-data tbody tr:hover {
 
 .result-big {
   font-size: 34px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
+  font-weight: 500;
+  letter-spacing: -0.01em;
   line-height: 1.15;
 }
 
@@ -2337,7 +2093,7 @@ dl.kv dd {
 }
 .settings-card h2 {
   font-size: 21px;
-  font-weight: 600;
+  font-weight: 500;
   margin-bottom: 14px;
 }
 .settings-list {
@@ -2425,7 +2181,7 @@ dl.kv dd {
 }
 .olymp-card h2 {
   font-size: 21px;
-  font-weight: 600;
+  font-weight: 500;
   margin-bottom: 12px;
 }
 .olymp-card > p + p {
@@ -2457,8 +2213,8 @@ dl.kv dd {
   gap: 8px;
 }
 .olymp-dims .btn[aria-pressed="true"] {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--btn);
+  border-color: var(--btn);
   color: var(--accent-ink);
 }
 /* The 3D window: the main view, and two magnifiers in the strip below only as a hint (see stageLayout in MatchboxScene.ts). */
@@ -2707,7 +2463,7 @@ table.data.olymp-data {
 .olymp-review h3 {
   margin: 0;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 500;
 }
 .olymp-review:focus {
   outline: none;
@@ -2794,7 +2550,7 @@ table.data.olymp-data {
   }
 }
 .olymp-dims .btn[aria-pressed="true"]:hover:not(:disabled) {
-  background: var(--accent-h);
+  background: var(--btn-h);
 }
 
 /* ---------- § 2.2 "Графики": the vase, Table 2, the millimetre paper, the shape of the vase (src/olympiad/Graphs*.tsx, Vase*.tsx) ---------- */

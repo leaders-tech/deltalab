@@ -94,7 +94,7 @@ function cylinderScaleTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("2D canvas is not available");
   ctx.fillStyle = "#1d2a33";
-  ctx.font = `600 ${3.4 * px}px Inter, system-ui, sans-serif`;
+  ctx.font = `600 ${3.4 * px}px Onest, system-ui, sans-serif`;
   ctx.textBaseline = "middle";
   for (let ml = 0; ml <= 50; ml += 1) {
     const y = canvas.height - ml * CYL_MM_PER_ML * px;
@@ -102,7 +102,7 @@ function cylinderScaleTexture(): THREE.CanvasTexture {
     ctx.fillRect(40, y - 1.2, length, 2.4);
     if (ml % 10 === 0) ctx.fillText(String(ml), 140, y);
   }
-  ctx.font = `600 ${3 * px}px Inter, system-ui, sans-serif`;
+  ctx.font = `600 ${3 * px}px Onest, system-ui, sans-serif`;
   ctx.fillText(t("olymp.t22.ml"), 140, canvas.height - 56 * CYL_MM_PER_ML * px);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;

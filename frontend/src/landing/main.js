@@ -293,7 +293,7 @@ if (webgl) {
     const crown = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .14, 20), m.alu); crown.position.y = .58; watch.add(crown);
     const hand = new THREE.Mesh(new THREE.BoxGeometry(.035, .36, .03), m.dark); hand.geometry.translate(0, .18, 0); hand.position.z = .045; watch.add(hand);
     let sweep = null;
-    const sweepMat = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: .4 });
+    const sweepMat = new THREE.MeshStandardMaterial({ color: 0x0091b3, roughness: .4 });
     function setSweep(f) {
       if (sweep) { watch.remove(sweep); sweep.geometry.dispose(); }
       if (f <= .002) { sweep = null; return; }
@@ -414,7 +414,7 @@ if (webgl) {
       sc.fillStyle = '#ffffff'; sc.fillRect(0, 0, 256, 160); sc.strokeStyle = '#1d1f23'; sc.fillStyle = '#1d1f23'; sc.lineWidth = 3;
       sc.beginPath(); sc.arc(128, 150, 110, Math.PI * 1.15, Math.PI * 1.85); sc.stroke();
       for (let k = 0; k <= 10; k++) { const a = Math.PI * (1.15 + .07 * k), r1 = 110, r2 = k % 5 ? 98 : 90; sc.beginPath(); sc.moveTo(128 + Math.cos(a) * r1, 150 + Math.sin(a) * r1); sc.lineTo(128 + Math.cos(a) * r2, 150 + Math.sin(a) * r2); sc.stroke(); }
-      sc.font = '600 30px Inter, sans-serif'; sc.textAlign = 'center'; sc.fillText('A', 128, 118);
+      sc.font = '600 30px Onest, sans-serif'; sc.textAlign = 'center'; sc.fillText('A', 128, 118);
     }
     const scaleMap = new THREE.CanvasTexture(scale); scaleMap.colorSpace = THREE.SRGBColorSpace;
     const face = new THREE.Mesh(new THREE.PlaneGeometry(.62, .39), new THREE.MeshBasicMaterial({ map: scaleMap })); face.position.set(0, .3, .251); meter.add(face);

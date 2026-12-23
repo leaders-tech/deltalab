@@ -100,7 +100,7 @@ export function Chart({ points, kind, fit, interactive = true, hex = false }: Pr
           viewBox={`0 0 ${W} ${H}`}
           role="img"
           aria-label={t("chart.label", { y: yTitle, n: points.length })}
-          style={{ fontFamily: "Inter, system-ui, sans-serif" }}
+          style={{ fontFamily: "Onest, system-ui, sans-serif" }}
         >
           {yTicks.map((t) => (
             <g key={`y${t}`}>

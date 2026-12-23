@@ -13,7 +13,7 @@ const LOGO_WORDS =
 export function Logo({ className }: IconProps) {
   return (
     <svg className={className} viewBox="16 -2.5 224 224" aria-hidden="true">
-      <path d={LOGO_TRIANGLE} fill="#1d1d1f" />
+      <path d={LOGO_TRIANGLE} fill="currentColor" />
     </svg>
   );
 }
@@ -21,7 +21,7 @@ export function Logo({ className }: IconProps) {
 export function LogoFull({ className }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 542 112" role="img" aria-label="DeltaLab">
-      <g fill="#1d1d1f">
+      <g fill="currentColor">
         <path transform="translate(0 5) scale(.45)" d={LOGO_TRIANGLE} />
         <path transform="translate(136.55 -3)" d={LOGO_WORDS} />
       </g>
@@ -29,7 +29,7 @@ export function LogoFull({ className }: IconProps) {
   );
 }
 
-const stroke = { fill: "none", stroke: "#1d1d1f", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+const stroke = { fill: "none", stroke: "#0d2633", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
 
 export function StandIcon() {
   return (
@@ -63,7 +63,7 @@ export function BallIcon({ color = "#b8bec6" }: { color?: string }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path {...stroke} d="M12 2v8" />
-      <circle cx="12" cy="15.5" r="5.5" fill={color} stroke="#1d1d1f" strokeWidth="1.2" />
+      <circle cx="12" cy="15.5" r="5.5" fill={color} stroke="#0d2633" strokeWidth="1.2" />
     </svg>
   );
 }
@@ -71,8 +71,8 @@ export function BallIcon({ color = "#b8bec6" }: { color?: string }) {
 export function TapeIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="9" y="2" width="6" height="20" rx="1" fill="#f3d54e" stroke="#1d1d1f" strokeWidth="1.2" />
-      <path stroke="#1d1d1f" strokeWidth="1.2" d="M9 6h3M9 10h4M9 14h3M9 18h4" />
+      <rect x="9" y="2" width="6" height="20" rx="1" fill="#f3d54e" stroke="#0d2633" strokeWidth="1.2" />
+      <path stroke="#0d2633" strokeWidth="1.2" d="M9 6h3M9 10h4M9 14h3M9 18h4" />
     </svg>
   );
 }
@@ -80,8 +80,8 @@ export function TapeIcon() {
 export function ProtractorIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M3 7h18a9 9 0 0 1-18 0z" fill="#ebf4ff" stroke="#1d1d1f" strokeWidth="1.2" />
-      <path stroke="#1d1d1f" strokeWidth="1.2" d="M12 7v4M7 9.5l1.4 1.4M17 9.5l-1.4 1.4" />
+      <path d="M3 7h18a9 9 0 0 1-18 0z" fill="#ebf4ff" stroke="#0d2633" strokeWidth="1.2" />
+      <path stroke="#0d2633" strokeWidth="1.2" d="M12 7v4M7 9.5l1.4 1.4M17 9.5l-1.4 1.4" />
     </svg>
   );
 }
@@ -89,7 +89,7 @@ export function ProtractorIcon() {
 export function StopwatchIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="13.5" r="7.5" fill="#fff" stroke="#1d1d1f" strokeWidth="1.4" />
+      <circle cx="12" cy="13.5" r="7.5" fill="#fff" stroke="#0d2633" strokeWidth="1.4" />
       <path {...stroke} d="M10 3h4M12 3v3M12 13.5l3-3" />
     </svg>
   );
@@ -125,8 +125,8 @@ export function PendulumArt() {
     <svg viewBox="0 0 120 64" width="120" height="64" aria-hidden="true">
       <path d="M30 60h60" stroke="#2e3642" strokeWidth="3" strokeLinecap="round" />
       <path d="M40 60V6h40" stroke="#b9bdc4" strokeWidth="2.5" fill="none" strokeLinecap="round" />
-      <path d="M80 6 92 44" stroke="#1d1d1f" strokeWidth="1.2" />
-      <circle cx="93.5" cy="48" r="6" fill="#b8bec6" stroke="#1d1d1f" strokeWidth="1" />
+      <path d="M80 6 92 44" stroke="#0d2633" strokeWidth="1.2" />
+      <circle cx="93.5" cy="48" r="6" fill="#b8bec6" stroke="#0d2633" strokeWidth="1" />
       <path d="M80 6v40" stroke="#86868b" strokeWidth="1" strokeDasharray="2 3" />
     </svg>
   );

@@ -64,7 +64,7 @@ export function TapeZoom({ stringLength, bob }: Props) {
     ctx.strokeRect(tapeLeft + 0.5, -1, tapeRight - tapeLeft - 1, HEIGHT + 2);
 
     ctx.fillStyle = "#1d1d1f";
-    ctx.font = "600 15px Inter, system-ui, sans-serif";
+    ctx.font = "600 15px Onest, system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     for (let mm = Math.floor(fromMm); mm <= fromMm + VIEW_MM + 1; mm += 1) {
@@ -80,7 +80,7 @@ export function TapeZoom({ stringLength, bob }: Props) {
         ctx.fillText(String(mm / 10), tapeLeft + 8, yy);
       }
     }
-    ctx.font = "500 11px Inter, system-ui, sans-serif";
+    ctx.font = "500 11px Onest, system-ui, sans-serif";
     ctx.fillStyle = "rgba(29,29,31,.55)";
     ctx.fillText(t("unit.cm"), tapeLeft + 8, 12);
 

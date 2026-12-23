@@ -166,7 +166,7 @@ const yEnd = ORIGIN_Y - AXIS_CM.y * 10;
 function Axes({ x, y, xAxis, yAxis }: { x: AxisSpec | null; y: AxisSpec | null; xAxis: Axis; yAxis: Axis }) {
   const label = (axis: Axis) => (axis.quantity ? t(QUANTITY_LABEL[axis.quantity]) : "");
   return (
-    <g stroke={INK} fill={INK} fontFamily="Inter, system-ui, sans-serif" fontSize="3.4">
+    <g stroke={INK} fill={INK} fontFamily="Onest, system-ui, sans-serif" fontSize="3.4">
       <line x1={ORIGIN_X} y1={ORIGIN_Y} x2={xEnd + 6} y2={ORIGIN_Y} strokeWidth="0.35" />
       <path d={`M${xEnd + 8} ${ORIGIN_Y}l-3 -1.1v2.2z`} stroke="none" />
       <line x1={ORIGIN_X} y1={ORIGIN_Y} x2={ORIGIN_X} y2={yEnd - 6} strokeWidth="0.35" />

@@ -70,13 +70,13 @@ export function rulerTexture(length = RULER_LENGTH): THREE.CanvasTexture {
     const width = 0.16 * px;
     ctx.fillRect(x - width / 2, 0, width, stroke * px);
   }
-  ctx.font = `600 ${3.2 * px}px Inter, system-ui, sans-serif`;
+  ctx.font = `600 ${3.2 * px}px Onest, system-ui, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   for (let cm = 0; cm * 10 <= length; cm += 1) {
     ctx.fillText(String(cm), (RULER_START + cm * 10) * px, 8.2 * px);
   }
-  ctx.font = `500 ${2.6 * px}px Inter, system-ui, sans-serif`;
+  ctx.font = `500 ${2.6 * px}px Onest, system-ui, sans-serif`;
   ctx.fillStyle = "#5c4421";
   ctx.fillText(t("unit.cm"), (RULER_START + length - 4) * px, 16 * px);
   return texture(canvas);

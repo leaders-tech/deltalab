@@ -1,69 +1,22 @@
 /*
-This file keeps the styles of the landing page at "/". The app pages use src/app.css.
+This file keeps the styles of the landing page at "/". The app pages use src/app.css. What both share (colours, fonts,
+buttons, trays, fields) is in src/shared/tokens.css and src/shared/ui.css, imported below.
 The look (design of 23.12.2026): a floating top bar, soft shells with white cards inside, round buttons, big 3D videos.
 Edit this file when the landing page design changes.
 Do not copy this file. Copy single rules from it when another static page needs them.
 */
+@import "../shared/ui.css";
+
 :root {
-  --ink: #0d2633;
-  --gray: #506773;
-  --deep: #314c58;
-  --hair: #cbdde3;
-  --canvas: #eff8fb;
-  --paper: #ffffff;
-  --wash: #e1f0f5;
-  /* Interface accents for actions, focus and labels. */
-  --accent: #0091b3;
-  --accent-ink: #ffffff;
-  --accent-h: #006e83;
-  --link: #006e83;
-  --gold: #c99700;
-  --bad: #a42c24;
-  /* Soft surfaces of the cards and the height of the top bar. */
-  --soft: #f4f8f9;
-  --line: #e4edf0;
-  --shadow: 0 1px 3px rgba(13, 38, 51, 0.08), 0 4px 14px rgba(13, 38, 51, 0.05);
+  /* The height of the top bar with its gap. */
   --navh: 74px;
-  color-scheme: light;
-}
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
 }
 html {
   scroll-behavior: smooth;
   scroll-padding-top: var(--navh);
 }
 body {
-  margin: 0;
-  background: var(--paper);
-  color: var(--ink);
-  font:
-    400 16px/1.5 "Outfit",
-    "Onest",
-    system-ui,
-    -apple-system,
-    sans-serif;
-  letter-spacing: 0;
   overflow-x: clip;
-  -webkit-font-smoothing: antialiased;
-  font-feature-settings: "tnum";
-}
-::selection {
-  background: var(--wash);
-}
-a {
-  color: var(--link);
-  text-decoration: none;
-}
-a:hover {
-  text-decoration: underline;
-}
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-  border-radius: 10px;
 }
 h1,
 h2,
@@ -76,14 +29,7 @@ dd {
   margin: 0;
   padding: 0;
 }
-button,
-input {
-  font: inherit;
-  color: inherit;
-  letter-spacing: inherit;
-}
 button {
-  cursor: pointer;
   background: none;
   border: 0;
 }
@@ -96,19 +42,13 @@ button {
   left: 16px;
   top: -60px;
   z-index: 60;
-  background: var(--accent);
+  background: var(--btn);
   color: var(--accent-ink);
   padding: 10px 16px;
   border-radius: 980px;
 }
 .skip:focus {
   top: 12px;
-}
-
-h1,
-h2,
-h3 {
-  font-weight: 500;
 }
 
 /* ---------- top bar ---------- */
@@ -178,57 +118,15 @@ h3 {
 }
 
 /* ---------- buttons ---------- */
-.pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  min-height: 42px;
-  border-radius: 980px;
-  padding: 9px 24px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-size: 15px;
-  font-weight: 500;
-  text-align: center;
-  transition: background 0.2s;
-}
-.pill:hover {
-  background: var(--accent-h);
-  text-decoration: none;
-}
 /* Keep the button foreground when the top-bar link styles also apply. */
 .nav .pill {
   color: var(--accent-ink);
 }
-.pill.sm {
-  min-height: 36px;
-  padding: 6px 18px;
-  font-size: 14px;
-}
-.pill.arrow {
+.pill.arrow:hover {
   background: var(--ink);
-  color: #fff;
-  padding: 5px 5px 5px 26px;
 }
-.pill.arrow i {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: #fff;
-  color: var(--ink);
-  font-style: normal;
-  transition: transform 0.25s;
-}
-.pill.arrow:hover i {
-  transform: rotate(45deg);
-}
-.pill.block {
-  width: 100%;
-}
-.pill.light {
+.pill.light,
+.pill.light:hover {
   background: #fff;
   color: var(--ink);
 }
@@ -259,15 +157,6 @@ h3 {
 .band {
   padding: 72px 0;
 }
-.tag {
-  display: inline-block;
-  margin-bottom: 12px;
-  padding: 9px 22px;
-  border: 1px solid var(--line);
-  border-radius: 980px;
-  background: var(--soft);
-  font-size: 13px;
-}
 .head {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -287,17 +176,6 @@ h3 {
   max-width: 520px;
   color: var(--gray);
   line-height: 1.7;
-}
-.shell {
-  list-style: none;
-  padding: 9px;
-  border-radius: 24px;
-  background: var(--soft);
-}
-.inner {
-  border-radius: 17px;
-  background: #fff;
-  box-shadow: var(--shadow);
 }
 .three {
   display: grid;
@@ -664,40 +542,6 @@ h1 {
 .range output {
   color: var(--gray);
 }
-input[type="range"] {
-  width: 100%;
-  height: 24px;
-  margin: 0;
-  appearance: none;
-  background: transparent;
-  cursor: pointer;
-}
-input[type="range"]::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 4px;
-  background: var(--hair);
-}
-input[type="range"]::-moz-range-track {
-  height: 4px;
-  border-radius: 4px;
-  background: var(--hair);
-}
-input[type="range"]::-webkit-slider-thumb {
-  appearance: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: #fff;
-  border: 1px solid var(--hair);
-  margin-top: -9px;
-}
-input[type="range"]::-moz-range-thumb {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #fff;
-  border: 1px solid var(--hair);
-}
 /* Each value has a box of fixed width, so a growing time (9,9 → 10,0 → 100,0 s) never moves the sliders (report #30). */
 .readout {
   display: grid;
@@ -893,13 +737,12 @@ input[type="range"]::-moz-range-thumb {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #c7c7cc;
+  background: var(--hair);
   transition: background 0.5s;
 }
 .dots i.on {
   background: var(--ink);
 }
-
 
 /* ---------- who it is for ---------- */
 .big {

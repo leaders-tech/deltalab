@@ -1,0 +1,55 @@
+/*
+This file keeps the design tokens of the whole site: colours, fonts, radii, shadows. The landing page and the app both
+take them from here (through ui.css), so one value is written in one place. The reference look is the landing page of
+23.12.2026.
+Edit this file when a colour, a font or a radius of the site changes. Never write a new hex colour into another file:
+add a token here. Do not copy this file.
+*/
+
+:root {
+  /* Text and lines. */
+  --ink: #0d2633;
+  --gray: #506773;
+  --deep: #314c58;
+  --hair: #cbdde3;
+  --line: #e4edf0;
+  /* Backgrounds: the page is white; --soft is the tray around white cards; --canvas is under 3D scenes and hovers. */
+  --paper: #ffffff;
+  --soft: #f4f8f9;
+  --canvas: #eff8fb;
+  --wash: #e1f0f5;
+  --tint: #e4f2f6;
+  /* Interface accents for actions, focus and labels. */
+  --accent: #0091b3;
+  --accent-ink: #ffffff;
+  --accent-h: #006e83;
+  --link: #006e83;
+  /* Buttons with white text are darker than --accent: contrast 5.9 instead of 3.7 (owner's choice, 23.12). */
+  --btn: #006e83;
+  --btn-h: #005566;
+  --gold: #c99700;
+  --ember: #795800;
+  --good: #1d7a3a;
+  --bad: #a42c24;
+  --bad-line: #f0c8c4;
+  --bad-wash: #fdf0ef;
+  /* The background behind the 3D experiment: a calm grey-blue, not yellow (owner's request, Dec 1). */
+  --lab-bg: #e1e7ed;
+  /* Series of the graph. */
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  /* Outfit has no Cyrillic: Russian and Kazakh letters come from Onest, Latin letters and digits from Outfit. */
+  --font: "Outfit", "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Numbers in tables, instruments and fields: one font for the digits and the text around them. */
+  --font-data: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Radii: a white card, the tray around it (card + 9px), a field, a round button. */
+  --radius: 17px;
+  --radius-tray: 24px;
+  --radius-field: 12px;
+  --radius-pill: 980px;
+  --shadow: 0 1px 3px rgba(13, 38, 51, 0.08), 0 4px 14px rgba(13, 38, 51, 0.05);
+  --shadow-pop: 0 14px 40px rgba(13, 38, 51, 0.16);
+  --scrim: rgba(13, 38, 51, 0.38);
+  color-scheme: light;
+}

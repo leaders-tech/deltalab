@@ -62,7 +62,7 @@ export function VaseShape({ points, line }: Props) {
               <line x1={4} x2={4} y1={H - 5.5} y2={H - 2.5} />
               <line x1={14} x2={14} y1={H - 5.5} y2={H - 2.5} />
             </g>
-            <text x={9} y={H - 6.5} textAnchor="middle" fontSize="4.2" fill="#4a4a4f" fontFamily="Inter, system-ui, sans-serif">
+            <text x={9} y={H - 6.5} textAnchor="middle" fontSize="4.2" fill="#4a4a4f" fontFamily="Onest, system-ui, sans-serif">
               {t("olymp.t22.cm1")}
             </text>
           </svg>

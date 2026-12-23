@@ -125,7 +125,7 @@ export function makeMaterials(): Materials {
     brass: new THREE.MeshStandardMaterial({ color: 0xc8a24c, metalness: 0.85, roughness: 0.32 }), // screws
     thread: new THREE.MeshStandardMaterial({ color: 0x1d1d1f, roughness: 0.6 }),
     white: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 }),
-    accent: new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.4 }),
+    accent: new THREE.MeshStandardMaterial({ color: 0x0091b3, roughness: 0.4 }),
     yellow: new THREE.MeshStandardMaterial({ color: 0xf3d54e, roughness: 0.45 }),
     // Invisible meshes that make small parts easier to catch with the mouse.
     mark: new THREE.MeshBasicMaterial({ visible: false }),
@@ -155,7 +155,7 @@ function makeTapeTexture(lengthMm: number): THREE.CanvasTexture {
     const long = mm % 10 === 0;
     ctx.fillRect(0, mm, long ? 18 : 10, 1);
   }
-  ctx.font = "bold 13px Inter, system-ui, sans-serif";
+  ctx.font = "bold 13px Onest, system-ui, sans-serif";
   ctx.textAlign = "right";
   for (let cm = 10; cm * 10 <= lengthMm; cm += 10) {
     ctx.fillText(String(cm), 44, cm * 10 + 5);
@@ -180,7 +180,7 @@ function makeProtractorTexture(): THREE.CanvasTexture {
   ctx.fill();
   ctx.strokeStyle = "#1d1d1f";
   ctx.fillStyle = "#1d1d1f";
-  ctx.font = "bold 22px Inter, system-ui, sans-serif";
+  ctx.font = "bold 22px Onest, system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   // 0° points straight down; angles grow to both sides up to 90°.

@@ -62,7 +62,7 @@ function labelTexture(label: string, color: string): THREE.CanvasTexture {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("2D canvas is not available");
   ctx.fillStyle = color;
-  ctx.font = `700 ${label.length > 2 ? 40 : 54}px Inter, system-ui, sans-serif`;
+  ctx.font = `700 ${label.length > 2 ? 40 : 54}px Onest, system-ui, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(label, 64, 50);

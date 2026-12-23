@@ -1,6 +1,6 @@
 /*
 This file is the lab bench: the equipment lying on the table, dragging it with the mouse, snapping it onto its place
-in the setup, taking it off again, and the accent-coloured (red) marks that show where a dragged piece fits.
+in the setup, taking it off again, and the accent-coloured marks that show where a dragged piece fits.
 Edit this file when dragging, snapping, or the way pieces fly to their place change. The assembly rules live in state.ts.
 Copy this file as a starting point when another experiment needs drag-and-drop assembly.
 */
@@ -49,7 +49,7 @@ const WAIT_MS = 700; // how long a dropped piece waits for the page to accept it
 const GROW_MS = 350; // the string and the tape unroll this long after they are fixed
 export const KNOB_TURN = 20; // rad per metre: the star knobs of the boss turn this much while it slides along the rod
 const KNOB_EASE = 9; // 1/s: the knobs catch up with the slide smoothly and stop a moment after it
-const ACCENT = 0x000000;
+const ACCENT = 0x0091b3; // --accent in shared/tokens.css
 
 // Pieces that look different once mounted: the coil becomes a straight string, a ball moves to the swing, the case becomes the hanging tape.
 const REPLACED = new Set<PartId>(["string", "steel30", "brass20", "wood30", "tape"]);
