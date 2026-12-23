@@ -304,15 +304,14 @@ Do not copy this file. The app pages start from app.html.
 <form id="reportForm" novalidate>
 <h2 id="reportTitle" data-i18n="problem.title">Что-то не так?</h2>
 <p class="report-hint" data-i18n="problem.hint">Опишите, что сломалось или неудобно: что вы делали и что увидели. Мы прочитаем каждое сообщение.</p>
-<label for="reportMessage" data-i18n="problem.message">Сообщение</label>
-<textarea id="reportMessage" name="message" rows="5" maxlength="3000" required data-i18n-attr="placeholder:problem.placeholder" placeholder="Например: шар не перетаскивается на телефоне"></textarea>
-<label for="reportContact"><span data-i18n="problem.contact">Как с вами связаться</span> <span data-i18n="problem.optional">(необязательно)</span></label>
-<input id="reportContact" name="contact" maxlength="120" autocomplete="off" data-i18n-attr="placeholder:problem.contactPlaceholder" placeholder="Telegram или почта">
-<div class="report-attach-row"><label class="report-attach" for="reportFiles" data-i18n="problem.attach">Прикрепить файлы</label><span data-i18n="problem.attachHint">Скриншоты, видео, PDF, текст. До 5 файлов, каждый до 5 МБ. Файлы можно перетащить сюда, а скриншот — вставить прямо в сообщение.</span></div>
-<input class="report-file-input" id="reportFiles" type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,video/mp4,video/webm,video/quicktime,.txt,.log,.json,.csv">
-<ul class="report-files" id="reportFileList" data-i18n-attr="aria-label:problem.attached" aria-label="Прикреплённые файлы"></ul>
+<label class="field"><span data-i18n="problem.message">Сообщение</span>
+<textarea class="input" id="reportMessage" name="message" rows="5" maxlength="3000" required data-i18n-attr="placeholder:problem.placeholder" placeholder="Например: шар не перетаскивается на телефоне"></textarea></label>
+<label class="field"><span><span data-i18n="problem.contact">Как с вами связаться</span> <em data-i18n="problem.optional">(необязательно)</em></span>
+<input class="input" id="reportContact" name="contact" maxlength="120" autocomplete="off" data-i18n-attr="placeholder:problem.contactPlaceholder" placeholder="Telegram или почта"></label>
+<div class="report-attach-row"><label class="btn secondary sm report-attach"><span data-i18n="problem.attach">Прикрепить файлы</span><input class="report-file-input" id="reportFiles" type="file" multiple accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,video/mp4,video/webm,video/quicktime,.txt,.log,.json,.csv"></label><span data-i18n="problem.attachHint">Скриншоты, видео, PDF, текст. До 5 файлов, каждый до 5 МБ. Файлы можно перетащить сюда, а скриншот — вставить прямо в сообщение.</span></div>
+<ul class="report-picked" id="reportFileList" data-i18n-attr="aria-label:problem.attached" aria-label="Прикреплённые файлы"></ul>
 <p class="report-status" id="reportStatus" role="status" aria-live="polite"></p>
-<div class="report-btns"><button type="button" class="ghost" id="reportClose" data-i18n="common.close">Закрыть</button><button type="submit" class="pill" id="reportSubmit" data-i18n="problem.send">Отправить</button></div>
+<div class="report-btns"><button type="button" class="btn secondary" id="reportClose" data-i18n="common.close">Закрыть</button><button type="submit" class="btn" id="reportSubmit" data-i18n="problem.send">Отправить</button></div>
 </form>
 </dialog>
 <script type="module" src="/src/landing/main.js"></script>

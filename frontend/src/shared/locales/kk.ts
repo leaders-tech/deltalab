@@ -141,7 +141,7 @@ export const kk: Messages = {
   "projects.renameNamed": "«{title}» атын өзгерту",
   "projects.deleteNamed": "«{title}» жобасын жою",
   "projects.createTitle": "Жаңа жоба",
-  "projects.createLead": "Қондырғы үлгісін таңдаңыз. Әзірге біреуі ғана қолжетімді — қалғандары кейін шығады.",
+  "projects.createLead": "Үлгіні таңдаңыз. «Жақында» деп белгіленгендері кейінірек қосылады.",
   "projects.template": "Үлгі",
   "projects.available": "Қолжетімді",
   "projects.soon": "Жақында",

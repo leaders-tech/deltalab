@@ -1,6 +1,6 @@
 /*
 This file keeps the parts that look the same on the landing page and in the app: the base type, buttons, trays with
-white cards, labels, fields, messages and switches.
+white cards, labels, fields, messages, the floating top bar, windows and the form of a problem report.
 Edit this file when one of these parts changes on the whole site. A part of one page stays in src/app.css or
 src/landing/landing.css, which both import this file first.
 Copy a block pattern here when you add another shared part. Colours, fonts and radii come from tokens.css.
@@ -295,4 +295,265 @@ input[type="range"]:disabled {
 .alert.ok {
   background: #edf7ef;
   color: #17602d;
+}
+
+/* ---------- the floating top bar: .nav on the landing page, .topnav in the app ---------- */
+.nav,
+.topnav {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  height: var(--navh);
+  padding: 10px 16px 0;
+  pointer-events: none;
+}
+.nav-in,
+.topnav-in {
+  pointer-events: auto;
+  height: 58px;
+  width: min(1200px, 100%);
+  margin: auto;
+  padding: 0 12px 0 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 15px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-bar);
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: var(--shadow);
+  backdrop-filter: saturate(180%) blur(16px);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+}
+.nav-left,
+.topnav-left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+}
+.logo:hover {
+  text-decoration: none;
+}
+.logo .logo-full {
+  width: 112px;
+  height: 23px;
+}
+@media (max-width: 560px) {
+  .nav,
+  .topnav {
+    padding-inline: 8px;
+  }
+  .nav-in,
+  .topnav-in {
+    gap: 8px;
+    padding: 0 8px;
+  }
+  .logo .logo-full {
+    width: 92px;
+    height: 19px;
+  }
+}
+
+/* ---------- windows: .modal in the app, the <dialog class="report"> on the landing page ---------- */
+.modal,
+.report {
+  border: 0;
+  border-radius: var(--radius-tray);
+  padding: 28px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+}
+.modal h2,
+.report h2 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.2;
+}
+.modal-backdrop,
+.report::backdrop {
+  background: var(--scrim);
+}
+@media (max-width: 560px) {
+  .modal,
+  .report {
+    padding: 22px 18px;
+  }
+}
+
+/* ---------- the problem report: the button in the corner and the form (src/landing/report.js, src/shared/ProblemReport.tsx) ---------- */
+.report-open {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 50;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--ink);
+  font-size: 14px;
+  box-shadow: var(--shadow);
+}
+.report-open:hover {
+  border-color: var(--ink);
+}
+.report,
+.modal.report-modal {
+  position: relative;
+  width: min(480px, 100%);
+}
+.report {
+  position: fixed;
+  width: min(480px, calc(100vw - 32px));
+}
+.report-hint {
+  margin: 8px 0 18px;
+  color: var(--gray);
+  font-size: 15px;
+}
+.report .field + .field,
+.report-modal .field + .field {
+  margin-top: 12px;
+}
+.report .field em,
+.report-modal em {
+  color: var(--gray);
+  font-style: normal;
+  font-weight: 400;
+}
+.report-attach-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 14px;
+  color: var(--gray);
+  font-size: 13px;
+}
+.report-attach {
+  flex: none;
+  position: relative;
+  cursor: pointer;
+}
+/* The real file input is hidden; show keyboard focus on the visible button instead. */
+.report-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.report-attach:has(.report-file-input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.report-picked {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.report-picked li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--soft);
+  font-size: 14px;
+}
+.report-picked li + li {
+  margin-top: 6px;
+}
+.report-picked span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.report-picked button {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+}
+.report-picked button:hover {
+  background: var(--wash);
+}
+/* A small preview of each attached file: the picture, a frame of the video, or the type. */
+.report-thumb {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--hair);
+  border-radius: 6px;
+  background: var(--wash);
+  object-fit: cover;
+}
+.report-badge {
+  display: grid;
+  place-items: center;
+  color: var(--gray);
+  font-size: 11px;
+  font-weight: 700;
+}
+.report-picked .report-file-name {
+  flex: 1;
+  min-width: 0;
+}
+/* Dragging files over the open form (report #20): a dashed frame says where they go. */
+.report.dragging::after,
+.modal.report-modal.dragging::after {
+  content: attr(data-drop-text);
+  position: absolute;
+  inset: 8px;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--link);
+  font-size: 18px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.report-status {
+  min-height: 20px;
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+.report-status[data-kind="error"] {
+  color: var(--bad);
+}
+.report-status[data-kind="ok"] {
+  color: var(--good);
+}
+.report-btns {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+@media (max-width: 760px) {
+  .report-open {
+    right: 12px;
+    bottom: 12px;
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+  .report-attach-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }

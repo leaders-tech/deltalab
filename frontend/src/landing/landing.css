@@ -7,10 +7,6 @@ Do not copy this file. Copy single rules from it when another static page needs 
 */
 @import "../shared/ui.css";
 
-:root {
-  /* The height of the top bar with its gap. */
-  --navh: 74px;
-}
 html {
   scroll-behavior: smooth;
   scroll-padding-top: var(--navh);
@@ -51,33 +47,7 @@ button {
   top: 12px;
 }
 
-/* ---------- top bar ---------- */
-.nav {
-  position: sticky;
-  top: 0;
-  z-index: 50;
-  height: var(--navh);
-  padding: 10px 16px 0;
-  pointer-events: none;
-}
-.nav-in {
-  pointer-events: auto;
-  height: 58px;
-  width: min(1200px, 100%);
-  margin: auto;
-  padding: 0 12px 0 18px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  font-size: 15px;
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.86);
-  box-shadow: var(--shadow);
-  backdrop-filter: saturate(180%) blur(16px);
-  -webkit-backdrop-filter: saturate(180%) blur(16px);
-}
+/* ---------- top bar (the bar itself is in shared/ui.css) ---------- */
 .nav a {
   color: var(--ink);
 }
@@ -92,20 +62,6 @@ button {
 .nav ul a:hover {
   color: var(--ink);
   text-decoration: none;
-}
-.nav-left {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.logo {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-.logo .logo-full {
-  width: 112px;
-  height: 23px;
 }
 .nav-auth {
   display: flex;
@@ -1175,19 +1131,8 @@ footer .wrap {
   .six {
     grid-template-columns: minmax(0, 1fr);
   }
-  .nav {
-    padding-inline: 8px;
-  }
-  .nav-in {
-    gap: 8px;
-    padding: 0 8px;
-  }
   .nav-auth {
     gap: 8px;
-  }
-  .logo .logo-full {
-    width: 92px;
-    height: 19px;
   }
   .pill.sm {
     padding: 6px 12px;
@@ -1228,194 +1173,4 @@ footer .wrap {
 }
 [hidden] {
   display: none !important;
-}
-
-/* ---------- problem report button and form (src/landing/report.js) ---------- */
-.report-open {
-  position: fixed;
-  right: 20px;
-  bottom: 20px;
-  z-index: 50;
-  padding: 10px 16px;
-  border: 1px solid var(--hair);
-  border-radius: 980px;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(12px);
-  color: var(--ink);
-  font-size: 14px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-  cursor: pointer;
-}
-.report-open:hover {
-  border-color: var(--ink);
-}
-.report {
-  width: min(480px, calc(100vw - 32px));
-  padding: 28px;
-  border: 0;
-  border-radius: 18px;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
-}
-.report::backdrop {
-  background: rgba(0, 0, 0, 0.35);
-}
-.report h2 {
-  margin: 0 0 8px;
-  font-size: 24px;
-}
-.report-hint {
-  margin: 0 0 18px;
-  color: var(--gray);
-  font-size: 15px;
-}
-.report label {
-  display: block;
-  margin: 12px 0 6px;
-  font-size: 14px;
-  font-weight: 600;
-}
-.report label span {
-  color: var(--gray);
-  font-weight: 400;
-}
-.report textarea,
-.report input {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--hair);
-  border-radius: 10px;
-  font: inherit;
-  font-size: 15px;
-  resize: vertical;
-}
-.report textarea:focus,
-.report input:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-.report-status {
-  min-height: 20px;
-  margin: 12px 0 0;
-  font-size: 14px;
-}
-.report-status[data-kind="error"] {
-  color: var(--bad);
-}
-.report-status[data-kind="ok"] {
-  color: #1d7a3a;
-}
-.report-btns {
-  display: flex;
-  gap: 10px;
-  justify-content: flex-end;
-  margin-top: 12px;
-}
-.report-btns .pill:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.report-attach-row {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  margin-top: 14px;
-  color: var(--gray);
-  font-size: 13px;
-}
-.report .report-attach {
-  flex: none;
-  margin: 0;
-  padding: 8px 14px;
-  border: 1px solid var(--hair);
-  border-radius: 980px;
-  font-weight: 500;
-  cursor: pointer;
-}
-.report .report-attach:hover {
-  border-color: var(--ink);
-}
-/* The real file input is hidden; show keyboard focus on the visible button instead. */
-.report-attach-row:has(+ .report-file-input:focus-visible) .report-attach {
-  outline: 2px solid var(--accent);
-}
-.report .report-file-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-.report-files {
-  margin: 10px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.report-files li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: var(--canvas);
-  font-size: 14px;
-}
-.report-files li + li {
-  margin-top: 6px;
-}
-.report-files span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.report-files button {
-  flex: none;
-  width: 26px;
-  height: 26px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  font-size: 18px;
-  line-height: 1;
-  cursor: pointer;
-}
-.report-files button:hover {
-  background: var(--wash);
-}
-/* Dragging files over the open form (report #20): a dashed frame says where they go. */
-.report.dragging::after {
-  content: attr(data-drop-text);
-  position: absolute;
-  inset: 8px;
-  display: grid;
-  place-items: center;
-  border: 2px dashed var(--accent);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--link);
-  font-size: 18px;
-  font-weight: 600;
-  pointer-events: none;
-}
-/* A small preview of each attached file: the picture, a frame of the video, or the type. */
-.report-files .report-thumb {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--hair);
-  border-radius: 6px;
-  background: var(--wash);
-  object-fit: cover;
-}
-.report-files .report-badge {
-  display: grid;
-  place-items: center;
-  color: var(--gray);
-  font-size: 11px;
-  font-weight: 700;
-}
-.report-files .report-file-name {
-  flex: 1;
-  min-width: 0;
 }

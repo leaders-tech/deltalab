@@ -103,53 +103,9 @@ dl.kv,
 }
 /* ---------- app shell ---------- */
 
-.topnav {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  height: 52px;
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
-}
-
-.topnav-in {
-  height: 100%;
-  width: min(1200px, calc(100% - 32px));
-  margin: auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.logo {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-weight: 600;
-  font-size: 16px;
-  color: var(--ink);
-}
-
-.logo:hover {
-  text-decoration: none;
-}
-
-.topnav-left {
-  display: flex;
-  align-items: center;
-}
-
 .logo svg {
   width: 18px;
   height: 18px;
-}
-
-.logo .logo-full {
-  width: 97px;
-  height: 20px;
 }
 
 .topnav nav {
@@ -220,7 +176,7 @@ dl.kv,
 /* ---------- auth ---------- */
 
 .auth-wrap {
-  min-height: calc(100vh - 52px);
+  min-height: calc(100vh - var(--navh));
   display: grid;
   place-items: center;
   padding: 40px 16px;
@@ -438,7 +394,6 @@ body:has(.projects-page, .olymp-index, .olymp-page) {
   position: fixed;
   inset: 0;
   z-index: 100;
-  background: rgba(0, 0, 0, 0.32);
   display: grid;
   place-items: center;
   padding: 16px;
@@ -449,21 +404,11 @@ body:has(.projects-page, .olymp-index, .olymp-page) {
   width: min(720px, 100%);
   max-height: calc(100vh - 32px);
   overflow: auto;
-  background: var(--paper);
-  border-radius: 28px;
-  padding: 30px 30px 26px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
   animation: rise 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
 
 .modal.narrow {
   width: min(440px, 100%);
-}
-
-.modal h2 {
-  font-size: 26px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
 }
 
 .modal-foot {
@@ -506,7 +451,7 @@ body:has(.projects-page, .olymp-index, .olymp-page) {
 
 .template[aria-pressed="true"] {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 0 0 3px var(--wash);
 }
 
 .template:disabled {
@@ -1451,7 +1396,7 @@ dl.kv dd {
   display: grid;
   place-items: center;
   padding: 24px 16px;
-  background: rgba(13, 38, 51, 0.38);
+  background: var(--scrim);
   overflow-y: auto;
   animation: intro-fade 0.28s ease-out both;
 }
@@ -1465,7 +1410,7 @@ dl.kv dd {
   padding: 32px 36px 28px;
   border-radius: 24px;
   background: var(--paper);
-  box-shadow: 0 30px 80px rgba(13, 38, 51, 0.25);
+  box-shadow: var(--shadow-pop);
   animation: intro-in 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .intro-card.closing {
@@ -1845,187 +1790,6 @@ dl.kv dd {
 .admin-roles-note {
   margin: 0 0 16px;
   color: var(--gray);
-}
-
-/* ---------- problem report button and form (src/shared/ProblemReport.tsx) ---------- */
-.report-open {
-  position: fixed;
-  right: 20px;
-  bottom: 20px;
-  z-index: 50;
-  padding: 10px 16px;
-  border: 1px solid var(--hair);
-  border-radius: 980px;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  color: var(--ink);
-  font-size: 14px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-}
-
-.report-open:hover {
-  border-color: var(--ink);
-}
-
-.modal.report-modal {
-  position: relative;
-  width: min(480px, 100%);
-}
-
-/* Dragging files over the open form (report #20): a dashed frame says where they go. */
-.modal.report-modal.dragging::after {
-  content: attr(data-drop-text);
-  position: absolute;
-  inset: 8px;
-  display: grid;
-  place-items: center;
-  border: 2px dashed var(--accent);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--link);
-  font-size: 18px;
-  font-weight: 600;
-  pointer-events: none;
-}
-
-/* A small preview of each attached file: the picture, a frame of the video, or the type. */
-.report-thumb {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--hair);
-  border-radius: 6px;
-  background: var(--wash);
-  object-fit: cover;
-}
-
-.report-badge {
-  display: grid;
-  place-items: center;
-  color: var(--gray);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.report-file-name {
-  flex: 1;
-  min-width: 0;
-}
-
-.report-hint {
-  margin: 8px 0 18px;
-  color: var(--gray);
-  font-size: 15px;
-}
-
-.report-modal em {
-  font-style: normal;
-  font-weight: 400;
-}
-
-.report-attach-row {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  margin-top: 14px;
-  color: var(--gray);
-  font-size: 13px;
-}
-
-.report-attach {
-  flex: none;
-  position: relative;
-  cursor: pointer;
-}
-
-/* The real file input is hidden; show keyboard focus on the visible button instead. */
-.report-file-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-
-.report-attach:has(.report-file-input:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.report-picked {
-  margin: 10px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.report-picked li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: var(--canvas);
-  font-size: 14px;
-}
-
-.report-picked li + li {
-  margin-top: 6px;
-}
-
-.report-picked span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.report-picked button {
-  flex: none;
-  width: 26px;
-  height: 26px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  font-size: 18px;
-  line-height: 1;
-}
-
-.report-picked button:hover {
-  background: var(--wash);
-}
-
-.report-status {
-  min-height: 20px;
-  margin: 12px 0 0;
-  font-size: 14px;
-}
-
-.report-status[data-kind="error"] {
-  color: var(--bad);
-}
-
-.report-status[data-kind="ok"] {
-  color: var(--good);
-}
-
-.report-btns {
-  display: flex;
-  gap: 10px;
-  justify-content: flex-end;
-  margin-top: 12px;
-}
-
-@media (max-width: 760px) {
-  .report-open {
-    right: 12px;
-    bottom: 12px;
-    padding: 8px 12px;
-    font-size: 13px;
-  }
-  .report-attach-row {
-    flex-direction: column;
-    align-items: flex-start;
-  }
 }
 
 /* ---------- admin panel tabs: users and reports (src/pages/AdminTabs.tsx) ---------- */

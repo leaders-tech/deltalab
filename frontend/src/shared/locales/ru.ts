@@ -152,7 +152,7 @@ export const ru = {
   "projects.renameNamed": "Переименовать «{title}»",
   "projects.deleteNamed": "Удалить «{title}»",
   "projects.createTitle": "Новый проект",
-  "projects.createLead": "Выберите шаблон установки. Пока доступен один — остальные появятся позже.",
+  "projects.createLead": "Выберите шаблон. Те, что с пометкой «Скоро», появятся позже.",
   "projects.template": "Шаблон",
   "projects.available": "Доступно",
   "projects.soon": "Скоро",

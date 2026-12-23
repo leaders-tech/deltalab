@@ -140,7 +140,7 @@ export const en: Messages = {
   "projects.renameNamed": "Rename “{title}”",
   "projects.deleteNamed": "Delete “{title}”",
   "projects.createTitle": "New project",
-  "projects.createLead": "Choose a setup template. Only one is available for now — the others are coming later.",
+  "projects.createLead": "Choose a template. The ones marked “Soon” are coming later.",
   "projects.template": "Template",
   "projects.available": "Available",
   "projects.soon": "Soon",

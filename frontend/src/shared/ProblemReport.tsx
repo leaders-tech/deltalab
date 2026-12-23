@@ -160,9 +160,9 @@ function ReportForm({ onClose }: { onClose: () => void }) {
               }}
             />
           </label>
-          <label className="field" style={{ marginTop: 12 }}>
+          <label className="field">
             <span>
-              {t("problem.contact")} <em className="muted">{t("problem.optional")}</em>
+              {t("problem.contact")} <em>{t("problem.optional")}</em>
             </span>
             <input
               className="input"

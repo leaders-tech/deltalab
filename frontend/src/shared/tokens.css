@@ -43,13 +43,16 @@ add a token here. Do not copy this file.
   --font: "Outfit", "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
   /* Numbers in tables, instruments and fields: one font for the digits and the text around them. */
   --font-data: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
-  /* Radii: a white card, the tray around it (card + 9px), a field, a round button. */
+  /* Radii: a white card, the tray around it (card + 9px), the top bar, a field, a round button. */
   --radius: 17px;
   --radius-tray: 24px;
+  --radius-bar: 20px;
   --radius-field: 12px;
   --radius-pill: 980px;
   --shadow: 0 1px 3px rgba(13, 38, 51, 0.08), 0 4px 14px rgba(13, 38, 51, 0.05);
   --shadow-pop: 0 14px 40px rgba(13, 38, 51, 0.16);
   --scrim: rgba(13, 38, 51, 0.38);
+  /* The height of the floating top bar with the gap above it. */
+  --navh: 74px;
   color-scheme: light;
 }
