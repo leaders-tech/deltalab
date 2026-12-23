@@ -1,5 +1,6 @@
 <!--
-This file is the landing page at "/": the scroll story of the lab steps, the draggable 3D demo, and what comes next. Its code is in src/landing.
+This file is the landing page at "/": the first screen, what the lab does, the scroll story of the lab steps,
+the draggable 3D demo, what comes next, who it is for, how to start, and questions. Its code is in src/landing.
 Edit this file when the landing page sections change. The texts themselves live in src/shared/locales/*.ts
 (data-i18n="key" on an element, data-i18n-attr="attr:key" for attributes); the Russian text here is only the fallback.
 Do not copy this file. The app pages start from app.html.
@@ -38,7 +39,7 @@ Do not copy this file. The app pages start from app.html.
 <meta name="description" data-i18n-attr="content:landing.description" content="DeltaLab — виртуальная лаборатория физики для 7–11 класса. Соберите установку, снимите показания приборами, постройте график и сделайте вывод.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23f5f5f7'/%3E%3Cpath transform='translate(128 128) scale(.78) translate(-128 -109.5)' d='M39.6 196Q27.5 203 41.5 203L214.5 203Q228.5 203 216.4 196L172.5 170.6Q167.3 167.6 161.3 167.6L94.7 167.6Q88.7 167.6 83.5 170.6Z M223.8 183.1Q236 190.1 229 178L142.4 28.1Q135.4 16 135.4 30L135.4 80.7Q135.4 86.7 138.4 91.9L171.7 149.5Q174.7 154.7 179.9 157.7Z M120.6 30Q120.6 16 113.6 28.1L27 178Q20 190.1 32.2 183.1L76.1 157.7Q81.3 154.7 84.3 149.5L117.6 91.9Q120.6 86.7 120.6 80.7Z' fill='%231d1d1f'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
 <a class="skip" href="#lab" data-i18n="landing.skip">К лаборатории</a>
@@ -50,10 +51,88 @@ Do not copy this file. The app pages start from app.html.
 
 <main>
 <section class="hero" id="top" aria-labelledby="heroTitle">
+<div class="wrap">
 <p class="hero-logo"><svg class="logo-full" viewBox="0 0 542 112" role="img" aria-label="DeltaLab"><g fill="#1d1d1f"><g transform="translate(0 5) scale(.45)"><path class="dl-bottom" d="M39.6 196Q27.5 203 41.5 203L214.5 203Q228.5 203 216.4 196L172.5 170.6Q167.3 167.6 161.3 167.6L94.7 167.6Q88.7 167.6 83.5 170.6Z"/><path class="dl-right" d="M223.8 183.1Q236 190.1 229 178L142.4 28.1Q135.4 16 135.4 30L135.4 80.7Q135.4 86.7 138.4 91.9L171.7 149.5Q174.7 154.7 179.9 157.7Z"/><path class="dl-left" d="M120.6 30Q120.6 16 113.6 28.1L27 178Q20 190.1 32.2 183.1L76.1 157.7Q81.3 154.7 84.3 149.5L117.6 91.9Q120.6 86.7 120.6 80.7Z"/></g><g class="dl-w"><path transform="translate(136.55 -3)" d="M6.38 96V27.46H28.76Q39.73 27.46 47.83 31.84Q55.94 36.22 60.39 43.94Q64.84 51.67 64.84 61.72Q64.84 71.69 60.39 79.46Q55.94 87.22 47.83 91.61Q39.73 96 28.76 96ZM19.6 84.41H29.07Q35.94 84.41 40.97 81.6Q46 78.79 48.78 73.68Q51.56 68.58 51.56 61.65Q51.56 54.72 48.77 49.66Q45.99 44.6 40.97 41.83Q35.95 39.05 29.07 39.05H19.6Z M95.68 97.1Q87.84 97.1 82 93.59Q76.16 90.08 72.94 84.11Q69.72 78.14 69.72 70.85Q69.72 63.32 73.04 57.45Q76.37 51.58 82.02 48.19Q87.68 44.8 94.78 44.8Q100.67 44.8 105.21 46.7Q109.74 48.6 112.88 52Q116.02 55.4 117.66 59.82Q119.31 64.24 119.31 69.36Q119.31 70.75 119.18 72.13Q119.04 73.52 118.7 74.55H80.47V64.99H111.46L105.42 69.47Q106.32 65.35 105.16 62.13Q104.01 58.91 101.3 57.03Q98.6 55.15 94.78 55.15Q91.04 55.15 88.27 57Q85.49 58.84 84.07 62.38Q82.64 65.91 82.94 70.94Q82.56 75.42 84.09 78.81Q85.61 82.2 88.65 84.09Q91.69 85.97 95.83 85.97Q99.78 85.97 102.56 84.33Q105.34 82.7 106.93 79.93L117.2 84.85Q115.73 88.48 112.57 91.25Q109.42 94.01 105.12 95.56Q100.81 97.1 95.68 97.1Z M126.36 96V26.36H139.13V96Z M171.6 96.55Q162.86 96.55 158.06 91.79Q153.26 87.03 153.26 78.44V57.11H144.7V45.91H145.44Q149.19 45.91 151.23 43.95Q153.26 42 153.26 38.25V34.5H166.03V45.91H177.67V57.11H166.03V77.66Q166.03 80.22 166.92 81.95Q167.81 83.68 169.72 84.55Q171.63 85.42 174.51 85.42Q175.17 85.42 176.03 85.33Q176.88 85.24 177.78 85.14V96Q176.44 96.2 174.74 96.37Q173.05 96.55 171.6 96.55Z M200.18 97.1Q194.87 97.1 190.95 95.35Q187.04 93.59 184.92 90.35Q182.8 87.1 182.8 82.66Q182.8 78.49 184.7 75.24Q186.59 71.98 190.51 69.78Q194.44 67.57 200.34 66.65L216.29 64.05V73.59L202.7 75.99Q199.39 76.6 197.71 78.1Q196.03 79.61 196.03 82.23Q196.03 84.68 197.91 86.12Q199.79 87.56 202.6 87.56Q206.25 87.56 209.01 85.99Q211.76 84.41 213.29 81.71Q214.82 79.01 214.82 75.75V62.77Q214.82 59.68 212.42 57.63Q210.02 55.57 205.97 55.57Q202.16 55.57 199.27 57.63Q196.37 59.69 195.03 63.04L184.7 58.07Q186.16 54.01 189.35 51.04Q192.53 48.07 196.95 46.44Q201.36 44.8 206.51 44.8Q212.72 44.8 217.5 47.07Q222.27 49.35 224.93 53.39Q227.59 57.42 227.59 62.77V96H215.6V87.64L218.41 87.32Q216.34 90.55 213.67 92.73Q210.99 94.91 207.63 96Q204.27 97.1 200.18 97.1Z M253.51 96V27.46H263.89V86.69H293.65V96Z M315.17 97.1Q310.15 97.1 306.35 95.33Q302.55 93.56 300.44 90.37Q298.32 87.18 298.32 82.93Q298.32 78.91 300.1 75.69Q301.87 72.48 305.59 70.27Q309.31 68.06 314.98 67.14L332.57 64.24V72.19L317 74.85Q312.71 75.61 310.7 77.59Q308.7 79.57 308.7 82.57Q308.7 85.44 310.94 87.3Q313.18 89.16 316.63 89.16Q320.97 89.16 324.22 87.3Q327.47 85.44 329.28 82.26Q331.1 79.08 331.1 75.22V62.47Q331.1 58.73 328.3 56.34Q325.5 53.94 320.91 53.94Q316.77 53.94 313.62 56.09Q310.48 58.25 308.99 61.71L300.64 57.5Q302.06 53.89 305.15 51.12Q308.24 48.34 312.38 46.76Q316.53 45.18 321.19 45.18Q327.02 45.18 331.51 47.38Q336 49.57 338.51 53.46Q341.01 57.35 341.01 62.47V96H331.5V86.92L333.44 87.25Q331.74 90.25 329.05 92.46Q326.36 94.68 322.86 95.89Q319.37 97.1 315.17 97.1Z M378.1 97.1Q372.28 97.1 367.49 94.65Q362.71 92.19 360.09 87.58L361.28 85.77V96H351.76V26.36H361.68V56.68L360.13 54.39Q362.88 50.1 367.52 47.64Q372.16 45.18 378.14 45.18Q385.21 45.18 390.83 48.6Q396.44 52.02 399.72 57.87Q402.99 63.73 402.99 71.14Q402.99 78.46 399.74 84.36Q396.48 90.27 390.87 93.69Q385.25 97.1 378.1 97.1ZM377.17 87.79Q381.66 87.79 385.14 85.63Q388.63 83.47 390.62 79.69Q392.61 75.92 392.61 71.14Q392.61 66.32 390.62 62.59Q388.63 58.86 385.14 56.68Q381.66 54.5 377.17 54.5Q372.77 54.5 369.25 56.66Q365.73 58.82 363.7 62.6Q361.68 66.37 361.68 71.14Q361.68 75.92 363.7 79.69Q365.73 83.47 369.25 85.63Q372.77 87.79 377.17 87.79Z"/></g></g></svg></p>
 <h1 id="heroTitle" data-i18n="landing.heroTitle">Лаборатория физики в браузере.</h1>
-<div class="cta"><a class="pill" href="/register" data-guest data-i18n="landing.startFree">Начать бесплатно</a><a class="pill" href="/projects" data-user hidden data-i18n="common.myProjects">Мои проекты</a><a class="more" href="#lab" data-i18n="landing.howItWorks">Как это устроено</a></div>
+<div class="cta"><a class="pill arrow" href="/register" data-guest><span data-i18n="landing.startFree">Начать бесплатно</span><i aria-hidden="true">↗</i></a><a class="pill arrow" href="/projects" data-user hidden><span data-i18n="common.myProjects">Мои проекты</span><i aria-hidden="true">↗</i></a><a class="more" href="#lab" data-i18n="landing.howItWorks">Как это устроено</a></div>
 <p class="note" data-i18n="landing.note">Для 7–11 класса. Установку собираешь сам, показания снимаешь приборами.</p>
+<video class="media" src="/src/landing/media/hero.mp4" poster="/src/landing/media/hero.jpg" muted loop playsinline preload="metadata" aria-hidden="true"></video>
+</div>
+</section>
+
+<section class="strip" aria-labelledby="toolsTitle">
+<div class="wrap">
+<h2 id="toolsTitle" data-i18n="landing.x.toolsTitle">Приборы и предметы лаборатории</h2>
+<div class="marquee tools"><div class="track"><ul>
+<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21h14M7 21V3h11M18 3v5"/></svg><span data-i18n="landing.x.tool1">Штатив</span></li>
+<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13"/><circle cx="12" cy="18.5" r="2.5"/></svg><span data-i18n="landing.x.tool2">Нить</span></li>
+<li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="7"/><path d="M12 7V3"/></svg><span data-i18n="landing.x.tool3">Груз</span></li>
+<li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="11" r="7"/><circle cx="10" cy="11" r="2"/><path d="M10 18h11v-4"/></svg><span data-i18n="landing.x.tool4">Рулетка</span></li>
+<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18a9 9 0 0118 0zM12 18v-4M12 18l5-5"/></svg><span data-i18n="landing.x.tool5">Транспортир</span></li>
+<li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="7"/><path d="M12 14V10M9 3h6M12 3v4"/></svg><span data-i18n="landing.x.tool6">Секундомер</span></li>
+<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v3l5 2-10 3 10 3-10 3 5 2v4"/></svg><span data-i18n="landing.x.tool7">Пружина</span></li>
+<li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="6"/><circle cx="12" cy="9" r="1"/><path d="M6 9v12M18 9v8"/></svg><span data-i18n="landing.x.tool8">Блок</span></li>
+<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h18V7z"/><rect x="9" y="9" width="5" height="5" transform="rotate(-34 11.5 11.5)"/></svg><span data-i18n="landing.x.tool9">Наклонная плоскость</span></li>
+</ul></div></div>
+</div>
+</section>
+
+<section class="band" aria-labelledby="featuresTitle">
+<div class="wrap">
+<div class="head rv">
+<div><p class="tag" data-i18n="landing.x.featuresTag">Возможности</p><h2 id="featuresTitle" data-i18n="landing.x.featuresTitle">Собираешь сам.<br>Меряешь сам.</h2></div>
+<p data-i18n="landing.description">DeltaLab — виртуальная лаборатория физики для 7–11 класса. Соберите установку, снимите показания приборами, постройте график и сделайте вывод.</p>
+</div>
+<div class="three">
+<article class="shell feature rv">
+<div class="inner"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21h14M8 21V3h9M17 3v9"/><circle cx="17" cy="15" r="3"/></svg></div><h3 data-i18n="landing.step1">Установка</h3><p data-i18n="landing.step1Text">Выбираешь приборы и сам собираешь установку.</p></div>
+<canvas data-art="0" aria-hidden="true"></canvas>
+</article>
+<article class="shell feature rv">
+<div class="inner"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="7"/><path d="M12 14V10M9 3h6M12 3v4M18 8l1.5-1.5"/></svg></div><h3 data-i18n="landing.step2">Измерения</h3><p data-i18n="landing.step2Text">Снимаешь показания приборами и записываешь их в журнал.</p></div>
+<canvas data-art="1" aria-hidden="true"></canvas>
+</article>
+<article class="shell feature rv">
+<div class="inner"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M7 17L18 6"/><circle cx="9" cy="15" r="1.2"/><circle cx="13" cy="12" r="1.2"/><circle cx="17" cy="7" r="1.2"/></svg></div><h3 data-i18n="landing.x.graphTitle">График и вывод</h3><p data-i18n="landing.step3Text">Строишь график и по наклону прямой находишь искомую величину.</p></div>
+<canvas data-art="2" aria-hidden="true"></canvas>
+</article>
+</div>
+</div>
+</section>
+
+<section class="band" aria-labelledby="sixTitle">
+<div class="wrap">
+<div class="head rv">
+<div><p class="tag" data-i18n="landing.x.sixTag">Шесть шагов</p><h2 id="sixTitle" data-i18n="landing.x.sixTitle">От пустого стола<br>до значения <span data-tex="g"></span></h2></div>
+<p data-i18n="landing.x.sixText">Первая лабораторная — математический маятник. Путь тот же, что на настоящем экспериментальном туре.</p>
+</div>
+<ol class="shell six">
+<li class="inner rv">
+<span class="caps" aria-hidden="true"><b class="f" style="--i:0"></b><b></b><b></b><b></b><b></b><b></b></span>
+<h3 data-i18n="landing.x.six1">Установка</h3><p data-i18n="landing.x.six1Text">Штатив, муфта с лапкой, нить и груз: собираешь по порядку.</p>
+</li>
+<li class="inner rv">
+<span class="caps" aria-hidden="true"><b class="f" style="--i:0"></b><b class="f" style="--i:1"></b><b></b><b></b><b></b><b></b></span>
+<h3 data-i18n="landing.x.six2">Длина и угол</h3><p data-i18n="landing.x.six2Text">Длину читаешь по рулетке с ценой деления 1 мм, угол по транспортиру.</p>
+</li>
+<li class="inner rv">
+<span class="caps" aria-hidden="true"><b class="f" style="--i:0"></b><b class="f" style="--i:1"></b><b class="f" style="--i:2"></b><b></b><b></b><b></b></span>
+<h3 data-i18n="landing.x.six3">Секундомер</h3><p data-i18n="landing.x.six3Text">Время колебаний засекаешь сам, кнопкой или пробелом.</p>
+</li>
+<li class="inner rv">
+<span class="caps" aria-hidden="true"><b class="f" style="--i:0"></b><b class="f" style="--i:1"></b><b class="f" style="--i:2"></b><b class="f" style="--i:3"></b><b></b><b></b></span>
+<h3 data-i18n="landing.x.six4">Журнал</h3><p data-i18n="landing.x.six4Text">Все отсчёты записываются в журнал и сохраняются.</p>
+</li>
+<li class="inner rv">
+<span class="caps" aria-hidden="true"><b class="f" style="--i:0"></b><b class="f" style="--i:1"></b><b class="f" style="--i:2"></b><b class="f" style="--i:3"></b><b class="f" style="--i:4"></b><b></b></span>
+<h3 data-i18n="landing.x.six5">График</h3><p data-i18n="landing.x.six5Text">Точки <span data-tex="T^2(l)"></span> и прямая по МНК: из наклона получается <span data-tex="g"></span>.</p>
+</li>
+<li class="inner rv">
+<span class="caps" aria-hidden="true"><b class="f" style="--i:0"></b><b class="f" style="--i:1"></b><b class="f" style="--i:2"></b><b class="f" style="--i:3"></b><b class="f" style="--i:4"></b><b class="f" style="--i:5"></b></span>
+<h3 data-i18n="landing.x.six6">Вывод</h3><p data-i18n="landing.x.six6Text">Оцениваешь погрешность, пишешь вывод и скачиваешь отчёт.</p>
+</li>
+</ol>
+</div>
 </section>
 
 <section class="scrolly" id="lab" aria-labelledby="buildTitle">
@@ -74,15 +153,19 @@ Do not copy this file. The app pages start from app.html.
 </div>
 </section>
 
-<section class="try" id="try" aria-labelledby="tryTitle">
-<div class="wrap head"><h2 id="tryTitle" data-i18n="landing.tryTitle">Попробуй сам.</h2><p data-i18n="landing.tryText">Потяни груз и отпусти. Модель считает движение по уравнениям, а не по готовой анимации.</p></div>
-<div class="stage">
+<section class="try band" id="try" aria-labelledby="tryTitle">
+<div class="wrap">
+<div class="head rv">
+<div><p class="tag" data-i18n="landing.nav.try">Попробовать</p><h2 id="tryTitle" data-i18n="landing.tryTitle">Попробуй сам.</h2></div>
+<p data-i18n="landing.tryText">Потяни груз и отпусти. Модель считает движение по уравнениям, а не по готовой анимации. Мы измеряем период <span data-tex="T"></span>, а ускорение <span data-tex="g"></span> находим по формуле <span data-tex="g = 4\pi^2 l / T^2"></span>, как в настоящем опыте: при малых углах получится почти 9,81.</p>
+</div>
+<div class="shell demo">
+<div class="inner stage">
 <canvas id="heroCanvas" role="img" data-i18n-attr="aria-label:landing.tryCanvas" aria-label="3D-модель установки на штативе. Перетащи груз или используй ползунки ниже."></canvas>
 <p class="fallback" data-i18n="landing.fallback">3D-сцена не загрузилась. Обнови страницу или открой её в другом браузере.</p>
 <span class="tip" data-i18n="landing.pullTip">Потяни груз и отпусти</span>
 </div>
-
-<div class="controls">
+<div class="inner panel">
 <div class="ranges">
 <label class="range" for="lengthControl"><span><span data-i18n="landing.stringLength">Длина нити</span> <output id="lengthValue">80 см</output></span><input id="lengthControl" type="range" min="40" max="120" step="1" value="80"></label>
 <label class="range" for="angleControl"><span><span data-i18n="landing.startAngle">Начальный угол</span> <output id="angleValue">20°</output></span><input id="angleControl" type="range" min="0" max="60" step="0.5" value="20"></label>
@@ -92,8 +175,7 @@ Do not copy this file. The app pages start from app.html.
 <div><dt><span data-i18n="landing.acceleration">Ускорение</span> <span data-tex="g">g</span></dt><dd><span id="gValue">—</span> <small id="gUnit" data-tex="\text{м/с}^2">м/с²</small></dd></div>
 <div><dt><span data-i18n="landing.time">Время</span> <span data-tex="t">t</span></dt><dd><span id="timeValue">0,0</span> <small data-i18n="unit.s">с</small></dd></div>
 </dl>
-</div>
-<div class="row2">
+<div class="btns"><button type="button" class="ghost" id="playBtn" aria-pressed="true" data-i18n="landing.pause">Пауза</button><button type="button" class="ghost" id="resetBtn" data-i18n="landing.again">Заново</button></div>
 <details class="why"><summary data-i18n="landing.why">Почему период зависит от угла</summary>
 <div class="why-body">
 <p data-i18n="landing.why1">Формула <span data-tex="T = 2\pi\sqrt{l/g}">T = 2π√(l/g)</span> верна только для малых углов. При большом начальном угле <span data-tex="\theta_0">θ₀</span> период длиннее:</p>
@@ -101,7 +183,8 @@ Do not copy this file. The app pages start from app.html.
 <p data-i18n="landing.why2">Угол <span data-tex="\theta_0">θ₀</span> здесь в радианах. Модель не использует эту формулу: она решает уравнение движения <span data-tex="\ddot\theta = -\dfrac{g}{l}\sin\theta">θ'' = −(g/l)·sin θ</span> без упрощений и учитывает затухание, а период меряется по самим колебаниям.</p>
 </div>
 </details>
-<div class="btns"><button type="button" class="ghost" id="playBtn" aria-pressed="true" data-i18n="landing.pause">Пауза</button><button type="button" class="ghost" id="resetBtn" data-i18n="landing.again">Заново</button></div>
+</div>
+</div>
 </div>
 </section>
 
@@ -118,26 +201,104 @@ Do not copy this file. The app pages start from app.html.
 
 <section class="band gray" id="who" aria-labelledby="whoTitle">
 <div class="wrap">
-<div class="head"><h2 id="whoTitle" data-i18n="landing.whoTitle">Кому пригодится DeltaLab.</h2><p data-i18n="landing.whoLead">На уроке, дома и перед олимпиадой.</p></div>
+<div class="head rv">
+<div><p class="tag" data-i18n="landing.nav.who">Для кого</p><h2 id="whoTitle" data-i18n="landing.whoTitle">Кому пригодится DeltaLab.</h2></div>
+<p data-i18n="landing.whoLead">На уроке, дома и перед олимпиадой.</p>
+</div>
+<div class="big rv">
+<video src="/src/landing/media/who.mp4" poster="/src/landing/media/who.jpg" muted loop playsinline preload="none" aria-hidden="true"></video>
+<div class="float">
+<h3 data-i18n="landing.accessTitle">Лаборатория уже открыта.</h3>
+<p data-i18n="landing.accessText">Зарегистрируйтесь, создайте проект и проведите эксперимент сами: соберите установку, снимите показания, постройте график. Измерения и графики сохраняются.</p>
+<a class="pill" href="/register" data-guest data-i18n="landing.createAccount">Создать аккаунт</a><a class="pill" href="/projects" data-user hidden data-i18n="landing.openProjects">Открыть мои проекты</a>
+</div>
+</div>
 <div class="cards">
-<article class="card"><h3 data-i18n="landing.who1">Школьникам</h3><p data-i18n="landing.who1Text">Меняешь условие, повторяешь опыт и смотришь, что изменилось. Лабораторную проще понять, когда установку собираешь сам.</p></article>
-<article class="card"><h3 data-i18n="landing.who2">Учителям</h3><p data-i18n="landing.who2Text">Лабораторию можно показать на уроке или дать как самостоятельное задание, даже если приборов на всех не хватает.</p></article>
-<article class="card"><h3 data-i18n="landing.who3">Олимпиадникам</h3><p data-i18n="landing.who3Text">На экспериментальном туре проверяют работу с установкой и данными. Здесь можно отрабатывать измерения, графики и погрешности.</p></article>
+<article class="card rv"><h3 data-i18n="landing.who1">Школьникам</h3><p data-i18n="landing.who1Text">Меняешь условие, повторяешь опыт и смотришь, что изменилось. Лабораторную проще понять, когда установку собираешь сам.</p></article>
+<article class="card rv"><h3 data-i18n="landing.who2">Учителям</h3><p data-i18n="landing.who2Text">Лабораторию можно показать на уроке или дать как самостоятельное задание, даже если приборов на всех не хватает.</p></article>
+<article class="card rv"><h3 data-i18n="landing.who3">Олимпиадникам</h3><p data-i18n="landing.who3Text">На экспериментальном туре проверяют работу с установкой и данными. Здесь можно отрабатывать измерения, графики и погрешности.</p></article>
 </div>
 </div>
 </section>
 
+<section class="statement">
+<div class="wrap rv">
+<p class="say" data-i18n="landing.x.statement">Это не кнопка «получить ответ». Это настоящий опыт.</p>
+<svg class="mark" viewBox="20 14 216 192" aria-hidden="true"><path d="M39.6 196Q27.5 203 41.5 203L214.5 203Q228.5 203 216.4 196L172.5 170.6Q167.3 167.6 161.3 167.6L94.7 167.6Q88.7 167.6 83.5 170.6Z M223.8 183.1Q236 190.1 229 178L142.4 28.1Q135.4 16 135.4 30L135.4 80.7Q135.4 86.7 138.4 91.9L171.7 149.5Q174.7 154.7 179.9 157.7Z M120.6 30Q120.6 16 113.6 28.1L27 178Q20 190.1 32.2 183.1L76.1 157.7Q81.3 154.7 84.3 149.5L117.6 91.9Q120.6 86.7 120.6 80.7Z"/></svg>
+<p class="sub" data-i18n="landing.x.statementNote">Главный принцип лаборатории</p>
+</div>
+</section>
+<div class="marquee rules"><div class="track"><ul>
+<li class="shell"><div class="inner"><svg class="mark" viewBox="20 14 216 192" aria-hidden="true"><path d="M39.6 196Q27.5 203 41.5 203L214.5 203Q228.5 203 216.4 196L172.5 170.6Q167.3 167.6 161.3 167.6L94.7 167.6Q88.7 167.6 83.5 170.6Z M223.8 183.1Q236 190.1 229 178L142.4 28.1Q135.4 16 135.4 30L135.4 80.7Q135.4 86.7 138.4 91.9L171.7 149.5Q174.7 154.7 179.9 157.7Z M120.6 30Q120.6 16 113.6 28.1L27 178Q20 190.1 32.2 183.1L76.1 157.7Q81.3 154.7 84.3 149.5L117.6 91.9Q120.6 86.7 120.6 80.7Z"/></svg><h3 data-i18n="landing.x.rule1">Модель, а не анимация</h3><p data-i18n="landing.x.rule1Text">Движение считается по уравнениям физики.</p></div></li>
+<li class="shell"><div class="inner"><svg class="mark" viewBox="20 14 216 192" aria-hidden="true"><path d="M39.6 196Q27.5 203 41.5 203L214.5 203Q228.5 203 216.4 196L172.5 170.6Q167.3 167.6 161.3 167.6L94.7 167.6Q88.7 167.6 83.5 170.6Z M223.8 183.1Q236 190.1 229 178L142.4 28.1Q135.4 16 135.4 30L135.4 80.7Q135.4 86.7 138.4 91.9L171.7 149.5Q174.7 154.7 179.9 157.7Z M120.6 30Q120.6 16 113.6 28.1L27 178Q20 190.1 32.2 183.1L76.1 157.7Q81.3 154.7 84.3 149.5L117.6 91.9Q120.6 86.7 120.6 80.7Z"/></svg><h3 data-i18n="landing.x.rule2">Значения спрятаны</h3><p data-i18n="landing.x.rule2Text">Настоящую длину и период лаборатория не показывает: их нужно измерить.</p></div></li>
+<li class="shell"><div class="inner"><svg class="mark" viewBox="20 14 216 192" aria-hidden="true"><path d="M39.6 196Q27.5 203 41.5 203L214.5 203Q228.5 203 216.4 196L172.5 170.6Q167.3 167.6 161.3 167.6L94.7 167.6Q88.7 167.6 83.5 170.6Z M223.8 183.1Q236 190.1 229 178L142.4 28.1Q135.4 16 135.4 30L135.4 80.7Q135.4 86.7 138.4 91.9L171.7 149.5Q174.7 154.7 179.9 157.7Z M120.6 30Q120.6 16 113.6 28.1L27 178Q20 190.1 32.2 183.1L76.1 157.7Q81.3 154.7 84.3 149.5L117.6 91.9Q120.6 86.7 120.6 80.7Z"/></svg><h3 data-i18n="landing.x.rule3">Без придуманного шума</h3><p data-i18n="landing.x.rule3Text">Случайные «ошибки приборов» в модель не подмешиваются.</p></div></li>
+<li class="shell"><div class="inner"><svg class="mark" viewBox="20 14 216 192" aria-hidden="true"><path d="M39.6 196Q27.5 203 41.5 203L214.5 203Q228.5 203 216.4 196L172.5 170.6Q167.3 167.6 161.3 167.6L94.7 167.6Q88.7 167.6 83.5 170.6Z M223.8 183.1Q236 190.1 229 178L142.4 28.1Q135.4 16 135.4 30L135.4 80.7Q135.4 86.7 138.4 91.9L171.7 149.5Q174.7 154.7 179.9 157.7Z M120.6 30Q120.6 16 113.6 28.1L27 178Q20 190.1 32.2 183.1L76.1 157.7Q81.3 154.7 84.3 149.5L117.6 91.9Q120.6 86.7 120.6 80.7Z"/></svg><h3 data-i18n="landing.x.rule4">Три языка</h3><p data-i18n="landing.x.rule4Text">Русский, английский и казахский.</p></div></li>
+<li class="shell"><div class="inner"><svg class="mark" viewBox="20 14 216 192" aria-hidden="true"><path d="M39.6 196Q27.5 203 41.5 203L214.5 203Q228.5 203 216.4 196L172.5 170.6Q167.3 167.6 161.3 167.6L94.7 167.6Q88.7 167.6 83.5 170.6Z M223.8 183.1Q236 190.1 229 178L142.4 28.1Q135.4 16 135.4 30L135.4 80.7Q135.4 86.7 138.4 91.9L171.7 149.5Q174.7 154.7 179.9 157.7Z M120.6 30Q120.6 16 113.6 28.1L27 178Q20 190.1 32.2 183.1L76.1 157.7Q81.3 154.7 84.3 149.5L117.6 91.9Q120.6 86.7 120.6 80.7Z"/></svg><h3 data-i18n="landing.x.rule5">Без email</h3><p data-i18n="landing.x.rule5Text">Для регистрации хватает логина и пароля.</p></div></li>
+</ul></div></div>
+
 <section class="band access" id="access" aria-labelledby="accessTitle">
 <div class="wrap">
-<div class="head"><h2 id="accessTitle" data-i18n="landing.accessTitle">Лаборатория уже открыта.</h2><p data-i18n="landing.accessText">Зарегистрируйтесь, создайте проект и проведите эксперимент сами: соберите установку, снимите показания, постройте график. Измерения и графики сохраняются.</p></div>
-<div class="access-cta" data-guest><a class="pill" href="/register" data-i18n="landing.createAccount">Создать аккаунт</a><a class="more" href="/login" data-i18n="landing.haveAccount">Уже есть аккаунт — войти</a></div>
-<div class="access-cta" data-user hidden><a class="pill" href="/projects" data-i18n="landing.openProjects">Открыть мои проекты</a></div>
+<div class="head rv">
+<div><p class="tag" data-i18n="landing.nav.access">Доступ</p><h2 id="accessTitle" data-i18n="landing.x.startTitle">Выбери,<br>с чего начать</h2></div>
+<p data-i18n="landing.x.startText">Начни с демо прямо на странице или создай аккаунт и работай в полной лаборатории.</p>
+</div>
+<div class="toggle"><button type="button" data-plans="now" aria-pressed="true" data-i18n="landing.x.now">Сейчас</button><button type="button" data-plans="soon" aria-pressed="false" data-i18n="landing.soon">Скоро</button></div>
+<div class="three" id="plansNow">
+<article class="shell plan">
+<div class="inner"><h3 data-i18n="landing.x.demoPlan">Демо маятника</h3><p class="value" data-i18n="landing.x.free">Бесплатно</p><p class="sub" data-i18n="landing.x.noSignup">Без регистрации</p><a class="ghost block" href="#try" data-i18n="landing.x.tryIt">Попробовать</a></div>
+<ul><li data-i18n="landing.x.demoPlan1">Маятник можно тянуть мышью</li><li data-i18n="landing.x.demoPlan2">Период меряется по качаниям</li><li data-i18n="landing.x.demoPlan3"><span data-tex="g"></span> считается из периода</li></ul>
+</article>
+<article class="shell plan">
+<div class="inner"><h3 data-i18n="landing.x.pendulumPlan">Математический маятник</h3><p class="value" data-i18n="landing.x.free">Бесплатно</p><p class="sub" data-i18n="landing.x.withAccount">С аккаунтом</p><a class="pill block" href="/register" data-guest data-i18n="landing.createAccount">Создать аккаунт</a><a class="pill block" href="/projects" data-user hidden data-i18n="common.myProjects">Мои проекты</a></div>
+<ul><li data-i18n="landing.x.pendulumPlan1">Сборка установки в 3D</li><li data-i18n="landing.x.pendulumPlan2">Рулетка, транспортир, секундомер</li><li data-i18n="landing.x.pendulumPlan3">Журнал измерений</li><li data-i18n="landing.x.pendulumPlan4">График и погрешность</li><li data-i18n="landing.x.pendulumPlan5">Отчёт для печати</li></ul>
+</article>
+<article class="shell plan night">
+<div class="inner"><h3 data-i18n="landing.x.freePlan">Свободная лаборатория</h3><p class="value" data-i18n="landing.x.free">Бесплатно</p><p class="sub" data-i18n="landing.x.withAccount">С аккаунтом</p><a class="pill block light" href="/register" data-guest data-i18n="landing.x.open">Открыть</a><a class="pill block light" href="/projects" data-user hidden data-i18n="common.myProjects">Мои проекты</a></div>
+<ul><li data-i18n="landing.x.freePlan1">Шары, бруски, наклонная, блок</li><li data-i18n="landing.x.freePlan2">Нити, пружины и шарниры</li><li data-i18n="landing.x.freePlan3">Стакан с водой и сила Архимеда</li><li data-i18n="landing.x.freePlan4">Запуск, пауза, возврат к началу</li></ul>
+</article>
+</div>
+<div class="three" id="plansSoon" hidden>
+<article class="shell plan">
+<div class="inner"><h3 data-i18n="landing.mech.name2">Электрические цепи</h3><p class="value" data-i18n="landing.soon">Скоро</p><p class="sub" data-i18n="landing.mech.text2">Собираешь цепь из батареи, ключа, реостата, лампы и амперметра. Меряешь ток и напряжение и проверяешь закон Ома.</p></div>
+<ul><li data-i18n="landing.x.circuit1">Батарея, ключ, реостат</li><li data-i18n="landing.x.circuit2">Лампа и амперметр</li><li data-i18n="landing.x.circuit3">Проверка закона Ома</li></ul>
+</article>
+<article class="shell plan">
+<div class="inner"><h3 data-i18n="landing.mech.name3">Нагрев и теплоёмкость</h3><p class="value" data-i18n="landing.soon">Скоро</p><p class="sub" data-i18n="landing.mech.text3">Нагреваешь воду, следишь за термометром и по графику температуры находишь удельную теплоёмкость.</p></div>
+<ul><li data-i18n="landing.x.heat1">Нагрев воды</li><li data-i18n="landing.x.heat2">Термометр</li><li data-i18n="landing.x.heat3">Удельная теплоёмкость по графику</li></ul>
+</article>
+<article class="shell plan night">
+<div class="inner"><h3 data-i18n="landing.mech.name4">Линзы и лазер</h3><p class="value" data-i18n="landing.soon">Скоро</p><p class="sub" data-i18n="landing.mech.text4">Пропускаешь лучи лазера через линзу, ищешь фокус на экране и меряешь фокусное расстояние.</p></div>
+<ul><li data-i18n="landing.x.optics1">Лазер и линза</li><li data-i18n="landing.x.optics2">Экран на скамье</li><li data-i18n="landing.x.optics3">Фокусное расстояние</li></ul>
+</article>
+</div>
 <p class="legal" data-i18n="landing.legal">Нужны только логин и пароль. Email и настоящее имя мы не спрашиваем.</p>
+<p class="legal" data-guest><a class="more" href="/login" data-i18n="landing.haveAccount">Уже есть аккаунт — войти</a></p>
+</div>
+</section>
+
+<section class="band" aria-labelledby="faqTitle">
+<div class="wrap faq">
+<div class="rv"><p class="tag">FAQ</p><h2 id="faqTitle" data-i18n="landing.x.faqTitle">Отвечаем<br>на вопросы</h2></div>
+<div class="shell">
+<details class="inner q" open><summary><span data-i18n="landing.x.faq1">Нужен ли email?</span></summary><p data-i18n="landing.x.faq1Text">Нет. Нужны только логин и пароль. Можно войти через Google, почту мы не сохраняем.</p></details>
+<details class="inner q"><summary><span data-i18n="landing.x.faq2">Это симулятор с готовыми ответами?</span></summary><p data-i18n="landing.x.faq2Text">Нет. Установку собираешь сам, показания снимаешь приборами, настоящие значения сайт не подсказывает.</p></details>
+<details class="inner q"><summary><span data-i18n="landing.x.faq3">Кто считает физику?</span></summary><p data-i18n="landing.x.faq3Text">Математическая модель, а не искусственный интеллект.</p></details>
+<details class="inner q"><summary><span data-i18n="landing.x.faq4">Мои измерения сохранятся?</span></summary><p data-i18n="landing.x.faq4Text">Да, измерения и графики сохраняются в проекте.</p></details>
+</div>
+</div>
+</section>
+
+<section class="band final" aria-labelledby="finalTitle">
+<div class="wrap">
+<div class="shot rv">
+<img src="/src/landing/media/cta.jpg" alt="" loading="lazy" width="1920" height="960">
+<div><h2 id="finalTitle" data-i18n="landing.x.finalTitle">Проведи свой первый опыт</h2><a class="pill arrow" href="/register" data-guest><span data-i18n="landing.startFree">Начать бесплатно</span><i aria-hidden="true">↗</i></a><a class="pill arrow" href="/projects" data-user hidden><span data-i18n="common.myProjects">Мои проекты</span><i aria-hidden="true">↗</i></a></div>
+</div>
 </div>
 </section>
 </main>
 
-<footer><div class="wrap"><span>© 2026 DeltaLab</span><span data-i18n="landing.footer">Виртуальная лаборатория физики</span></div></footer>
+<footer><div class="wrap"><a class="logo" href="#top"><svg class="logo-full" viewBox="0 0 542 112" role="img" aria-label="DeltaLab"><g fill="#1d1d1f"><g transform="translate(0 5) scale(.45)"><path d="M39.6 196Q27.5 203 41.5 203L214.5 203Q228.5 203 216.4 196L172.5 170.6Q167.3 167.6 161.3 167.6L94.7 167.6Q88.7 167.6 83.5 170.6Z M223.8 183.1Q236 190.1 229 178L142.4 28.1Q135.4 16 135.4 30L135.4 80.7Q135.4 86.7 138.4 91.9L171.7 149.5Q174.7 154.7 179.9 157.7Z M120.6 30Q120.6 16 113.6 28.1L27 178Q20 190.1 32.2 183.1L76.1 157.7Q81.3 154.7 84.3 149.5L117.6 91.9Q120.6 86.7 120.6 80.7Z"/></g><g><path transform="translate(136.55 -3)" d="M6.38 96V27.46H28.76Q39.73 27.46 47.83 31.84Q55.94 36.22 60.39 43.94Q64.84 51.67 64.84 61.72Q64.84 71.69 60.39 79.46Q55.94 87.22 47.83 91.61Q39.73 96 28.76 96ZM19.6 84.41H29.07Q35.94 84.41 40.97 81.6Q46 78.79 48.78 73.68Q51.56 68.58 51.56 61.65Q51.56 54.72 48.77 49.66Q45.99 44.6 40.97 41.83Q35.95 39.05 29.07 39.05H19.6Z M95.68 97.1Q87.84 97.1 82 93.59Q76.16 90.08 72.94 84.11Q69.72 78.14 69.72 70.85Q69.72 63.32 73.04 57.45Q76.37 51.58 82.02 48.19Q87.68 44.8 94.78 44.8Q100.67 44.8 105.21 46.7Q109.74 48.6 112.88 52Q116.02 55.4 117.66 59.82Q119.31 64.24 119.31 69.36Q119.31 70.75 119.18 72.13Q119.04 73.52 118.7 74.55H80.47V64.99H111.46L105.42 69.47Q106.32 65.35 105.16 62.13Q104.01 58.91 101.3 57.03Q98.6 55.15 94.78 55.15Q91.04 55.15 88.27 57Q85.49 58.84 84.07 62.38Q82.64 65.91 82.94 70.94Q82.56 75.42 84.09 78.81Q85.61 82.2 88.65 84.09Q91.69 85.97 95.83 85.97Q99.78 85.97 102.56 84.33Q105.34 82.7 106.93 79.93L117.2 84.85Q115.73 88.48 112.57 91.25Q109.42 94.01 105.12 95.56Q100.81 97.1 95.68 97.1Z M126.36 96V26.36H139.13V96Z M171.6 96.55Q162.86 96.55 158.06 91.79Q153.26 87.03 153.26 78.44V57.11H144.7V45.91H145.44Q149.19 45.91 151.23 43.95Q153.26 42 153.26 38.25V34.5H166.03V45.91H177.67V57.11H166.03V77.66Q166.03 80.22 166.92 81.95Q167.81 83.68 169.72 84.55Q171.63 85.42 174.51 85.42Q175.17 85.42 176.03 85.33Q176.88 85.24 177.78 85.14V96Q176.44 96.2 174.74 96.37Q173.05 96.55 171.6 96.55Z M200.18 97.1Q194.87 97.1 190.95 95.35Q187.04 93.59 184.92 90.35Q182.8 87.1 182.8 82.66Q182.8 78.49 184.7 75.24Q186.59 71.98 190.51 69.78Q194.44 67.57 200.34 66.65L216.29 64.05V73.59L202.7 75.99Q199.39 76.6 197.71 78.1Q196.03 79.61 196.03 82.23Q196.03 84.68 197.91 86.12Q199.79 87.56 202.6 87.56Q206.25 87.56 209.01 85.99Q211.76 84.41 213.29 81.71Q214.82 79.01 214.82 75.75V62.77Q214.82 59.68 212.42 57.63Q210.02 55.57 205.97 55.57Q202.16 55.57 199.27 57.63Q196.37 59.69 195.03 63.04L184.7 58.07Q186.16 54.01 189.35 51.04Q192.53 48.07 196.95 46.44Q201.36 44.8 206.51 44.8Q212.72 44.8 217.5 47.07Q222.27 49.35 224.93 53.39Q227.59 57.42 227.59 62.77V96H215.6V87.64L218.41 87.32Q216.34 90.55 213.67 92.73Q210.99 94.91 207.63 96Q204.27 97.1 200.18 97.1Z M253.51 96V27.46H263.89V86.69H293.65V96Z M315.17 97.1Q310.15 97.1 306.35 95.33Q302.55 93.56 300.44 90.37Q298.32 87.18 298.32 82.93Q298.32 78.91 300.1 75.69Q301.87 72.48 305.59 70.27Q309.31 68.06 314.98 67.14L332.57 64.24V72.19L317 74.85Q312.71 75.61 310.7 77.59Q308.7 79.57 308.7 82.57Q308.7 85.44 310.94 87.3Q313.18 89.16 316.63 89.16Q320.97 89.16 324.22 87.3Q327.47 85.44 329.28 82.26Q331.1 79.08 331.1 75.22V62.47Q331.1 58.73 328.3 56.34Q325.5 53.94 320.91 53.94Q316.77 53.94 313.62 56.09Q310.48 58.25 308.99 61.71L300.64 57.5Q302.06 53.89 305.15 51.12Q308.24 48.34 312.38 46.76Q316.53 45.18 321.19 45.18Q327.02 45.18 331.51 47.38Q336 49.57 338.51 53.46Q341.01 57.35 341.01 62.47V96H331.5V86.92L333.44 87.25Q331.74 90.25 329.05 92.46Q326.36 94.68 322.86 95.89Q319.37 97.1 315.17 97.1Z M378.1 97.1Q372.28 97.1 367.49 94.65Q362.71 92.19 360.09 87.58L361.28 85.77V96H351.76V26.36H361.68V56.68L360.13 54.39Q362.88 50.1 367.52 47.64Q372.16 45.18 378.14 45.18Q385.21 45.18 390.83 48.6Q396.44 52.02 399.72 57.87Q402.99 63.73 402.99 71.14Q402.99 78.46 399.74 84.36Q396.48 90.27 390.87 93.69Q385.25 97.1 378.1 97.1ZM377.17 87.79Q381.66 87.79 385.14 85.63Q388.63 83.47 390.62 79.69Q392.61 75.92 392.61 71.14Q392.61 66.32 390.62 62.59Q388.63 58.86 385.14 56.68Q381.66 54.5 377.17 54.5Q372.77 54.5 369.25 56.66Q365.73 58.82 363.7 62.6Q361.68 66.37 361.68 71.14Q361.68 75.92 363.7 79.69Q365.73 83.47 369.25 85.63Q372.77 87.79 377.17 87.79Z"/></g></g></svg></a><span>© 2026 DeltaLab</span><span data-i18n="landing.footer">Виртуальная лаборатория физики</span></div></footer>
 <button type="button" class="report-open" id="reportOpen" data-user hidden data-i18n="problem.open">Сообщить о проблеме</button>
 <dialog class="report" id="reportDialog" aria-labelledby="reportTitle">
 <form id="reportForm" novalidate>

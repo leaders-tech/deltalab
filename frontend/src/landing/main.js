@@ -1,7 +1,8 @@
 /*
-This file runs the landing page: the scroll scene of the lab steps (below the first screen), the draggable 3D demo,
+This file runs the landing page: the scroll scene of the lab steps, the draggable 3D demo,
 the "what comes next" scene, the LaTeX formulas, the buttons that depend on login, and the quick panel on the left
 (src/shared/quickPanel.ts) for logged-in visitors.
+The running lines, the videos and the other decoration are in decor.js.
 Edit this file when the landing page behaviour changes. The lab itself lives in the React app (src/lab).
 Do not copy this file. Start new interactive pages in the React app instead.
 */
@@ -13,6 +14,7 @@ import { NEXT_TOPICS, topicAt } from './nextTopics';
 import 'katex/dist/katex.min.css';
 import './landing.css';
 import './report.js';
+import { initDecor } from './decor.js';
 import { renderTexIn } from '../shared/tex';
 import { applyI18n, DECIMAL, t } from '../shared/i18n';
 import { createLangSelect } from '../shared/langSelect';
@@ -93,6 +95,8 @@ $('mechText').textContent = t(NEXT_TOPICS[0].text);
 $('langHost').replaceWith(createLangSelect());
 // Every formula on the page is written in LaTeX (data-tex) and drawn by KaTeX.
 renderTexIn(document);
+// The running lines are copied from the finished texts, so this comes after them.
+initDecor();
 // The page waited hidden for its language (the inline script in index.html); show it now.
 document.documentElement.classList.remove('i18n-wait');
 

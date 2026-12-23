@@ -20,8 +20,17 @@ async function signUp(page: Page) {
 test("landing page links to sign-up", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Лаборатория физики в браузере." })).toBeVisible();
-  await page.getByRole("link", { name: "Начать бесплатно" }).click();
+  await page.getByRole("link", { name: "Начать бесплатно" }).first().click();
   await expect(page.getByRole("heading", { name: "Регистрация" })).toBeVisible();
+});
+
+test("landing page switches between what there is now and what comes soon", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Свободная лаборатория" })).toBeVisible();
+  await page.getByRole("button", { name: "Скоро", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Свободная лаборатория" })).toBeHidden();
+  await page.getByRole("button", { name: "Сейчас", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Свободная лаборатория" })).toBeVisible();
 });
 
 test("student signs up, builds a pendulum, measures, and the project is saved", async ({ page }) => {

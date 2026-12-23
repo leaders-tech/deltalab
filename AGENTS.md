@@ -14,11 +14,14 @@ template; the template parts that remain are listed below.
 ## Current ownership
 
 - User application:
-  - Landing page at `/`: `frontend/index.html` + `frontend/src/landing/` (plain JS + three.js): the big logo, the yellow
-    "Шаги как на экспериментальном туре" window where the setup assembles while the page scrolls, the draggable 3D demo
-    ("Попробуй сам"), and "what comes next": electricity, thermodynamics, optics, and the springs (mechanics) last, in
-    the order of `frontend/src/landing/nextTopics.ts`. It is a separate Vite page, not
-    part of the React app. Landing texts speak about experiments in general, not about the pendulum only.
+  - Landing page at `/`: `frontend/index.html` + `frontend/src/landing/` (plain JS + three.js). It is a separate Vite
+    page, not part of the React app. Design of 23.12: hero (animated logo, title, buttons, video), tool strip, three
+    features, six steps, the "Шаги как на экспериментальном туре" scene where the setup assembles while the page scrolls,
+    the draggable 3D demo ("Попробуй сам"), "what comes next" (electricity, thermodynamics, optics, springs last, in the
+    order of `nextTopics.ts`), "who it is for", rules, "now / soon" access cards, FAQ, final call to action. The running
+    lines, reveals, videos, switch and line drawings are in `decor.js`; videos and pictures are in `media/`. The page
+    before this design is kept in `old-landing/` (see its README to roll back). Landing texts speak about experiments in
+    general, not about the pendulum only.
   - React app for every other address (`frontend/app.html`, `frontend/src/main.tsx`): sign-up `/register`, login
     `/login`, "Мои проекты" `/projects`, one lab project `/projects/:id`, settings `/settings` (password change), and the
     admin panel: users `/admin` and reports `/admin/reports` (tabs in `frontend/src/pages/AdminTabs.tsx`). A logged-in

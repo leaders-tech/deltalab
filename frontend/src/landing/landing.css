@@ -1,5 +1,6 @@
 /*
 This file keeps the styles of the landing page at "/". The app pages use src/app.css.
+The look (design of 23.12.2026): a floating top bar, soft shells with white cards inside, round buttons, big 3D videos.
 Edit this file when the landing page design changes.
 Do not copy this file. Copy single rules from it when another static page needs them.
 */
@@ -18,6 +19,11 @@ Do not copy this file. Copy single rules from it when another static page needs 
   --link: #006e83;
   --gold: #c99700;
   --bad: #a42c24;
+  /* Soft surfaces of the cards and the height of the top bar. */
+  --soft: #f4f8f9;
+  --line: #e4edf0;
+  --shadow: 0 1px 3px rgba(13, 38, 51, 0.08), 0 4px 14px rgba(13, 38, 51, 0.05);
+  --navh: 74px;
   color-scheme: light;
 }
 *,
@@ -27,18 +33,20 @@ Do not copy this file. Copy single rules from it when another static page needs 
 }
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 60px;
+  scroll-padding-top: var(--navh);
 }
 body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
   font:
-    400 17px/1.47 "Inter",
+    400 16px/1.5 "Outfit",
+    "Onest",
     system-ui,
     -apple-system,
     sans-serif;
-  letter-spacing: -0.022em;
+  letter-spacing: 0;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   font-feature-settings: "tnum";
 }
@@ -80,7 +88,7 @@ button {
   border: 0;
 }
 .wrap {
-  width: min(1200px, calc(100% - 48px));
+  width: min(1200px, calc(100% - 32px));
   margin-inline: auto;
 }
 .skip {
@@ -97,25 +105,38 @@ button {
   top: 12px;
 }
 
+h1,
+h2,
+h3 {
+  font-weight: 500;
+}
+
+/* ---------- top bar ---------- */
 .nav {
   position: sticky;
   top: 0;
   z-index: 50;
-  height: 44px;
-  background: rgba(255, 255, 255, 0.8);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  height: var(--navh);
+  padding: 10px 16px 0;
+  pointer-events: none;
 }
 .nav-in {
-  height: 100%;
-  width: min(1024px, calc(100% - 32px));
+  pointer-events: auto;
+  height: 58px;
+  width: min(1200px, 100%);
   margin: auto;
+  padding: 0 12px 0 18px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  font-size: 12px;
-  letter-spacing: -0.01em;
+  font-size: 15px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: var(--shadow);
+  backdrop-filter: saturate(180%) blur(16px);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
 }
 .nav a {
   color: var(--ink);
@@ -126,37 +147,50 @@ button {
   list-style: none;
 }
 .nav ul a {
-  opacity: 0.85;
+  color: var(--gray);
 }
 .nav ul a:hover {
-  opacity: 1;
+  color: var(--ink);
   text-decoration: none;
 }
 .nav-left {
   display: flex;
   align-items: center;
+  gap: 4px;
 }
 .logo {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-weight: 600;
-  font-size: 17px;
 }
 .logo .logo-full {
-  width: 106px;
-  height: 22px;
+  width: 112px;
+  height: 23px;
 }
+.nav-auth {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.nav-auth .link {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+/* ---------- buttons ---------- */
 .pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 14px;
+  min-height: 42px;
   border-radius: 980px;
-  padding: 11px 22px;
+  padding: 9px 24px;
   background: var(--accent);
   color: var(--accent-ink);
-  font-size: 17px;
-  font-weight: 400;
+  font-size: 15px;
+  font-weight: 500;
+  text-align: center;
   transition: background 0.2s;
 }
 .pill:hover {
@@ -168,37 +202,123 @@ button {
   color: var(--accent-ink);
 }
 .pill.sm {
-  font-size: 12px;
-  padding: 4px 11px;
+  min-height: 36px;
+  padding: 6px 18px;
+  font-size: 14px;
+}
+.pill.arrow {
+  background: var(--ink);
+  color: #fff;
+  padding: 5px 5px 5px 26px;
+}
+.pill.arrow i {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  color: var(--ink);
+  font-style: normal;
+  transition: transform 0.25s;
+}
+.pill.arrow:hover i {
+  transform: rotate(45deg);
+}
+.pill.block {
+  width: 100%;
+}
+.pill.light {
+  background: #fff;
+  color: var(--ink);
 }
 .ghost {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-height: 42px;
   border-radius: 980px;
-  padding: 8px 16px;
-  border: 1px solid var(--ink);
+  padding: 8px 20px;
+  border: 1px solid var(--line);
+  background: #fff;
   color: var(--ink);
-  font-size: 14px;
+  font-size: 15px;
 }
 .ghost:hover {
-  background: var(--ink);
-  color: #fff;
+  border-color: var(--ink);
+  text-decoration: none;
+}
+.ghost.block {
+  width: 100%;
 }
 .more::after {
   content: " ›";
 }
 
-/* The first screen shows only the logo, the title and the buttons: the steps window starts below the fold
-   and comes up when the page is scrolled a little. */
+/* ---------- shared blocks ---------- */
+.band {
+  padding: 72px 0;
+}
+.tag {
+  display: inline-block;
+  margin-bottom: 12px;
+  padding: 9px 22px;
+  border: 1px solid var(--line);
+  border-radius: 980px;
+  background: var(--soft);
+  font-size: 13px;
+}
+.head {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 40px;
+  align-items: end;
+  margin-bottom: 48px;
+}
+.head h2,
+.faq h2 {
+  font-size: clamp(32px, 4vw, 44px);
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.head > p {
+  justify-self: end;
+  max-width: 520px;
+  color: var(--gray);
+  line-height: 1.7;
+}
+.shell {
+  list-style: none;
+  padding: 9px;
+  border-radius: 24px;
+  background: var(--soft);
+}
+.inner {
+  border-radius: 17px;
+  background: #fff;
+  box-shadow: var(--shadow);
+}
+.three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+}
+.inner h3 {
+  margin-bottom: 10px;
+  font-size: 20px;
+  line-height: 1.3;
+}
+.inner p {
+  color: var(--gray);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+/* ---------- first screen ---------- */
 .hero {
+  padding: 40px 0 24px;
   text-align: center;
-  padding: 48px 16px;
-  min-height: calc(100vh - 44px);
-  min-height: calc(100svh - 44px);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
 }
 .hero-logo {
   display: flex;
@@ -313,19 +433,13 @@ button {
     animation: none;
   }
 }
-/* "Скоро · …" is a plain caption, with no coloured background (report #46). */
-.new {
-  color: var(--gray);
-  font-size: 14px;
-  font-weight: 500;
-  letter-spacing: -0.016em;
+.hero-logo svg {
+  width: min(78vw, 620px);
 }
 h1 {
-  font-size: clamp(24px, 3vw, 36px);
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
-  margin: 20px auto 0;
+  font-size: clamp(22px, 2.6vw, 30px);
+  line-height: 1.2;
+  margin: 14px auto 0;
   color: var(--deep);
 }
 .cta {
@@ -334,25 +448,158 @@ h1 {
   align-items: center;
   flex-wrap: wrap;
   gap: 16px 32px;
-  margin-top: 28px;
+  margin-top: 26px;
 }
 .note {
-  margin-top: 16px;
+  margin-top: 14px;
   color: var(--gray);
 }
-.try {
-  padding: 120px 0 40px;
+.media {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+  margin-top: 36px;
+  border-radius: 26px;
+  background: var(--soft);
 }
-.try .head {
-  margin-bottom: 40px;
+
+/* ---------- running lines (decor.js makes the second copy of each list) ---------- */
+.strip {
+  padding: 24px 0 8px;
+  text-align: center;
+}
+.strip h2 {
+  margin-bottom: 26px;
+  color: var(--gray);
+  font-size: 14px;
+  font-weight: 400;
+}
+.marquee {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+}
+.marquee .track {
+  display: flex;
+  width: max-content;
+}
+.marquee.looped .track {
+  animation: run 40s linear infinite;
+}
+.marquee:hover .track {
+  animation-play-state: paused;
+}
+.marquee ul {
+  display: flex;
+  list-style: none;
+}
+@keyframes run {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.tools li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 32px;
+  color: var(--gray);
+  font-size: 19px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.tools svg,
+.ico svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------- three features and six steps ---------- */
+.feature {
+  display: flex;
+  flex-direction: column;
+  min-height: 440px;
+  overflow: hidden;
+}
+.feature .inner {
+  position: relative;
+  z-index: 1;
+  padding: 24px;
+}
+.ico {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 18px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--wash);
+  color: var(--accent-h);
+}
+.feature canvas {
+  flex: 1;
+  width: 100%;
+  min-height: 200px;
+  display: block;
+}
+.six {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.six .inner {
+  padding: 24px 24px 32px;
+}
+.caps {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  height: 30px;
+  margin-bottom: 26px;
+}
+.caps b {
+  width: 14px;
+  height: 30px;
+  border: 2px solid #a9d9e5;
+  border-radius: 8px;
+  transform: skewX(-24deg);
+}
+.caps b.f {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.rv.on .caps b.f {
+  animation: fill 0.35s calc(var(--i) * 0.09s) both;
+}
+@keyframes fill {
+  from {
+    border-color: #a9d9e5;
+    background: transparent;
+  }
+}
+
+/* "Скоро · …" is a plain caption, with no coloured background (report #46). */
+.new {
+  color: var(--gray);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* ---------- the pendulum demo ---------- */
+.demo {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(460px, 1fr);
+  gap: 9px;
 }
 .stage {
   position: relative;
-  margin: 0 auto;
-  width: min(1200px, calc(100% - 32px));
-  height: clamp(440px, 64vh, 700px);
-  border-radius: 28px;
-  background: var(--canvas);
+  min-height: 560px;
   overflow: hidden;
 }
 .stage canvas {
@@ -394,19 +641,16 @@ h1 {
 .no3d .fallback {
   display: grid;
 }
-.controls {
-  width: min(1200px, calc(100% - 32px));
-  margin: 28px auto 0;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 28px 48px;
-  align-items: center;
-  text-align: left;
+.panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 24px;
+  padding: 28px;
 }
 .ranges {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px 28px;
+  gap: 16px;
 }
 .range {
   display: grid;
@@ -458,7 +702,9 @@ input[type="range"]::-moz-range-thumb {
 .readout {
   display: grid;
   grid-template-columns: 104px 132px 120px;
-  gap: 28px;
+  gap: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
 }
 .readout dt {
   font-size: 12px;
@@ -466,7 +712,7 @@ input[type="range"]::-moz-range-thumb {
 }
 .readout dd {
   font-size: 28px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.15;
   letter-spacing: 0.007em;
   white-space: nowrap;
@@ -477,24 +723,13 @@ input[type="range"]::-moz-range-thumb {
   font-weight: 400;
   color: var(--gray);
 }
-.row2 {
-  width: min(1200px, calc(100% - 32px));
-  margin: 20px auto 0;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  text-align: left;
-}
-.row2 .btns {
+.btns {
   display: flex;
   gap: 8px;
 }
 .why {
   font-size: 15px;
   color: var(--deep);
-  max-width: 640px;
 }
 .why summary {
   cursor: pointer;
@@ -513,31 +748,11 @@ input[type="range"]::-moz-range-thumb {
   letter-spacing: 0;
 }
 
-.band {
-  padding: 120px 0;
-}
 .gray {
   background: var(--paper);
 }
-.head {
-  margin-bottom: 56px;
-}
-.head h2 {
-  font-size: clamp(40px, 5.2vw, 56px);
-  font-weight: 700;
-  line-height: 1.07;
-  letter-spacing: -0.005em;
-  max-width: 16ch;
-}
-.head p {
-  font-size: 21px;
-  line-height: 1.38;
-  color: var(--gray);
-  margin-top: 16px;
-  max-width: 620px;
-  letter-spacing: 0.011em;
-}
 
+/* ---------- the two scroll scenes ---------- */
 .scrolly {
   position: relative;
   height: 420vh;
@@ -551,14 +766,15 @@ input[type="range"]::-moz-range-thumb {
 }
 .sticky {
   position: sticky;
-  top: 44px;
-  height: calc(100vh - 44px);
+  top: var(--navh);
+  height: calc(100vh - var(--navh));
   overflow: hidden;
 }
 /* The window of the steps: the scene and the step texts live inside it while the page scrolls. White, like the page. */
 .window {
   position: absolute;
   inset: 12px max(16px, calc((100% - 1200px) / 2)) 24px;
+  border: 9px solid var(--soft);
   border-radius: 28px;
   background: #fff;
   overflow: hidden;
@@ -597,7 +813,7 @@ input[type="range"]::-moz-range-thumb {
 }
 .overlay h2 {
   font-size: clamp(36px, 4.4vw, 56px);
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.07;
   letter-spacing: -0.005em;
 }
@@ -629,7 +845,7 @@ input[type="range"]::-moz-range-thumb {
   right: max(24px, calc((100% - 1200px) / 2));
   bottom: 12%;
   font-size: clamp(32px, 4vw, 56px);
-  font-weight: 700;
+  font-weight: 500;
   letter-spacing: -0.005em;
   opacity: 0;
   transform: translateY(20px);
@@ -657,7 +873,7 @@ input[type="range"]::-moz-range-thumb {
 }
 .mech-label h3 {
   font-size: clamp(32px, 3.6vw, 48px);
-  font-weight: 700;
+  font-weight: 500;
   letter-spacing: -0.005em;
   line-height: 1.08;
   margin-top: 4px;
@@ -684,10 +900,46 @@ input[type="range"]::-moz-range-thumb {
   background: var(--ink);
 }
 
+
+/* ---------- who it is for ---------- */
+.big {
+  position: relative;
+}
+.big video {
+  display: block;
+  width: 100%;
+  min-height: 440px;
+  aspect-ratio: 72 / 35;
+  object-fit: cover;
+  border-radius: 26px;
+  background: var(--soft);
+}
+.float {
+  position: absolute;
+  right: 28px;
+  bottom: 28px;
+  width: min(400px, calc(100% - 56px));
+  padding: 28px;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 14px 40px rgba(13, 38, 51, 0.16);
+}
+.float h3 {
+  margin-bottom: 10px;
+  font-size: 22px;
+  line-height: 1.25;
+}
+.float p {
+  margin-bottom: 22px;
+  color: var(--gray);
+  font-size: 15px;
+  line-height: 1.7;
+}
 .cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
+  margin-top: 36px;
 }
 .card {
   /* No fill and no rounded block (report #56): the card is text on the white page with small corner brackets
@@ -720,8 +972,8 @@ input[type="range"]::-moz-range-thumb {
   border-bottom-width: 2px;
 }
 .card h3 {
-  font-size: 28px;
-  font-weight: 600;
+  font-size: 24px;
+  font-weight: 500;
   letter-spacing: 0.007em;
   line-height: 1.14;
   overflow-wrap: break-word;
@@ -732,17 +984,216 @@ input[type="range"]::-moz-range-thumb {
   margin-top: 14px;
   color: var(--gray);
 }
+
+/* ---------- the main principle ---------- */
+.statement {
+  padding: 72px 0 40px;
+  text-align: center;
+}
+.statement .say {
+  max-width: 920px;
+  margin: 0 auto 32px;
+  font-size: clamp(32px, 4.8vw, 58px);
+  font-weight: 500;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.statement .mark {
+  width: 76px;
+  height: 76px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--soft);
+  fill: var(--ink);
+}
+.statement .sub {
+  margin-top: 10px;
+  color: var(--gray);
+  font-size: 14px;
+}
+.rules .track {
+  padding: 8px 0 16px;
+}
+.rules.looped .track {
+  animation-duration: 52s;
+}
+.rules li {
+  width: 360px;
+  flex: none;
+  margin-right: 20px;
+}
+.rules .inner {
+  height: 100%;
+  padding: 24px;
+}
+.rules .mark {
+  width: 30px;
+  height: 27px;
+  margin-bottom: 18px;
+  fill: var(--accent);
+}
+
+/* ---------- how to start ---------- */
 .access {
   text-align: center;
 }
 .access .head {
-  margin: 0 auto 40px;
+  text-align: left;
 }
-.access .head h2 {
-  margin: 0 auto;
+.toggle {
+  display: inline-flex;
+  margin-bottom: 40px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 980px;
 }
-.access .head p {
-  margin: 16px auto 0;
+.toggle button {
+  padding: 10px 28px;
+  border-radius: 980px;
+  color: var(--gray);
+}
+.toggle button[aria-pressed="true"] {
+  background: var(--ink);
+  color: #fff;
+}
+.plan {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+.plan .inner {
+  display: flex;
+  flex-direction: column;
+  min-height: 262px;
+  padding: 26px 24px 24px;
+}
+.plan h3 {
+  min-height: 52px;
+}
+.plan .value {
+  color: var(--ink);
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.plan .sub {
+  margin: 4px 0 18px;
+}
+.plan .pill,
+.plan .ghost {
+  margin-top: auto;
+}
+.plan ul {
+  list-style: none;
+  padding: 26px 16px 18px;
+}
+.plan li {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-size: 15px;
+}
+.plan li::before {
+  content: "✓";
+  color: var(--accent);
+}
+.plan.night {
+  background: var(--ink);
+  color: #fff;
+}
+.plan.night .inner {
+  background: #17394a;
+}
+.plan.night .value,
+.plan.night h3 {
+  color: #fff;
+}
+.plan.night .inner p.sub {
+  color: #b4c8d1;
+}
+.legal {
+  margin-top: 24px;
+  color: var(--gray);
+  font-size: 13px;
+}
+.legal + .legal {
+  margin-top: 6px;
+}
+
+/* ---------- questions and the last block ---------- */
+.faq {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px 40px;
+  align-items: start;
+}
+.faq .shell {
+  display: grid;
+  gap: 9px;
+}
+.q {
+  padding: 20px 24px;
+}
+.q summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 18px;
+  font-weight: 500;
+}
+.q summary::-webkit-details-marker {
+  display: none;
+}
+.q summary::after {
+  content: "+";
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--gray);
+  border-radius: 50%;
+  color: var(--gray);
+  font-weight: 400;
+  line-height: 1;
+}
+.q[open] summary::after {
+  content: "−";
+}
+.q p {
+  padding-top: 12px;
+}
+.shot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 500px;
+  padding: 40px 16px;
+  overflow: hidden;
+  border-radius: 26px;
+  background: var(--soft);
+  text-align: center;
+}
+.shot img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.shot > div {
+  position: relative;
+}
+.shot h2 {
+  max-width: 720px;
+  margin-bottom: 32px;
+  font-size: clamp(34px, 4.6vw, 52px);
+  line-height: 1.06;
+  text-wrap: balance;
 }
 
 .msg {
@@ -750,37 +1201,74 @@ input[type="range"]::-moz-range-thumb {
   margin-top: 16px;
   color: var(--gray);
 }
-.legal {
-  font-size: 12px;
-  color: var(--gray);
-  margin-top: 24px;
-}
 footer {
   /* White, like the page: no blue band under the copyright (report #57). */
   background: var(--paper);
   padding: 24px 0 40px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.33;
   color: var(--gray);
 }
 footer .wrap {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 16px;
   flex-wrap: wrap;
   padding-top: 20px;
 }
 
+/* Blocks come up as the page reaches them (decor.js). Without the script they are simply there. */
+.js-rv .rv {
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity 0.7s,
+    transform 0.7s;
+}
+.js-rv .rv.on {
+  opacity: 1;
+  transform: none;
+}
+
+@media (max-width: 1050px) {
+  .demo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stage {
+    min-height: 440px;
+  }
+}
 @media (max-width: 900px) {
   .nav ul {
     display: none;
   }
-  .controls {
-    grid-template-columns: 1fr;
-    gap: 24px;
+  .head,
+  .faq {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .ranges {
-    grid-template-columns: 1fr;
+  .head > p {
+    justify-self: start;
+  }
+  .three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .six {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .big video {
+    min-height: 260px;
+    aspect-ratio: 4 / 3;
+  }
+  .float {
+    position: static;
+    width: auto;
+    margin-top: 14px;
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+  }
+  .media {
+    aspect-ratio: 4 / 3;
   }
   .cards {
     grid-template-columns: minmax(0, 1fr);
@@ -830,6 +1318,41 @@ footer .wrap {
     border-radius: 22px;
   }
 }
+@media (max-width: 560px) {
+  /* Shorter text of "what comes next", so the 3D model below it has room. */
+  .mech-label .new {
+    margin-top: 14px;
+  }
+  .mech-label p {
+    font-size: 15px;
+  }
+  .mech-label + .dots {
+    margin-top: 14px;
+  }
+  .six {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nav {
+    padding-inline: 8px;
+  }
+  .nav-in {
+    gap: 8px;
+    padding: 0 8px;
+  }
+  .nav-auth {
+    gap: 8px;
+  }
+  .logo .logo-full {
+    width: 92px;
+    height: 19px;
+  }
+  .pill.sm {
+    padding: 6px 12px;
+  }
+  .panel {
+    padding: 20px;
+  }
+}
 @media (max-width: 520px) {
   .readout {
     grid-template-columns: 84px 106px 96px;
@@ -843,22 +1366,22 @@ footer .wrap {
   html {
     scroll-behavior: auto;
   }
+  .marquee.looped .track,
+  .rv.on .caps b.f {
+    animation: none;
+  }
+  .js-rv .rv {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
 }
-.access-cta {
-  display: flex;
-  gap: 12px 28px;
-  justify-content: center;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.nav-auth {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.nav-auth .link {
-  font-size: 12px;
-  color: var(--ink);
+/* Outfit is wider than the old font: keep «Next — more than mechanics» on two or three even lines. */
+@media (min-width: 901px) {
+  #next .overlay h2 {
+    font-size: clamp(32px, 3.4vw, 44px);
+    text-wrap: balance;
+  }
 }
 [hidden] {
   display: none !important;

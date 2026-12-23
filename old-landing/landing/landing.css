@@ -1,0 +1,1055 @@
+/*
+This file keeps the styles of the landing page at "/". The app pages use src/app.css.
+Edit this file when the landing page design changes.
+Do not copy this file. Copy single rules from it when another static page needs them.
+*/
+:root {
+  --ink: #0d2633;
+  --gray: #506773;
+  --deep: #314c58;
+  --hair: #cbdde3;
+  --canvas: #eff8fb;
+  --paper: #ffffff;
+  --wash: #e1f0f5;
+  /* Interface accents for actions, focus and labels. */
+  --accent: #0091b3;
+  --accent-ink: #ffffff;
+  --accent-h: #006e83;
+  --link: #006e83;
+  --gold: #c99700;
+  --bad: #a42c24;
+  color-scheme: light;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 60px;
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    400 17px/1.47 "Inter",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  letter-spacing: -0.022em;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "tnum";
+}
+::selection {
+  background: var(--wash);
+}
+a {
+  color: var(--link);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+button {
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+.wrap {
+  width: min(1200px, calc(100% - 48px));
+  margin-inline: auto;
+}
+.skip {
+  position: fixed;
+  left: 16px;
+  top: -60px;
+  z-index: 60;
+  background: var(--accent);
+  color: var(--accent-ink);
+  padding: 10px 16px;
+  border-radius: 980px;
+}
+.skip:focus {
+  top: 12px;
+}
+
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  height: 44px;
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+.nav-in {
+  height: 100%;
+  width: min(1024px, calc(100% - 32px));
+  margin: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 12px;
+  letter-spacing: -0.01em;
+}
+.nav a {
+  color: var(--ink);
+}
+.nav ul {
+  display: flex;
+  gap: 28px;
+  list-style: none;
+}
+.nav ul a {
+  opacity: 0.85;
+}
+.nav ul a:hover {
+  opacity: 1;
+  text-decoration: none;
+}
+.nav-left {
+  display: flex;
+  align-items: center;
+}
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+  font-size: 17px;
+}
+.logo .logo-full {
+  width: 106px;
+  height: 22px;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 980px;
+  padding: 11px 22px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 17px;
+  font-weight: 400;
+  transition: background 0.2s;
+}
+.pill:hover {
+  background: var(--accent-h);
+  text-decoration: none;
+}
+/* Keep the button foreground when the top-bar link styles also apply. */
+.nav .pill {
+  color: var(--accent-ink);
+}
+.pill.sm {
+  font-size: 12px;
+  padding: 4px 11px;
+}
+.ghost {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 980px;
+  padding: 8px 16px;
+  border: 1px solid var(--ink);
+  color: var(--ink);
+  font-size: 14px;
+}
+.ghost:hover {
+  background: var(--ink);
+  color: #fff;
+}
+.more::after {
+  content: " ›";
+}
+
+/* The first screen shows only the logo, the title and the buttons: the steps window starts below the fold
+   and comes up when the page is scrolled a little. */
+.hero {
+  text-align: center;
+  padding: 48px 16px;
+  min-height: calc(100vh - 44px);
+  min-height: calc(100svh - 44px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.hero-logo {
+  display: flex;
+  justify-content: center;
+  line-height: 0;
+  padding-bottom: 16px;
+}
+.hero-logo svg {
+  width: min(88vw, 820px);
+  height: auto;
+  aspect-ratio: 542 / 112;
+  overflow: visible;
+}
+/* Opening animation of the big logo: three magnets. The triangle is three equal trapezoids. Each one is a magnet with
+   N poles on both ends and the S pole in the middle, so every corner joint pushes apart, and the push grows fast as
+   the gap gets small (about 1/r²). The parts lie on a table with sliding friction. They are thrown toward each other,
+   stop with a small gap, are kicked apart while they are close, and friction stops them exactly in their normal place.
+   Each part moves only along its own outward direction. --dl-s is how far each part is from its place (logo units,
+   plus = outward). The key points below come from a simulation of this model, so edit the numbers only together. */
+@property --dl-s {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+.hero-logo svg {
+  animation: dl-magnet 1.02s 0.5s both linear;
+}
+.hero-logo .dl-bottom {
+  transform: translate(0, calc(var(--dl-s) * 1px));
+  animation: dl-show 0.2s 0.5s both;
+}
+.hero-logo .dl-right {
+  transform: translate(calc(var(--dl-s) * 0.866px), calc(var(--dl-s) * -0.5px));
+  animation: dl-show 0.2s 0.5s both;
+}
+.hero-logo .dl-left {
+  transform: translate(calc(var(--dl-s) * -0.866px), calc(var(--dl-s) * -0.5px));
+  animation: dl-show 0.2s 0.5s both;
+}
+/* The words start together with the triangle (same 0.5s delay), not after it. */
+.hero-logo .dl-w {
+  animation: dl-word 0.8s 0.5s both cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+@keyframes dl-magnet {
+  0.0% {
+    --dl-s: 30;
+  }
+  6.8% {
+    --dl-s: 23.4;
+  }
+  13.6% {
+    --dl-s: 17.3;
+  }
+  20.4% {
+    --dl-s: 11.7;
+  }
+  27.1% {
+    --dl-s: 6.7;
+  }
+  34.0% {
+    --dl-s: 2.1;
+  }
+  40.7% {
+    --dl-s: -1.8;
+  }
+  47.2% {
+    --dl-s: -5.1;
+  }
+  52.5% {
+    --dl-s: -7.1;
+  }
+  55.2% {
+    --dl-s: -7.7;
+  }
+  57.7% {
+    --dl-s: -7.6;
+  }
+  73.0% {
+    --dl-s: -3.5;
+  }
+  81.2% {
+    --dl-s: -1.7;
+  }
+  90.7% {
+    --dl-s: -0.4;
+  }
+  100.0% {
+    --dl-s: 0;
+  }
+}
+@keyframes dl-show {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes dl-word {
+  from {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-logo svg,
+  .hero-logo .dl-bottom,
+  .hero-logo .dl-right,
+  .hero-logo .dl-left,
+  .hero-logo .dl-w {
+    animation: none;
+  }
+}
+/* "Скоро · …" is a plain caption, with no coloured background (report #46). */
+.new {
+  color: var(--gray);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.016em;
+}
+h1 {
+  font-size: clamp(24px, 3vw, 36px);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  margin: 20px auto 0;
+  color: var(--deep);
+}
+.cta {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  margin-top: 28px;
+}
+.note {
+  margin-top: 16px;
+  color: var(--gray);
+}
+.try {
+  padding: 120px 0 40px;
+}
+.try .head {
+  margin-bottom: 40px;
+}
+.stage {
+  position: relative;
+  margin: 0 auto;
+  width: min(1200px, calc(100% - 32px));
+  height: clamp(440px, 64vh, 700px);
+  border-radius: 28px;
+  background: var(--canvas);
+  overflow: hidden;
+}
+.stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: pan-y;
+}
+.stage canvas.grab {
+  cursor: grab;
+}
+.stage canvas.drag {
+  cursor: grabbing;
+  touch-action: none;
+}
+.stage .tip {
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  font-size: 12px;
+  color: var(--deep);
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(10px);
+  border-radius: 980px;
+  padding: 6px 12px;
+  white-space: nowrap;
+}
+.fallback {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-items: center;
+  padding: 24px;
+  color: var(--gray);
+}
+.no3d .fallback {
+  display: grid;
+}
+.controls {
+  width: min(1200px, calc(100% - 32px));
+  margin: 28px auto 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 28px 48px;
+  align-items: center;
+  text-align: left;
+}
+.ranges {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px 28px;
+}
+.range {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+.range span {
+  display: flex;
+  justify-content: space-between;
+}
+.range output {
+  color: var(--gray);
+}
+input[type="range"] {
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--hair);
+}
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--hair);
+}
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid var(--hair);
+  margin-top: -9px;
+}
+input[type="range"]::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid var(--hair);
+}
+/* Each value has a box of fixed width, so a growing time (9,9 → 10,0 → 100,0 s) never moves the sliders (report #30). */
+.readout {
+  display: grid;
+  grid-template-columns: 104px 132px 120px;
+  gap: 28px;
+}
+.readout dt {
+  font-size: 12px;
+  color: var(--gray);
+}
+.readout dd {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0.007em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.readout small {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--gray);
+}
+.row2 {
+  width: min(1200px, calc(100% - 32px));
+  margin: 20px auto 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  text-align: left;
+}
+.row2 .btns {
+  display: flex;
+  gap: 8px;
+}
+.why {
+  font-size: 15px;
+  color: var(--deep);
+  max-width: 640px;
+}
+.why summary {
+  cursor: pointer;
+  color: var(--link);
+}
+.why-body p {
+  margin-top: 10px;
+}
+.tex-block {
+  overflow-x: auto;
+  overflow-y: hidden;
+  color: var(--ink);
+}
+.katex {
+  font-size: 1.08em;
+  letter-spacing: 0;
+}
+
+.band {
+  padding: 120px 0;
+}
+.gray {
+  background: var(--paper);
+}
+.head {
+  margin-bottom: 56px;
+}
+.head h2 {
+  font-size: clamp(40px, 5.2vw, 56px);
+  font-weight: 700;
+  line-height: 1.07;
+  letter-spacing: -0.005em;
+  max-width: 16ch;
+}
+.head p {
+  font-size: 21px;
+  line-height: 1.38;
+  color: var(--gray);
+  margin-top: 16px;
+  max-width: 620px;
+  letter-spacing: 0.011em;
+}
+
+.scrolly {
+  position: relative;
+  height: 420vh;
+}
+/* "Дальше — не только механика" shows four experiments one after another (#47): a part of the scroll for each. */
+#next.scrolly {
+  height: 540vh;
+}
+.scrolly.gray {
+  background: var(--paper);
+}
+.sticky {
+  position: sticky;
+  top: 44px;
+  height: calc(100vh - 44px);
+  overflow: hidden;
+}
+/* The window of the steps: the scene and the step texts live inside it while the page scrolls. White, like the page. */
+.window {
+  position: absolute;
+  inset: 12px max(16px, calc((100% - 1200px) / 2)) 24px;
+  border-radius: 28px;
+  background: #fff;
+  overflow: hidden;
+}
+.window canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.window .overlay {
+  left: 48px;
+  width: min(440px, 40%);
+}
+.window .overlay h2 {
+  font-size: clamp(28px, 3vw, 44px);
+}
+.window .formula {
+  right: 48px;
+}
+.sticky canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.overlay {
+  position: absolute;
+  left: max(24px, calc((100% - 1200px) / 2));
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(380px, 40%);
+  z-index: 2;
+}
+.overlay h2 {
+  font-size: clamp(36px, 4.4vw, 56px);
+  font-weight: 700;
+  line-height: 1.07;
+  letter-spacing: -0.005em;
+}
+.steps {
+  list-style: none;
+  margin-top: 36px;
+  display: grid;
+  gap: 22px;
+}
+.steps li {
+  opacity: 0.22;
+  transition: opacity 0.7s cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+.steps li.on {
+  opacity: 1;
+}
+.steps h3 {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.009em;
+  line-height: 1.17;
+}
+.steps p {
+  color: var(--gray);
+  margin-top: 4px;
+}
+.formula {
+  position: absolute;
+  right: max(24px, calc((100% - 1200px) / 2));
+  bottom: 12%;
+  font-size: clamp(32px, 4vw, 56px);
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  opacity: 0;
+  transform: translateY(20px);
+  transition:
+    opacity 0.8s cubic-bezier(0.25, 0.1, 0.25, 1),
+    transform 0.8s cubic-bezier(0.25, 0.1, 0.25, 1);
+  z-index: 2;
+}
+.formula.on {
+  opacity: 1;
+  transform: none;
+}
+.mech-label {
+  transition:
+    opacity 0.45s cubic-bezier(0.25, 0.1, 0.25, 1),
+    transform 0.45s cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+.mech-label.out {
+  opacity: 0;
+  transform: translateY(12px);
+}
+.mech-label .new {
+  display: block;
+  margin-top: 28px;
+}
+.mech-label h3 {
+  font-size: clamp(32px, 3.6vw, 48px);
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  line-height: 1.08;
+  margin-top: 4px;
+}
+.mech-label p {
+  color: var(--gray);
+  margin-top: 12px;
+  font-size: 19px;
+  line-height: 1.42;
+}
+.dots {
+  display: flex;
+  gap: 7px;
+  margin-top: 28px;
+}
+.dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c7c7cc;
+  transition: background 0.5s;
+}
+.dots i.on {
+  background: var(--ink);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+.card {
+  /* No fill and no rounded block (report #56): the card is text on the white page with small corner brackets
+     on two opposite corners, top left and bottom right. */
+  position: relative;
+  background: transparent;
+  padding: 32px 28px;
+  display: flex;
+  flex-direction: column;
+}
+.card::before,
+.card::after {
+  content: "";
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border: 0 solid var(--ink);
+  pointer-events: none;
+}
+.card::before {
+  top: 0;
+  left: 0;
+  border-top-width: 2px;
+  border-left-width: 2px;
+}
+.card::after {
+  right: 0;
+  bottom: 0;
+  border-right-width: 2px;
+  border-bottom-width: 2px;
+}
+.card h3 {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0.007em;
+  line-height: 1.14;
+  overflow-wrap: break-word;
+  hyphens: manual;
+}
+/* The text follows the title closely (report #31: there was a big empty gap between them). */
+.card p {
+  margin-top: 14px;
+  color: var(--gray);
+}
+.access {
+  text-align: center;
+}
+.access .head {
+  margin: 0 auto 40px;
+}
+.access .head h2 {
+  margin: 0 auto;
+}
+.access .head p {
+  margin: 16px auto 0;
+}
+
+.msg {
+  min-height: 1.5em;
+  margin-top: 16px;
+  color: var(--gray);
+}
+.legal {
+  font-size: 12px;
+  color: var(--gray);
+  margin-top: 24px;
+}
+footer {
+  /* White, like the page: no blue band under the copyright (report #57). */
+  background: var(--paper);
+  padding: 24px 0 40px;
+  font-size: 12px;
+  line-height: 1.33;
+  color: var(--gray);
+}
+footer .wrap {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-top: 20px;
+}
+
+@media (max-width: 900px) {
+  .nav ul {
+    display: none;
+  }
+  .controls {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .ranges {
+    grid-template-columns: 1fr;
+  }
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .card {
+    min-height: 0;
+  }
+  .overlay {
+    top: 20px;
+    transform: none;
+    width: auto;
+    right: 24px;
+  }
+  .overlay h2 {
+    font-size: 32px;
+  }
+  .steps {
+    margin-top: 16px;
+    gap: 0;
+    position: relative;
+    min-height: 90px;
+  }
+  .steps li {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+  }
+  .steps li.on {
+    opacity: 1;
+  }
+  .formula {
+    bottom: 8%;
+    left: 24px;
+    right: auto;
+  }
+  .window .overlay {
+    left: 20px;
+    right: 20px;
+    width: auto;
+  }
+  .window .formula {
+    left: 20px;
+    right: auto;
+  }
+  .window {
+    inset: 8px 8px 16px;
+    border-radius: 22px;
+  }
+}
+@media (max-width: 520px) {
+  .readout {
+    grid-template-columns: 84px 106px 96px;
+    gap: 14px;
+  }
+  .readout dd {
+    font-size: 22px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+.access-cta {
+  display: flex;
+  gap: 12px 28px;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.nav-auth {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.nav-auth .link {
+  font-size: 12px;
+  color: var(--ink);
+}
+[hidden] {
+  display: none !important;
+}
+
+/* ---------- problem report button and form (src/landing/report.js) ---------- */
+.report-open {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 50;
+  padding: 10px 16px;
+  border: 1px solid var(--hair);
+  border-radius: 980px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  color: var(--ink);
+  font-size: 14px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  cursor: pointer;
+}
+.report-open:hover {
+  border-color: var(--ink);
+}
+.report {
+  width: min(480px, calc(100vw - 32px));
+  padding: 28px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+}
+.report::backdrop {
+  background: rgba(0, 0, 0, 0.35);
+}
+.report h2 {
+  margin: 0 0 8px;
+  font-size: 24px;
+}
+.report-hint {
+  margin: 0 0 18px;
+  color: var(--gray);
+  font-size: 15px;
+}
+.report label {
+  display: block;
+  margin: 12px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.report label span {
+  color: var(--gray);
+  font-weight: 400;
+}
+.report textarea,
+.report input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 15px;
+  resize: vertical;
+}
+.report textarea:focus,
+.report input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.report-status {
+  min-height: 20px;
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+.report-status[data-kind="error"] {
+  color: var(--bad);
+}
+.report-status[data-kind="ok"] {
+  color: #1d7a3a;
+}
+.report-btns {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.report-btns .pill:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.report-attach-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 14px;
+  color: var(--gray);
+  font-size: 13px;
+}
+.report .report-attach {
+  flex: none;
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--hair);
+  border-radius: 980px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.report .report-attach:hover {
+  border-color: var(--ink);
+}
+/* The real file input is hidden; show keyboard focus on the visible button instead. */
+.report-attach-row:has(+ .report-file-input:focus-visible) .report-attach {
+  outline: 2px solid var(--accent);
+}
+.report .report-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.report-files {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.report-files li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--canvas);
+  font-size: 14px;
+}
+.report-files li + li {
+  margin-top: 6px;
+}
+.report-files span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.report-files button {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.report-files button:hover {
+  background: var(--wash);
+}
+/* Dragging files over the open form (report #20): a dashed frame says where they go. */
+.report.dragging::after {
+  content: attr(data-drop-text);
+  position: absolute;
+  inset: 8px;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--accent);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--link);
+  font-size: 18px;
+  font-weight: 600;
+  pointer-events: none;
+}
+/* A small preview of each attached file: the picture, a frame of the video, or the type. */
+.report-files .report-thumb {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--hair);
+  border-radius: 6px;
+  background: var(--wash);
+  object-fit: cover;
+}
+.report-files .report-badge {
+  display: grid;
+  place-items: center;
+  color: var(--gray);
+  font-size: 11px;
+  font-weight: 700;
+}
+.report-files .report-file-name {
+  flex: 1;
+  min-width: 0;
+}
