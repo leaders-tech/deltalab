@@ -1,13 +1,14 @@
 /*
-This file checks that the pages "Мои проекты" and the olympiad preparation ("Обучение") have a white background (report #58) and that the project cards keep a thin
-frame, so they do not vanish on white.
-Edit this file when the background of /projects or the look of .project-card changes.
+This file checks that every page has a white background (report #58, then the whole site by the owner's decision of 23.12)
+and that the project cards keep a thin frame, so they do not vanish on white.
+Edit this file when the background of the pages or the look of .project-card changes.
 Copy a test pattern here when another page needs its own page background.
 */
 
 import { describe, expect, it } from "vitest";
 // "?raw" gives the file as text (a Vite feature).
 import appCss from "../app.css?raw";
+import ui from "../shared/ui.css?raw";
 import page from "./ProjectsPage.tsx?raw";
 import olympiadPage from "./OlympiadPage.tsx?raw";
 import olympiadTopic from "./OlympiadTopicPage.tsx?raw";
@@ -19,12 +20,14 @@ const rule = (selector: string) => {
 };
 
 describe("projects page background", () => {
-  it("marks the page and paints the body white while it is open", () => {
+  it("paints the body white on every page", () => {
     expect(page).toContain('className="page projects-page"');
-    expect(rule("body:has(.projects-page, .olymp-index, .olymp-page)")).toContain("background: var(--paper)");
+    expect(ui.slice(ui.indexOf("\nbody {"))).toMatch(/^[^}]*background: var\(--paper\);/);
+    // The app must not paint the body in another colour again.
+    expect(appCss).not.toMatch(/(^|\n)body[^{]*\{[^}]*background/);
   });
 
-  it("paints the olympiad preparation pages white too, with a frame on their cards", () => {
+  it("keeps a frame on the cards of the olympiad preparation", () => {
     expect(olympiadPage).toContain('className="page olymp-index"');
     expect(olympiadTopic).toContain('className="page olymp-page"');
     expect(rule(".olymp-card")).toContain("border: 1px solid var(--hair)");

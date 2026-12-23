@@ -10,6 +10,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../app/auth";
 import { checkSignUp, safeNext } from "../shared/authRules";
 import { GoogleSignIn } from "../shared/GoogleSignIn";
+import { ButtonArrow } from "../shared/icons";
 import { t } from "../shared/i18n";
 
 export function RegisterPage() {
@@ -96,8 +97,9 @@ export function RegisterPage() {
               {error}
             </p>
           ) : null}
-          <button className="btn lg block" disabled={busy} type="submit">
-            {busy ? t("register.busy") : t("register.submit")}
+          <button className="btn arrow block" disabled={busy} type="submit">
+            <span>{busy ? t("register.busy") : t("register.submit")}</span>
+            <ButtonArrow />
           </button>
         </form>
         <GoogleSignIn />

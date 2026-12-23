@@ -18,12 +18,14 @@ export function PrivacyPage() {
           <p>{t("privacy.lead")}</p>
         </div>
       </div>
-      {SECTIONS.map((section) => (
-        <section key={section} className="settings-card" aria-labelledby={`privacy-${section}`}>
-          <h2 id={`privacy-${section}`}>{t(`privacy.${section}Title`)}</h2>
-          <p>{t(`privacy.${section}`)}</p>
-        </section>
-      ))}
+      <div className="shell cards-stack">
+        {SECTIONS.map((section) => (
+          <section key={section} className="settings-card" aria-labelledby={`privacy-${section}`}>
+            <h2 id={`privacy-${section}`}>{t(`privacy.${section}Title`)}</h2>
+            <p>{t(`privacy.${section}`)}</p>
+          </section>
+        ))}
+      </div>
       <p className="muted small">{t("privacy.updated")}</p>
     </main>
   );

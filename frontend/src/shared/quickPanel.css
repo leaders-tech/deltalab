@@ -1,5 +1,7 @@
 /* Styles of the quick panel on the left (src/shared/quickPanel.ts). Used on the landing page and in the app.
    Edit this file when the look of the quick panel changes. Do not copy it. */
+/* The tokens come along, so this part also looks right on a page without ui.css (the old landing page in old-landing/). */
+@import "./tokens.css";
 
 .qp-open {
   display: inline-grid;

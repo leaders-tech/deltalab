@@ -10,9 +10,6 @@ html,
 body {
   margin: 0;
 }
-body {
-  background: var(--canvas);
-}
 #root {
   min-height: 100vh;
 }
@@ -182,20 +179,27 @@ dl.kv,
   padding: 40px 16px;
 }
 
+/* A white card in a soft tray, like the cards of the landing page; the tray is the wide edge of the shadow. */
 .auth-card {
-  width: min(420px, 100%);
+  width: min(420px, calc(100% - 18px));
   background: var(--paper);
-  border-radius: 28px;
-  padding: 40px 36px 32px;
-  box-shadow: 0 2px 30px rgba(0, 0, 0, 0.06);
+  border-radius: var(--radius);
+  padding: 36px 34px 30px;
+  box-shadow:
+    var(--shadow),
+    0 0 0 9px var(--soft);
 }
-
 .auth-card h1 {
-  font-size: 30px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  font-size: 32px;
+  line-height: 1.1;
 }
-
+/* A short message with one button: the page is not found, the lab cannot be opened. */
+.auth-note {
+  text-align: center;
+}
+.auth-note .btn {
+  margin-top: 24px;
+}
 .auth-card .lead {
   color: var(--gray);
   margin-top: 6px;
@@ -220,12 +224,6 @@ dl.kv,
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
   gap: 18px;
-}
-
-/* "Мои проекты" and the olympiad preparation pages ("Обучение") have a white page background (reports #58 and the
-   follow-up); the cards keep a thin frame so they do not vanish on it. */
-body:has(.projects-page, .olymp-index, .olymp-page) {
-  background: var(--paper);
 }
 
 .project-card {
@@ -1383,6 +1381,7 @@ dl.kv dd {
 /* admin */
 
 .admin-table {
+  border: 1px solid var(--hair);
   background: var(--paper);
   border-radius: var(--radius);
   padding: 8px 18px;
@@ -1849,16 +1848,21 @@ dl.kv dd {
 .page.narrow {
   width: min(680px, calc(100% - 32px));
 }
+/* Cards one under another in one tray: the settings and the privacy page. */
+.cards-stack {
+  display: grid;
+  gap: 9px;
+}
 .settings-card {
-  background: var(--paper);
   border-radius: var(--radius);
-  padding: 24px 28px;
-  margin-bottom: 20px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  padding: 24px 26px;
 }
 .settings-card h2 {
-  font-size: 21px;
-  font-weight: 500;
-  margin-bottom: 14px;
+  font-size: 20px;
+  line-height: 1.3;
+  margin-bottom: 12px;
 }
 .settings-list {
   display: grid;
@@ -1876,6 +1880,8 @@ dl.kv dd {
 .settings-list dd {
   margin: 0;
   font-weight: 500;
+  font-feature-settings: normal;
+  text-align: right;
 }
 .settings-card form {
   display: grid;
@@ -2282,6 +2288,14 @@ table.data.olymp-data {
 .olymp-data tr:last-child th {
   border-bottom: 0;
 }
+@media (max-width: 560px) {
+  .auth-card {
+    padding: 28px 20px 24px;
+  }
+  .settings-card {
+    padding: 20px 18px;
+  }
+}
 @media (max-width: 760px) {
   .olymp-card {
     padding: 18px 16px;
@@ -2564,7 +2578,11 @@ table.data.olymp-wide th.left {
   margin-left: 8px;
 }
 .privacy .settings-card p {
-  line-height: 1.55;
+  color: var(--gray);
+  line-height: 1.7;
+}
+.cards-stack + p {
+  margin-top: 16px;
 }
 
 /* ---------- § 2.3 "Запись результата": the answer line next to the calculator (src/olympiad/RecordTopic.tsx) ---------- */

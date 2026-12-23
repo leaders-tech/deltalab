@@ -10,6 +10,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../app/auth";
 import { safeNext } from "../shared/authRules";
 import { GoogleSignIn, googleErrorText } from "../shared/GoogleSignIn";
+import { ButtonArrow } from "../shared/icons";
 import { t } from "../shared/i18n";
 
 export function LoginPage() {
@@ -61,8 +62,9 @@ export function LoginPage() {
               {error || googleError}
             </p>
           ) : null}
-          <button className="btn lg block" disabled={busy} type="submit">
-            {busy ? t("login.busy") : t("common.login")}
+          <button className="btn arrow block" disabled={busy} type="submit">
+            <span>{busy ? t("login.busy") : t("common.login")}</span>
+            <ButtonArrow />
           </button>
         </form>
         <GoogleSignIn />

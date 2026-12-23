@@ -14,7 +14,7 @@ import { useAutosave } from "../shared/useAutosave";
 import { Link, useParams } from "react-router-dom";
 import { useAuth } from "../app/auth";
 import { ApiError, postJson } from "../shared/api";
-import { Logo } from "../shared/icons";
+import { ButtonArrow, Logo } from "../shared/icons";
 import type { Project } from "../shared/types";
 import type { LabEngine } from "../lab/engine";
 import { templateReady } from "../shared/projects";
@@ -120,11 +120,12 @@ export function LabPage() {
     return (
       <div className="lab">
         <div className="auth-wrap">
-          <section className="auth-card" style={{ textAlign: "center" }}>
+          <section className="auth-card auth-note">
             <h1>{t("lab.openFailed")}</h1>
             <p className="lead">{error || t("lab.notFound")}</p>
-            <Link className="btn lg" style={{ marginTop: 24 }} to="/projects">
-              {t("common.toMyProjects")}
+            <Link className="btn arrow" to="/projects">
+              <span>{t("common.toMyProjects")}</span>
+              <ButtonArrow />
             </Link>
           </section>
         </div>
@@ -140,11 +141,12 @@ export function LabPage() {
     return (
       <div className="lab">
         <div className="auth-wrap">
-          <section className="auth-card" style={{ textAlign: "center" }}>
+          <section className="auth-card auth-note">
             <h1>{t("lab.unavailableTitle")}</h1>
             <p className="lead">{t("lab.unavailableText")}</p>
-            <Link className="btn lg" style={{ marginTop: 24 }} to="/projects">
-              {t("common.toMyProjects")}
+            <Link className="btn arrow" to="/projects">
+              <span>{t("common.toMyProjects")}</span>
+              <ButtonArrow />
             </Link>
           </section>
         </div>

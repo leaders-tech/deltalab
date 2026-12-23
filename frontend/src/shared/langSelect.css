@@ -1,6 +1,8 @@
 /* The language menu in the top bars (langSelect.ts on the landing page, LangSelect.tsx in the app):
    a button with the round flag and the short code, and a small list of languages under it.
    Edit this file when the look of the language menu changes. Do not copy it. */
+/* The tokens come along, so this part also looks right on a page without ui.css (the old landing page in old-landing/). */
+@import "./tokens.css";
 
 .lang-select-host {
   display: contents;
