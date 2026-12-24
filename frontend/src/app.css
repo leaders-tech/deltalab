@@ -2716,6 +2716,19 @@ table.data.olymp-wide th.left {
 .free-stage {
   height: min(calc(100vh - 150px), 760px);
 }
+/* Why an object cannot go where it is asked to. */
+.free-notice {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  line-height: 1.35;
+  pointer-events: none;
+}
 @media (max-width: 900px) {
   .free-grid {
     grid-template-columns: 1fr;

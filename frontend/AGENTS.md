@@ -55,7 +55,9 @@
   check every answer), `CalculatorScene.ts` is the 3D calculator, the slip and the pencil.
 - The free lab (project template `freelab`) lives in `src/freelab/` and `src/pages/FreeLabPage.tsx` (LabPage hands a
   `freelab` project to it and never reads its state as a pendulum). `layout.ts` is pure (the saved arrangement and its
-  normalising, snapping to the grid and neighbours, resting height, undo history, the keymap `commandFor`), `FreeScene.ts`
+  normalising, snapping to the grid and neighbours, undo history, the keymap `commandFor`), `place.ts` says where an object may
+  stand (objects never overlap; what is screwed to the table stays on it; tested in `place.test.ts`) by the exact shapes in
+  `overlap.ts` (do not use the engine's `castShape`/`contactShape` for that: they are sometimes wrong by millimetres), `FreeScene.ts`
   is the 3D table (a `Bench` that edits through `editDown`/`editMove`/`editUp`, `run`/`pause`/`reset` with a world
   snapshot, `canvas.freeDebug` on the dev server for `tests/e2e/freelab.spec.ts`; draws threads, springs, pulley
   strands and hinge pins, `linkTool` makes a click name an end; the blue ring round the selected object turns it,

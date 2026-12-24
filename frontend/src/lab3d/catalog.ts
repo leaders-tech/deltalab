@@ -16,7 +16,7 @@ Copy an entry of the catalogue for a new object.
 import * as THREE from "three";
 import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
 import { ring } from "./fluid";
-import { hullVolume, LabBody, latheWall, MM, NO_DAMPING, SURFACES, type Part, type Surface, type V3 } from "./LabBody";
+import { LabBody, latheWall, MM, NO_DAMPING, SURFACES, type Part, type Surface, type V3 } from "./LabBody";
 import { glassMaterial } from "./materials";
 import { Vessel } from "./Vessel";
 
@@ -159,7 +159,9 @@ export function cone(material: MaterialId, diameter: number, height: number): La
   const r = diameter / 2;
   const points: V3[] = [[0, height, 0]];
   for (let i = 0; i < 48; i += 1) points.push([r * Math.cos((i / 48) * Math.PI * 2), 0, r * Math.sin((i / 48) * Math.PI * 2)]);
-  const mass = hullVolume(points) * perMm3(m);
+  // The pyramid on the polygon of these points.
+  const base = 24 * r * r * Math.sin(Math.PI / 24);
+  const mass = ((base * height) / 3) * perMm3(m);
   return make(`cone-${material}-${diameter}x${height}`, [{ kind: "hull", points, mass }], m, {
     height,
     surface: Math.PI * r * (r + Math.hypot(r, height)),
@@ -226,8 +228,9 @@ export function incline(size: InclineSize, options: { material?: MaterialId; fix
   if (size.angle < 5 || size.angle > 60) throw new Error("An incline is from 5° to 60°");
   const m = MATERIALS[options.material ?? "wood"];
   const points = wedgePoints(size);
-  const volume = hullVolume(points);
   const height = size.length * Math.tan((size.angle * Math.PI) / 180);
+  // Exact, and at once (counting the volume of a big wedge by samples took seconds).
+  const volume = (size.length * height * size.width) / 2;
   const slope = size.length / Math.cos((size.angle * Math.PI) / 180);
   const surface = size.length * size.width + slope * size.width + height * size.width + size.length * height;
   return make(`incline-${size.angle}`, [{ kind: "hull", points, mass: volume * perMm3(m) }], m, {

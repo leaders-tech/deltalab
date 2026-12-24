@@ -2,9 +2,11 @@
 This file is the 3D table of the free lab: a big lab table where the student arranges objects of the catalogue
 (src/lab3d/catalog.ts) and runs the physics of the common engine on them.
 Arranging ("build", the physics stands still): the left button on an object selects it and drags it over the table; it
-snaps to the grid and to the edges and middles of its neighbours (Alt: no snapping) and rests on the table or on the
-highest object under it, or as high above that as it was lifted; Shift with the drag lifts or lowers it instead (the
-keys and the field of the page do it too: lift, setHeight). A raised object falls when the physics runs. The object under
+snaps to the grid and to the edges and middles of its neighbours (Alt: no snapping) and rests on the table or on what is
+under it, or as high above that as it was lifted; Shift with the drag lifts or lowers it instead (the
+keys and the field of the page do it too: lift, setHeight). Objects never overlap: place.ts says where one may stand. When a
+place is taken the object stops at the last free one, its frame turns red, so does what is in the way, and the page is
+told (onRefuse). A raised object falls when the physics runs. The object under
 the cursor is lit a little, the selected one gets a blue frame (its colours stay true). The page moves and turns the selected
 object by the keys (layout.ts) through nudge and turn. Running: run() keeps a snapshot of the world and lets the physics
 go; the hand of Bench.ts takes the objects as on the other tables; pause() stops the time, reset() brings the world back to
@@ -23,8 +25,9 @@ import type { Link } from "../lab3d/joints";
 import type { LabBody, Surface } from "../lab3d/LabBody";
 import type { WorldSnapshot } from "../lab3d/LabWorld";
 import { panScale } from "../lab3d/input";
-import { alongView, restHeight, SCREWED, snap, TABLE, type Footprint, type FreeLink, type FreeObject, type LinkKind } from "./layout";
+import { alongView, SCREWED, snap, TABLE, type FreeLink, type FreeObject, type LinkKind } from "./layout";
 import { addLinks, HINGE, hingeAxis, hingePin, hookWorld, removeLinks, wheelOf } from "./links";
+import { barriers, blockedAt, fitChanged, type Fit, fitHeight, fitMoved, footprint, freeSpot, liftedBy, onTable, type Placed, type Refusal, untangle } from "./place";
 
 export type FreeMode = "build" | "run" | "pause";
 
@@ -36,7 +39,12 @@ export type FreeEvents = BenchEvents & {
   onMode?: (mode: FreeMode) => void;
   /** With a link tool on, the student clicked this object as an end of a thread or a spring. */
   onPickLink?: (id: string) => void;
+  /** What the student asked for cannot be: the place is taken (null: the message may go). */
+  onRefuse?: (refusal: { id: string; change: Change; refusal: Refusal } | null) => void;
 };
+
+/** What was asked of an object when it was refused. */
+export type Change = "move" | "turn" | "size" | "lift";
 
 /** The body of the catalogue an object of the free lab is. */
 export function bodyFor(object: FreeObject): LabBody {
@@ -89,6 +97,10 @@ const recipe = (object: FreeObject): string => `${object.kind}|${object.material
 const HOVER = new THREE.Color(0x14212c);
 const BLACK = new THREE.Color(0);
 const FRAME = 0x2f8be0;
+/** The frame of an object that cannot go where it is asked to, and of what is in its way. */
+const FRAME_REFUSED = 0xd23b2f;
+/** The red goes away by itself after this, ms. */
+const REFUSAL_TIME = 4000;
 /** The ring turns an object by this step (rad) unless Alt (Option) is held. */
 const TURN_STEP = Math.PI / 12;
 
@@ -100,17 +112,23 @@ export class FreeScene extends Bench {
   private startSnapshot: WorldSnapshot | null = null;
   selected: string | null = null;
   private hovered: string | null = null;
+  /** The object that was refused a place and what is in its way, while it is shown. */
+  private refused: { id: string; by: string | null } | null = null;
+  private refusalTimer = 0;
   private drag: {
     id: string;
     planeY: number;
     offset: THREE.Vector2;
     before: FreeObject[];
     moved: boolean;
+    /** How high it hung over what was under it when the drag began: it keeps that height. */
+    lifted: number;
     lift: { fromY: number; startY: number } | null;
   } | null = null;
   /** The ring is being dragged: the object, its turn and the angle of the pointer round it when the drag began. */
   private turning: { id: string; fromYaw: number; last: number; total: number; before: FreeObject[]; moved: boolean } | null = null;
   private selectionFrame: THREE.BoxHelper | null = null;
+  private obstacleFrame: THREE.BoxHelper | null = null;
   /** The blue ring on the table round the selected object: dragged round, it turns the object about the vertical. */
   private ring: THREE.Mesh | null = null;
   /** Its radius for the selected object as it was built (it must not change while the object turns). */
@@ -147,6 +165,7 @@ export class FreeScene extends Bench {
           return hit ? (this.idOf.get(hit.body) ?? null) : null;
         },
         selected: () => this.selected,
+        refused: () => this.refused,
         yaw: (id: string) => this.objects.find((o) => o.id === id)?.yaw ?? null,
         // A point of the ring of the selected object on the picture, at this angle round it (rad, counterclockwise from +x).
         ringAt: (angle: number) => {
@@ -189,9 +208,20 @@ export class FreeScene extends Bench {
     }
     this.objects = objects.map((o) => ({ ...o, size: [...o.size] }));
     if (this.selected && !keep.has(this.selected)) this.select(null);
+    if (this.refused && !keep.has(this.refused.id)) this.refuse(null);
     this.syncLinkViews();
     this.paint();
     this.dirty = true;
+  }
+
+  /** The objects as they would be if none overlapped (null: none does), for a project saved before that was checked. */
+  untangled(): FreeObject[] | null {
+    const moved = untangle(this.placed());
+    return moved.size === 0 ? null : this.copy().map((o) => ({ ...o, ...moved.get(o.id) }));
+  }
+
+  private placed(): Placed[] {
+    return this.objects.map((object) => ({ object, body: this.byId.get(object.id)!.body }));
   }
 
   // ---- threads and springs --------------------------------------------------------------------------------------------
@@ -204,15 +234,25 @@ export class FreeScene extends Bench {
 
   /**
   The arrangement with the object `a` moved so it hangs on a hinge under `b`: its top 10 mm under the top of b. The page
-  makes it one change together with the new hinge.
+  makes it one change together with the new hinge. Null: there is no room for it there (the page is told what is in the way).
   */
-  hungUnder(a: string, b: string): FreeObject[] {
+  hungUnder(a: string, b: string): FreeObject[] | null {
     const one = this.find(a);
     const two = this.find(b);
-    if (!one || !two) return this.copy();
+    if (!one || !two) return null;
     const goal = hookWorld(two.object, two.body).add(new THREE.Vector3(0, -HINGE.gap, 0));
     const shift = goal.sub(hookWorld(one.object, one.body));
-    return this.copy().map((o) => (o.id === a ? { ...o, x: o.x + shift.x, y: Math.max(0, o.y + shift.y), z: o.z + shift.z } : o));
+    const next = { ...one.object, x: one.object.x + shift.x, y: one.object.y + shift.y, z: one.object.z + shift.z };
+    const others = this.placed().filter((o) => o.object.id !== a);
+    const hit = blockedAt(barriers(one.body, next, others, new Set(others.map((o) => o.object.id))), next.y);
+    const inside = onTable(one.body, next.x, next.z, next.yaw);
+    const low = next.y < -1e-6 || Math.hypot(inside.x - next.x, inside.z - next.z) > 1e-6;
+    if (hit || low) {
+      this.refuse({ id: a, change: "move", refusal: hit ? { by: hit.by } : { by: null, why: "low" } });
+      return null;
+    }
+    next.y = Math.max(0, next.y);
+    return this.copy().map((o) => (o.id === a ? next : o));
   }
 
   /** The length of a thread from the top of a over the wheel of the pulley p to the top of b, as they stand now (m). */
@@ -358,80 +398,84 @@ export class FreeScene extends Bench {
     this.idOf.delete(body);
   }
 
-  /** The box of an object on the table seen from above, from its picture. */
-  private footprint(id: string): Footprint & { cx: number; cz: number } {
-    const body = this.byId.get(id)!.body;
-    const box = new THREE.Box3().setFromObject(body.group);
-    const centre = box.getCenter(new THREE.Vector3());
-    return {
-      id,
-      x: centre.x,
-      z: centre.z,
-      hx: (box.max.x - box.min.x) / 2,
-      hz: (box.max.z - box.min.z) / 2,
-      top: box.max.y,
-      cx: centre.x - body.position.x,
-      cz: centre.z - body.position.z,
-    };
+  private others(id: string): Placed[] {
+    return this.placed().filter((o) => o.object.id !== id);
   }
 
-  private others(id: string): Footprint[] {
-    return [...this.byId.keys()].filter((other) => other !== id).map((other) => this.footprint(other));
+  /** A free place on the table for a new object, nearest to (x, z); null when there is no room for it. */
+  spotFor(object: FreeObject, x = 0, z = 0): { x: number; z: number } | null {
+    return freeSpot(bodyFor(object), object.yaw, this.placed(), { x, z });
   }
 
-  /** A free place on the table for an object of this size (m, half sizes): the first spot of a grid from the middle out. */
-  freeSpot(hx: number, hz: number): { x: number; z: number } {
-    const all = [...this.byId.keys()].map((id) => this.footprint(id));
-    const maxX = TABLE.width / 2 - hx - 0.04;
-    const maxZ = TABLE.depth / 2 - hz - 0.04;
-    for (let ring = 0; ring < 20; ring += 1) {
-      for (let i = -ring; i <= ring; i += 1) {
-        for (let j = -ring; j <= ring; j += 1) {
-          if (Math.max(Math.abs(i), Math.abs(j)) !== ring) continue;
-          const x = i * 0.08;
-          const z = j * 0.08;
-          if (Math.abs(x) > maxX || Math.abs(z) > maxZ) continue;
-          if (all.every((o) => Math.abs(o.x - x) >= o.hx + hx + 0.01 || Math.abs(o.z - z) >= o.hz + hz + 0.01)) return { x, z };
-        }
+  /** Shows that an object cannot be where it was asked to, and tells the page; null: it can again. */
+  private refuse(what: { id: string; change: Change; refusal: Refusal } | null): void {
+    window.clearTimeout(this.refusalTimer);
+    if (!what && !this.refused) return;
+    this.refused = what ? { id: what.id, by: what.refusal.by } : null;
+    if (what) this.refusalTimer = window.setTimeout(() => this.refuse(null), REFUSAL_TIME);
+    this.freeEvents.onRefuse?.(what);
+    this.paint();
+  }
+
+  /** Puts an object where place.ts says it fits. */
+  private put(object: FreeObject, body: LabBody, at: { x: number; y: number; z: number }): void {
+    object.x = at.x;
+    object.y = at.y;
+    object.z = at.z;
+    body.place(object.x, object.z, object.yaw, object.y);
+    this.frameSelected();
+    this.drawLinks();
+    this.dirty = true;
+  }
+
+  /**
+  Moves the foot of the object toward (x, z): there if the place is free, else as near to it as it goes on the way. The
+  refusal is shown when it did not get there. Returns whether it moved.
+  */
+  private moveTo(id: string, x: number, z: number, free: boolean, lifted?: number): boolean {
+    const me = this.find(id);
+    if (!me) return false;
+    const { object, body } = me;
+    const others = this.others(id);
+    const height = lifted ?? liftedBy(me, others);
+    // Snapping is for the box of the object; its foot is that far from the middle of the box.
+    const own = footprint(me);
+    const goal = onTable(body, x, z, object.yaw);
+    const snapped = snap(goal.x + own.cx, goal.z + own.cz, own, others.map(footprint), free);
+    const tries = [{ x: snapped.x - own.cx, z: snapped.z - own.cz }, goal];
+    let fit: Fit = fitMoved(me, tries[0].x, tries[0].z, others, height);
+    if (!fit.ok && !free) fit = fitMoved(me, tries[1].x, tries[1].z, others, height);
+    const refusal = fit.ok ? null : fit.refusal;
+    if (!fit.ok) {
+      // The way there is halved until the last free place on it is found to a fraction of a millimetre.
+      const from = { x: object.x, z: object.z };
+      let [near, far] = [0, 1];
+      const way = Math.hypot(goal.x - from.x, goal.z - from.z);
+      while ((far - near) * way > 2e-4) {
+        const middle = (near + far) / 2;
+        const half = fitMoved(me, from.x + (goal.x - from.x) * middle, from.z + (goal.z - from.z) * middle, others, height);
+        if (half.ok) {
+          near = middle;
+          fit = half;
+        } else far = middle;
       }
     }
-    return { x: 0, z: 0 };
+    this.refuse(refusal && { id, change: "move", refusal });
+    if (!fit.ok) return false;
+    const moved = Math.hypot(fit.x - object.x, fit.y - object.y, fit.z - object.z) > 1e-9;
+    this.put(object, body, fit);
+    return moved;
   }
 
-  private moveTo(id: string, x: number, z: number, free: boolean): void {
-    const object = this.objects.find((o) => o.id === id);
-    const entry = this.byId.get(id);
-    if (!object || !entry) return;
-    const own = this.footprint(id);
-    const others = this.others(id);
-    // How high it was lifted above what it stood on: it keeps that over the new place.
-    const lifted = Math.max(0, object.y - restHeight(own.x, own.z, own, others));
-    // Snapping and resting are for the box; the foot of the body is that far from the middle of the box.
-    let cx = x + own.cx;
-    let cz = z + own.cz;
-    const snapped = snap(cx, cz, own, others, free);
-    cx = Math.min(Math.max(snapped.x, -TABLE.width / 2 + own.hx), TABLE.width / 2 - own.hx);
-    cz = Math.min(Math.max(snapped.z, -TABLE.depth / 2 + own.hz), TABLE.depth / 2 - own.hz);
-    object.x = cx - own.cx;
-    object.z = cz - own.cz;
-    object.y = restHeight(cx, cz, own, others) + lifted;
-    entry.body.place(object.x, object.z, object.yaw, object.y);
-    this.frameSelected();
-    this.drawLinks();
-    this.dirty = true;
-  }
-
-  /** Puts the foot of the object at the height y (m), never lower than what is under it. */
-  private toHeight(id: string, y: number): void {
-    const object = this.objects.find((o) => o.id === id);
-    const entry = this.byId.get(id);
-    if (!object || !entry) return;
-    const own = this.footprint(id);
-    object.y = Math.min(Math.max(y, restHeight(own.x, own.z, own, this.others(id))), 1);
-    entry.body.place(object.x, object.z, object.yaw, object.y);
-    this.frameSelected();
-    this.drawLinks();
-    this.dirty = true;
+  /** Puts the foot of the object at the height y (m), or as near to it as it goes. Returns whether it moved. */
+  private toHeight(id: string, y: number): boolean {
+    const me = this.find(id);
+    if (!me) return false;
+    const fit = fitHeight(me, y, this.others(id));
+    this.refuse(fit.refusal && { id, change: "lift", refusal: fit.refusal });
+    const moved = Math.abs(fit.y - me.object.y) > 1e-9;
+    this.put(me.object, me.body, { ...me.object, y: fit.y });
+    return moved;
   }
 
   /** Raises (dy > 0) or lowers the selected object, m. */
@@ -441,16 +485,25 @@ export class FreeScene extends Bench {
     const object = this.objects.find((o) => o.id === this.selected)!;
     // A stand, an incline, a pulley and a beaker are screwed to the table.
     if (SCREWED.has(object.kind)) return;
-    this.toHeight(object.id, object.y + dy);
-    this.freeEvents.onEdit?.(this.copy(), before);
+    if (this.toHeight(object.id, object.y + dy)) this.freeEvents.onEdit?.(this.copy(), before);
   }
 
-  /** Puts the foot of the object at this height above the table, m (from the field of the page). */
-  setHeight(id: string, y: number): void {
-    if (this.mode !== "build") return;
+  /** Puts the foot of the object at this height above the table, m (from the field of the page); false: it could not get there. */
+  setHeight(id: string, y: number): boolean {
+    if (this.mode !== "build") return false;
     const before = this.copy();
-    this.toHeight(id, y);
-    this.freeEvents.onEdit?.(this.copy(), before);
+    if (this.toHeight(id, y)) this.freeEvents.onEdit?.(this.copy(), before);
+    return !this.refused;
+  }
+
+  /** The object with other sizes, where it fits with them (null: something is in the way, the page is told what). */
+  resized(id: string, size: number[]): FreeObject | null {
+    const me = this.find(id);
+    if (this.mode !== "build" || !me) return null;
+    const object = { ...me.object, size: [...size] };
+    const fit = fitChanged(me, { object, body: bodyFor(object) }, this.others(id));
+    this.refuse(fit.ok ? null : { id, change: "size", refusal: fit.refusal });
+    return fit.ok ? { ...object, x: fit.x, y: fit.y, z: fit.z } : null;
   }
 
   private copy(): FreeObject[] {
@@ -464,8 +517,7 @@ export class FreeScene extends Bench {
     const object = this.objects.find((o) => o.id === this.selected)!;
     const p = this.camera.position.clone().sub(this.controls.target);
     const move = alongView(dx, dz, Math.atan2(p.x, p.z));
-    this.moveTo(object.id, object.x + move.x, object.z + move.z, true);
-    this.freeEvents.onEdit?.(this.copy(), before);
+    if (this.moveTo(object.id, object.x + move.x, object.z + move.z, true)) this.freeEvents.onEdit?.(this.copy(), before);
   }
 
   /** Turns the selected object about the vertical (radians, + counterclockwise seen from above). */
@@ -474,16 +526,24 @@ export class FreeScene extends Bench {
     if (object) this.turnTo(object.id, object.yaw + angle);
   }
 
-  /** Sets the turn of an object about the vertical, radians (from the field of the page). */
-  turnTo(id: string, yaw: number): void {
-    const object = this.objects.find((o) => o.id === id);
-    if (this.mode !== "build" || !object) return;
+  /** Sets the turn of an object about the vertical, radians (from the field of the page); false: it does not fit turned so. */
+  turnTo(id: string, yaw: number): boolean {
+    if (this.mode !== "build") return false;
     const before = this.copy();
-    object.yaw = yaw;
-    this.byId.get(object.id)!.body.place(object.x, object.z, object.yaw, object.y);
-    // After the turn its box is different: it may rest on something else now.
-    this.moveTo(object.id, object.x, object.z, true);
-    this.freeEvents.onEdit?.(this.copy(), before);
+    if (this.turnFit(id, yaw)) this.freeEvents.onEdit?.(this.copy(), before);
+    return !this.refused;
+  }
+
+  /** Turns the object if it fits there turned so. */
+  private turnFit(id: string, yaw: number): boolean {
+    const me = this.find(id);
+    if (!me) return false;
+    const fit = fitChanged(me, { object: { ...me.object, yaw }, body: me.body }, this.others(id));
+    this.refuse(fit.ok ? null : { id, change: "turn", refusal: fit.refusal });
+    if (!fit.ok) return false;
+    me.object.yaw = yaw;
+    this.put(me.object, me.body, fit);
+    return true;
   }
 
   select(id: string | null): void {
@@ -503,7 +563,21 @@ export class FreeScene extends Bench {
       });
     }
     this.frameSelected();
+    this.frameObstacle();
     this.dirty = true;
+  }
+
+  /** The red frame round what is in the way of a refused object. */
+  private frameObstacle(): void {
+    const body = this.refused?.by ? this.byId.get(this.refused.by)?.body : undefined;
+    if (body && !this.obstacleFrame) {
+      this.obstacleFrame = new THREE.BoxHelper(body.group, FRAME_REFUSED);
+      this.obstacleFrame.userData.noPick = true;
+      this.scene.add(this.obstacleFrame);
+    }
+    if (!this.obstacleFrame) return;
+    this.obstacleFrame.visible = Boolean(body);
+    if (body) this.obstacleFrame.setFromObject(body.group);
   }
 
   /** The blue frame and the ring around the selected object while arranging. */
@@ -524,6 +598,7 @@ export class FreeScene extends Bench {
       this.scene.add(this.selectionFrame);
     }
     this.selectionFrame.setFromObject(body.group);
+    (this.selectionFrame.material as THREE.LineBasicMaterial).color.setHex(this.refused?.id === this.selected ? FRAME_REFUSED : FRAME);
     this.placeRing(body);
   }
 
@@ -584,6 +659,7 @@ export class FreeScene extends Bench {
 
   private setMode(mode: FreeMode): void {
     this.mode = mode;
+    this.refuse(null);
     this.lab.paused = mode !== "run";
     this.paint();
     this.freeEvents.onMode?.(mode);
@@ -659,6 +735,7 @@ export class FreeScene extends Bench {
       offset: new THREE.Vector2(object.x - hit.point.x, object.z - hit.point.z),
       before: this.copy(),
       moved: false,
+      lifted: liftedBy(this.find(id)!, this.others(id)),
       // Shift: the drag lifts and lowers the object instead of moving it over the table.
       lift: event.shiftKey && !SCREWED.has(object.kind) ? { fromY: object.y, startY: event.clientY } : null,
     };
@@ -679,10 +756,7 @@ export class FreeScene extends Bench {
         // Steps of 15° from the turn it had; Alt (Option): any angle.
         const yaw = event.altKey ? this.turning.fromYaw + delta : this.turning.fromYaw + Math.round(delta / TURN_STEP) * TURN_STEP;
         if (yaw !== object.yaw) {
-          object.yaw = yaw;
-          this.byId.get(object.id)!.body.place(object.x, object.z, object.yaw, object.y);
-          this.moveTo(object.id, object.x, object.z, true);
-          this.turning.moved = true;
+          this.turning.moved = this.turnFit(object.id, yaw) || this.turning.moved;
         }
       }
       this.showHint("turn", event);
@@ -693,8 +767,7 @@ export class FreeScene extends Bench {
       const body = this.byId.get(this.drag.id)!.body;
       const distance = this.camera.position.distanceTo(body.position);
       const k = panScale(distance, this.camera.fov, this.canvas.clientHeight);
-      this.toHeight(this.drag.id, this.drag.lift.fromY + (this.drag.lift.startY - event.clientY) * k);
-      this.drag.moved = true;
+      this.drag.moved = this.toHeight(this.drag.id, this.drag.lift.fromY + (this.drag.lift.startY - event.clientY) * k) || this.drag.moved;
       this.showHint("moving", event);
       return true;
     }
@@ -707,8 +780,7 @@ export class FreeScene extends Bench {
     if (t < 0) return true;
     const x = origin.x + direction.x * t + this.drag.offset.x;
     const z = origin.z + direction.z * t + this.drag.offset.y;
-    this.moveTo(this.drag.id, x, z, event.altKey);
-    this.drag.moved = true;
+    this.drag.moved = this.moveTo(this.drag.id, x, z, event.altKey, this.drag.lifted) || this.drag.moved;
     this.showHint("moving", event);
     return true;
   }
@@ -731,6 +803,12 @@ export class FreeScene extends Bench {
     this.showHint("move", event);
     if (moved) this.freeEvents.onEdit?.(this.copy(), before);
     return true;
+  }
+
+  dispose(): void {
+    window.clearTimeout(this.refusalTimer);
+    this.obstacleFrame?.dispose();
+    super.dispose();
   }
 
   /** For the browser checks of the dev server: where an object is on the picture, in CSS pixels. */

@@ -1,7 +1,7 @@
 /*
 This file is the free lab without a picture: what a project keeps (the objects on the table: their kind, material, sizes,
 place and turn; the threads and springs between them: their ends, length, stiffness), how a saved project is read back
-safely, how a dragged object snaps to the grid and to its neighbours,
+safely, how a dragged object snaps to the grid and to its neighbours (where it may stand at all is in place.ts),
 the undo history of the arrangement, and which key does what.
 The objects are those of the catalogue of the common engine (src/lab3d/catalog.ts); the physics is never kept: a project
 keeps only how the table was arranged, and "run" always starts from it.
@@ -121,7 +121,8 @@ export function normalizeState(raw: unknown): FreeState {
       material,
       size,
       x: clamp(finite(o.x, 0), -TABLE.width / 2, TABLE.width / 2),
-      y: clamp(finite(o.y, 0), 0, 1),
+      // What is screwed to the table stands on it (before 24.12 an incline could be saved up in the air).
+      y: SCREWED.has(kind) ? 0 : clamp(finite(o.y, 0), 0, 1),
       z: clamp(finite(o.z, 0), -TABLE.depth / 2, TABLE.depth / 2),
       yaw: finite(o.yaw, 0),
       ...(typeof o.friction === "number" && Number.isFinite(o.friction)
@@ -213,15 +214,6 @@ export function snap(
     others.flatMap((o) => [o.z - o.hz, o.z, o.z + o.hz]),
   );
   return { x: sx.value, z: sz.value, snappedX: sx.snapped, snappedZ: sz.snapped };
-}
-
-/** The height the foot of an object of this footprint rests at, at (x, z): on the table or on the highest object under it. */
-export function restHeight(x: number, z: number, own: { hx: number; hz: number }, others: Footprint[]): number {
-  let height = 0;
-  for (const o of others) {
-    if (Math.abs(o.x - x) < o.hx + own.hx - 1e-4 && Math.abs(o.z - z) < o.hz + own.hz - 1e-4) height = Math.max(height, o.top);
-  }
-  return height;
 }
 
 /** The undo history of the arrangement: past and future arrangements around the present one. */

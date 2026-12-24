@@ -1,6 +1,6 @@
 /*
 This file tests the free lab without a picture (layout.ts): reading a saved project safely, snapping to the grid and to the
-neighbours, resting on what is under an object, the undo history, the keys, and moves along the view.
+neighbours, the undo history (where an object may stand is place.test.ts), the keys, and moves along the view.
 Edit this file when layout.ts changes.
 */
 
@@ -19,7 +19,6 @@ import {
   NUDGE,
   record,
   redo,
-  restHeight,
   snap,
   TURN,
   undo,
@@ -52,6 +51,12 @@ describe("reading a saved free lab", () => {
     expect(block.material).toBe("wood");
     expect(block.size).toEqual([10, 30, 40]);
     expect(weight.material).toBe("brass");
+  });
+
+  it("what is screwed to the table is read back standing on it, other objects keep their height", () => {
+    const incline: FreeObject = { ...object("i"), kind: "incline", material: "wood", size: [30, 400, 120], y: 0.271 };
+    const state = normalizeState({ objects: [incline, { ...object("b"), y: 0.271 }] });
+    expect(state.objects.map((o) => o.y)).toEqual([0, 0.271]);
   });
 
   it("reads at most the limit of objects", () => {
@@ -101,13 +106,6 @@ describe("snapping", () => {
 
   it("Alt (free) does not snap", () => {
     expect(snap(0.046, 0.0013, own, [neighbour], true)).toEqual({ x: 0.046, z: 0.0013, snappedX: false, snappedZ: false });
-  });
-
-  it("rests on the table, or on the top of the highest object under it", () => {
-    expect(restHeight(0.3, 0, own, [neighbour])).toBe(0);
-    expect(restHeight(0.11, 0.01, own, [neighbour, { ...neighbour, id: "m", top: 0.08 }])).toBe(0.08);
-    // Touching side by side is not under it.
-    expect(restHeight(0.05, 0, own, [neighbour])).toBe(0);
   });
 });
 

@@ -240,7 +240,7 @@ The colliders of a part. A round part is a cylinder standing on a ring of small 
 foot still on a table, while a flat round face makes it rock by itself (and a glass that gains energy from nowhere is
 not physics).
 */
-function collidersFor(part: Part): Engine.ColliderDesc[] {
+export function collidersFor(part: Part): Engine.ColliderDesc[] {
   if (part.kind === "hull") {
     const desc = RAPIER.ColliderDesc.convexHull(new Float32Array(part.points.flat().map((x) => x * MM)));
     if (!desc) throw new Error("A hull part needs at least four points not in one plane");

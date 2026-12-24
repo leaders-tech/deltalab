@@ -10,7 +10,7 @@ Copy this file as a starting point for the page of another kind of project with 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { QuickPanel } from "../app/QuickPanel";
-import { FreeScene, type FreeMode } from "../freelab/FreeScene";
+import { type Change, FreeScene, type FreeMode } from "../freelab/FreeScene";
 import {
   commandFor,
   DEFAULTS,
@@ -35,6 +35,7 @@ import {
   type History,
   type LinkKind,
 } from "../freelab/layout";
+import type { Refusal } from "../freelab/place";
 import type { CursorHint } from "../lab3d/Bench";
 import { BenchHelp, CursorHintLabel } from "../lab3d/BenchHelp";
 import { typing } from "../lab3d/input";
@@ -95,6 +96,16 @@ const MATERIAL_NAME: Record<string, Key> = {
   glass: "free.mat.glass",
 };
 
+/** What to say when an object cannot be moved, turned or resized as asked: {name} is in its way. */
+const REFUSED: Record<Change, Key> = {
+  move: "free.occupied",
+  lift: "free.occupied",
+  turn: "free.occupiedTurn",
+  size: "free.occupiedSize",
+};
+/** A message about a place, over the 3D window. */
+type Notice = { key: Key; by?: string };
+
 /** The rows of the "?" panel about arranging the table. */
 const ARRANGE_HELP: { group: Key; rows: [Key, Key][] }[] = [
   {
@@ -118,7 +129,6 @@ const ARRANGE_HELP: { group: Key; rows: [Key, Key][] }[] = [
   },
 ];
 
-/** A number field that keeps what the student types until Enter or leaving it, then gives the value within its limits. */
 /** The turn of an object as the field shows it: degrees in (−180, 180], to a tenth. */
 const turnDegrees = (yaw: number): number => {
   const degrees = Math.round(((yaw * 180) / Math.PI) * 10) / 10;
@@ -129,6 +139,10 @@ const turnDegrees = (yaw: number): number => {
 /** The surface of a stand and a pulley is not edited (nothing slides on them in an experiment). */
 const FIXED_SURFACE = new Set<FreeKind>(["stand", "pulley", "beaker"]);
 
+/**
+A number field that keeps what the student types until Enter or leaving it, then gives the value within its limits. When
+onCommit answers false (the change does not fit on the table), the field shows the value there is again.
+*/
 function SizeField({
   label,
   value,
@@ -141,7 +155,7 @@ function SizeField({
   value: number;
   min: number;
   max: number;
-  onCommit: (value: number) => void;
+  onCommit: (value: number) => boolean | void;
   hint?: string;
 }) {
   const [text, setText] = useState(String(value));
@@ -154,7 +168,7 @@ function SizeField({
     }
     const next = Math.min(Math.max(number, min), max);
     setText(String(next));
-    if (next !== value) onCommit(next);
+    if (next !== value && onCommit(next) === false) setText(String(value));
   };
   return (
     <label className="free-field" title={hint}>
@@ -177,6 +191,9 @@ function SizeField({
   );
 }
 
+const noticeOf = (change: Change, refusal: Refusal): Notice =>
+  refusal.by !== null ? { key: REFUSED[change], by: refusal.by } : { key: refusal.why === "high" ? "free.tooHigh" : "free.hingeTooLow" };
+
 export function FreeLabPage({ project, onProject }: { project: Project; onProject: (project: Project) => void }) {
   const [state, setState] = useState<FreeState>(() => normalizeState(project.state));
   const [history, setHistory] = useState<History>({ past: [], future: [] });
@@ -190,6 +207,8 @@ export function FreeLabPage({ project, onProject }: { project: Project; onProjec
   /** The ends picked so far (a thread over a pulley: the first object, the pulley, the second object). */
   const [linkPicks, setLinkPicks] = useState<string[]>([]);
   const [linkWrong, setLinkWrong] = useState<Key | null>(null);
+  /** Why something could not be put where it was asked to. */
+  const [notice, setNotice] = useState<Notice | null>(null);
   const pickRef = useRef<(id: string) => void>(() => undefined);
   const saveStatus = useAutosave<FreeState>(project.id, state);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -213,6 +232,13 @@ export function FreeLabPage({ project, onProject }: { project: Project; onProjec
     setState((current) => ({ ...current, objects: next.objects, links: next.links }));
   }, []);
 
+  // A message goes after a while; one about a refused place goes sooner, when the object gets a free one.
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -227,7 +253,16 @@ export function FreeLabPage({ project, onProject }: { project: Project; onProjec
           onEdit: (objects, before) => change({ objects, links: latest.current.state.links }, { objects: before, links: latest.current.state.links }),
           onPickLink: (id) => pickRef.current(id),
           onHint: (h, at) => setHint({ hint: h, at }),
+          onRefuse: (what) => setNotice(what && noticeOf(what.change, what.refusal)),
         });
+        // A project saved when objects could still overlap: they are put side by side, and the student is told.
+        const { objects, links } = latest.current.state;
+        created.setArrangement(objects, links);
+        const apart = created.untangled();
+        if (apart) {
+          setState((current) => ({ ...current, objects: apart }));
+          setNotice({ key: "free.untangled" });
+        }
       } catch {
         setFailed(true);
         return;
@@ -283,7 +318,9 @@ export function FreeLabPage({ project, onProject }: { project: Project; onProjec
       link = { id: newId(taken), kind: "pulley", a, b, via, length: limit(scene.pulleyLength(a, via, b)), k: SPRING_K };
     } else if (linkTool === "hinge") {
       const [a, b] = picks;
-      objects = scene.hungUnder(a, b);
+      const hung = scene.hungUnder(a, b);
+      if (!hung) return;
+      objects = hung;
       link = { id: newId(taken), kind: "hinge", a, b, length: LINK_LIMITS.length[0], k: SPRING_K };
     } else {
       const [a, b] = picks;
@@ -330,34 +367,40 @@ export function FreeLabPage({ project, onProject }: { project: Project; onProjec
     return same.length > 1 ? `${t(KIND_NAME[object.kind])} ${same.indexOf(object) + 1}` : t(KIND_NAME[object.kind]);
   };
 
+  const building = mode === "build";
   const selectedObject = state.objects.find((o) => o.id === selected) ?? null;
 
   const add = (kind: FreeKind) => {
     if (!scene || mode !== "build" || state.objects.length >= MAX_OBJECTS) return;
     const spec = DEFAULTS[kind];
-    const half =
-      kind === "incline"
-        ? { hx: spec.size[1] / 2000, hz: spec.size[2] / 2000 }
-        : kind === "beaker"
-          ? { hx: spec.size[0] / 2000 + 0.01, hz: spec.size[0] / 2000 + 0.01 }
-          : { hx: 0.04, hz: 0.04 };
-    const spot = scene.freeSpot(half.hx, half.hz);
     const object: FreeObject = {
       id: newId(new Set(state.objects.map((o) => o.id))),
       kind,
       material: spec.material,
       size: [...spec.size],
-      x: spot.x,
+      x: 0,
       y: 0,
-      z: spot.z,
+      z: 0,
       yaw: 0,
     };
-    change({ objects: [...state.objects, object], links: state.links });
+    const spot = scene.spotFor(object);
+    if (!spot) return setNotice({ key: "free.noRoom" });
+    setNotice(null);
+    change({ objects: [...state.objects, { ...object, ...spot }], links: state.links });
     setTimeout(() => scene.select(object.id), 0);
   };
 
   const edit = (id: string, patch: Partial<FreeObject>) =>
     change({ objects: state.objects.map((o) => (o.id === id ? { ...o, ...patch } : o)), links: state.links });
+
+  /** Other sizes for an object, when it fits on the table with them. */
+  const resize = (id: string, size: number[]): boolean => {
+    if (!building) return false;
+    const next = scene?.resized(id, size);
+    if (!next) return false;
+    edit(id, next);
+    return true;
+  };
 
   const remove = useCallback(() => {
     const { state: s, selected: id, mode: m } = latest.current;
@@ -369,15 +412,11 @@ export function FreeLabPage({ project, onProject }: { project: Project; onProjec
     const { state: s, selected: id, mode: m } = latest.current;
     const original = s.objects.find((o) => o.id === id);
     if (!original || !scene || m !== "build" || s.objects.length >= MAX_OBJECTS) return;
-    const copy: FreeObject = {
-      ...original,
-      size: [...original.size],
-      id: newId(new Set(s.objects.map((o) => o.id))),
-      x: original.x + 0.06,
-      z: original.z + 0.06,
-      y: 0,
-    };
-    change({ objects: [...s.objects, copy], links: s.links });
+    const copy: FreeObject = { ...original, size: [...original.size], id: newId(new Set(s.objects.map((o) => o.id))), y: 0 };
+    const spot = scene.spotFor(copy, original.x, original.z);
+    if (!spot) return setNotice({ key: "free.noRoom" });
+    setNotice(null);
+    change({ objects: [...s.objects, { ...copy, ...spot }], links: s.links });
     setTimeout(() => scene.select(copy.id), 0);
   }, [change, scene]);
 
@@ -443,7 +482,6 @@ export function FreeLabPage({ project, onProject }: { project: Project; onProjec
     return () => window.removeEventListener("keydown", onKey);
   }, [scene, remove, duplicate, step, toggleRun]);
 
-  const building = mode === "build";
   return (
     <div className="lab">
       <header className="labbar">
@@ -515,7 +553,7 @@ export function FreeLabPage({ project, onProject }: { project: Project; onProjec
                       value={selectedObject.size[i]}
                       min={DEFAULTS[selectedObject.kind].min[i]}
                       max={DEFAULTS[selectedObject.kind].max[i]}
-                      onCommit={(value) => building && edit(selectedObject.id, { size: selectedObject.size.map((v, j) => (j === i ? value : v)) })}
+                      onCommit={(value) => resize(selectedObject.id, selectedObject.size.map((v, j) => (j === i ? value : v)))}
                     />
                   ))}
                   {/* A stand, a pulley, an incline and a beaker are screwed to the table: they are not raised. */}
@@ -681,6 +719,11 @@ export function FreeLabPage({ project, onProject }: { project: Project; onProjec
               {failed ? <p className="no3d">{t("lab.noWebgl")}</p> : null}
               <FullscreenButton state={fullscreen} />
               <CursorHintLabel hint={hint.hint} at={hint.at} />
+              {notice ? (
+                <p className="alert free-notice" role="alert">
+                  {t(notice.key, { name: notice.by ? nameOf(notice.by) : "" })}
+                </p>
+              ) : null}
               {!failed && scene ? (
                 <div className="stage-tools">
                   <BenchHelp extra={ARRANGE_HELP} />

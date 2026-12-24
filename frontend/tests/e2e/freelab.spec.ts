@@ -1,7 +1,8 @@
 /*
 This file checks the free lab in the browser: a new project of the free lab, objects put on the table from the catalogue,
 moved by the keys and by the mouse, turned by the ring, undone, raised (Ctrl+↑, Shift with a drag, the height field) so it falls when run,
-run with the physics and brought back to the start exactly, saved and opened again, removed.
+run with the physics and brought back to the start exactly, saved and opened again, removed. Objects never overlap: a taken
+place refuses a drag, a turn and a size, and says what is in the way.
 Edit this file when the free lab (src/pages/FreeLabPage.tsx, src/freelab/) changes.
 */
 
@@ -17,6 +18,7 @@ type FreeCanvas = HTMLCanvasElement & {
     selected: () => string | null;
     hook: (id: string) => [number, number, number] | null;
     pickAt: (x: number, y: number) => string | null;
+    refused: () => { id: string; by: string | null } | null;
     yaw: (id: string) => number | null;
     ringAt: (angle: number) => { x: number; y: number } | null;
   };
@@ -362,3 +364,68 @@ test("student puts the new shapes and a beaker, turns a roller by its ring, sets
   await page.screenshot({ path: "test-results/freelab-water.png" });
 });
 
+test("an incline is not put onto a lying cylinder: the place is taken, the page says so, and nothing hangs in the air", async ({ page }) => {
+  test.setTimeout(180_000);
+  await signUp(page);
+  await page.getByRole("button", { name: "Создать новый проект" }).first().click();
+  await page.getByRole("button", { name: /Свободная лаборатория/ }).click();
+  await page.getByRole("button", { name: "Создать", exact: true }).click();
+  const canvas = page.locator(".free-stage canvas");
+  await expect.poll(() => canvas.evaluate((c) => Boolean((c as FreeCanvas).freeDebug)), { timeout: 60_000 }).toBe(true);
+  const debug = <T>(f: (d: FreeCanvas["freeDebug"]) => T) =>
+    canvas.evaluate((c, src) => new Function("d", `return (${src})(d)`)((c as FreeCanvas).freeDebug), f.toString()) as Promise<T>;
+  const screen = async (id: string) => (await canvas.evaluate((c, i) => (c as FreeCanvas).freeDebug.screen(i), id))!;
+  const box = (await canvas.boundingBox())!;
+  const drag = async (id: string, dx: number, dy: number) => {
+    const at = await screen(id);
+    await page.mouse.move(box.x + at.x, box.y + at.y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + at.x + dx, box.y + at.y + dy, { steps: 20 });
+    await page.mouse.up();
+  };
+
+  await page.getByRole("button", { name: "Цилиндр лёжа", exact: true }).click();
+  await page.getByRole("button", { name: "Наклонная плоскость", exact: true }).click();
+  const [rollerId, inclineId] = await debug((d) => d.ids());
+  const start = await debug((d) => d.places());
+
+  // The incline is dragged at the cylinder: it stops beside it on the table, and the page says what is in the way.
+  await drag(inclineId, 0, 70);
+  await expect(page.getByRole("alert")).toHaveText("Здесь занято: мешает «Цилиндр лёжа».");
+  expect((await debug((d) => d.refused()))?.by).toBe(rollerId);
+  await page.screenshot({ path: "test-results/freelab-taken.png" });
+  let places = await debug((d) => d.places());
+  expect(places[inclineId].y).toBe(0);
+  expect(places[rollerId]).toEqual(start[rollerId]);
+
+  // A turn and a width that would go into the cylinder are refused, the fields show the old values again.
+  await page.getByLabel("Поворот, °").fill("90");
+  await page.getByLabel("Поворот, °").press("Enter");
+  await expect(page.getByRole("alert")).toHaveText("Повернуть нельзя: мешает «Цилиндр лёжа».");
+  await expect(page.getByLabel("Поворот, °")).toHaveValue("0");
+  await page.getByLabel("Ширина, мм").fill("300");
+  await page.getByLabel("Ширина, мм").press("Enter");
+  await expect(page.getByRole("alert")).toHaveText("Такой размер здесь не помещается: мешает «Цилиндр лёжа».");
+  await expect(page.getByLabel("Ширина, мм")).toHaveValue("120");
+
+  // The experiment runs: the incline stands on the table, the cylinder does not jump (it may roll a little: its foot turns).
+  places = await debug((d) => d.places());
+  await page.getByRole("button", { name: "Запустить" }).click();
+  await page.waitForTimeout(1500);
+  const after = await debug((d) => d.places());
+  expect(after[inclineId].y).toBe(0);
+  expect(Math.abs(after[inclineId].z - places[inclineId].z)).toBeLessThan(1e-6);
+  expect(after[rollerId].y).toBeLessThan(0.041);
+  await page.getByRole("button", { name: "Вернуть к началу" }).click();
+
+  // The cylinder may be put onto the incline: it lies on the slope, the incline stays on the table.
+  const at = await screen(rollerId);
+  await page.mouse.click(box.x + at.x, box.y + at.y);
+  await expect.poll(() => debug((d) => d.selected())).toBe(rollerId);
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press("Shift+ArrowUp");
+  places = await debug((d) => d.places());
+  expect(places[inclineId].y).toBe(0);
+  expect(places[rollerId].z).toBeCloseTo(-0.075, 6);
+  expect(places[rollerId].y).toBeGreaterThan(0.05);
+  expect(places[rollerId].y).toBeLessThan(0.2);
+});
